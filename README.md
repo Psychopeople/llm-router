@@ -13,20 +13,23 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 python -m uv run --no-sync --env-file .env uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-在第二个 PowerShell 窗口对同一道题运行三组实验。每组使用新的会话 ID 和独立的题目副本。运行编号相同，便于在报表里比较。
+在第二个 PowerShell 窗口运行下面的命令。三组实验使用同一道题，各自使用独立的会话和题目副本。每次重跑整组命令会生成新的运行编号。
 
 ```powershell
 $py = '.\.venv\Scripts\python.exe'
-$run = [guid]::NewGuid().ToString('N')
-& $py scripts/demo_agent.py --task lower_bound --session-id "baseline-$run" --stream
+$run = [guid]::NewGuid().ToString('N').Substring(0, 8)
+& $py scripts/demo_agent.py --task lower_bound --session-id "auto-full-$run" --stream
 & $py scripts/demo_agent.py --task lower_bound --session-id "no-handoff-$run" --ablation no_handoff --stream
 & $py scripts/demo_agent.py --task lower_bound --session-id "fixed-low-$run" --force-profile low --stream
 & $py scripts/analyze_logs.py --group-by prefix --output logs/comparison.md
+Get-Content logs/comparison.md -Encoding UTF8
 ```
 
-`demo_agent.py` 默认连接 `http://127.0.0.1:8000/v1` 并请求 `auto-router`。可选题目为 `lower_bound` 和 `merge_intervals`。智能体读取题面文件，根据 pytest 的失败输出修改题解，再运行题目测试验证修复。每一步打印路由档位、决策路径、切换、交接、遮蔽、决策耗时和工具摘要。`--max-steps` 默认是 10，`--keep-workspace` 可保留本次运行的临时目录。工具可读取副本中的 `solution.py` 和 `test_solution.py`，仅允许改写 `solution.py`。题解限于纯算法语法，完整测试由当前 Python 在独立子进程中运行，超时为 12 秒。模型请求使用本地网关配置的上游，正常运行会产生相应的模型调用费用。
+智能体默认通过本地网关的 `/v1/responses` 请求 `auto-router`，等同于指定 `--api responses`。`--stream` 启用 SSE，省略时接收普通响应。每一步都携带同一会话 ID，并在 `input` 中按顺序重发用户消息、模型输出（含加密推理项和工具调用）及本地工具结果。网关据此执行观察遮蔽、防锚定交接和前缀缓存估算。要对比 Chat Completions，可在上游支持当前推理档位与工具组合时使用 `--api chat`。
 
-`analyze_logs.py` 默认读取 `logs/routing.jsonl`。无分组参数时输出整体汇总，`--group-by session` 逐会话对比，`--group-by prefix` 按实验名称对比。前缀会去掉末尾的数字编号或 UUID，保留标签内部的连字符。可用 `--input` 指定另一份日志。报告会包含输入文件中的所有历史记录，因此多次运行以上命令会累积各组样本。
+可选题目为 `lower_bound` 和 `merge_intervals`。智能体读取题面文件，根据 pytest 的失败输出修改题解，再运行题目测试验证修复。每一步打印路由档位、决策路径、切换、交接、遮蔽、决策耗时和工具摘要。`--max-steps` 默认是 10，`--keep-workspace` 可保留本次运行的临时目录。工具可读取副本中的 `solution.py` 和 `test_solution.py`，仅允许改写 `solution.py`。题解限于纯算法语法，完整测试由当前 Python 在独立子进程中运行，超时为 12 秒。模型请求使用本地网关配置的上游，正常运行会产生相应的模型调用费用。
+
+`analyze_logs.py` 默认读取 `logs/routing.jsonl`。无分组参数时输出整体汇总，`--group-by session` 逐会话对比，`--group-by prefix` 按实验名称汇总多次运行。例如，`auto-full-868b6d79` 和 `auto-full:deadbeef` 都计入 `auto-full`。组名与运行编号之间可以使用 `-`、`:` 或 `_`。编号支持纯数字、至少八位的十六进制串和标准 UUID。可用 `--input` 指定另一份日志。在 Windows PowerShell 中，使用上面的 `Get-Content` 命令按 UTF-8 查看中文报表。
 
 HTTP 成功率按返回 200 的请求数计算，流完成率只统计流式请求中正常完成的比例。决策耗时 P95 取从小到大排序后第 `ceil(0.95 × 样本数)` 个值。首字延迟均值只使用有效测量。缓存命中率按缓存输入词元数之和除以输入词元数之和计算。空行和无效记录分别计数，警告写入标准错误。
 
