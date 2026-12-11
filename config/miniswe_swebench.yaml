@@ -1,0 +1,9 @@
+# 叠加于内置 swebench_backticks.yaml，沿用其文本动作、补丁提交和 Docker 模板。
+model:
+  model_class: litellm_textbased
+  model_name: auto-router
+  cost_tracking: ignore_errors
+  model_kwargs:
+    api_base: http://127.0.0.1:8000/v1
+    api_key: router-local
+    custom_llm_provider: openai
