@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from openai import APIError, OpenAI
@@ -25,6 +25,8 @@ DIAGNOSTICS = {
     "档位": "X-Routed-Profile", "路径": "X-Route-Path", "切换": "X-Switch-Triggered",
     "交接": "X-Handoff-Triggered", "遮蔽": "X-Masking-Triggered", "决策耗时（毫秒）": "X-Decision-Ms",
 }
+INSTRUCTIONS = ("你是编程练习助手。先读源码和测试，运行测试复现缺陷，再修复并验证。"
+                "只写 solution.py，使用无导入的纯算法函数，不使用文件、进程和网络。每次使用实际工具。")
 
 
 def tool(name, description, **arguments):
@@ -39,6 +41,7 @@ TOOLS = [
     tool("write_file", "覆写练习源码，测试只读。", path="solution.py", content="完整的 Python 源码"),
     tool("run_pytest", "运行本题的完整测试并返回退出码、标准输出和标准错误。", target="test_solution.py 或 ."),
 ]
+RESPONSE_TOOLS = [{"type": "function", **entry["function"]} for entry in TOOLS]
 
 
 def check_algorithm(source):
@@ -128,12 +131,16 @@ class Sandbox:
         return {"returncode": result.returncode, "stdout": result.stdout[-6000:], "stderr": result.stderr[-6000:]}
 
 
+def show_route(headers):
+    print("　".join(f"{label}={headers.get(key, '未知')}" for label, key in DIAGNOSTICS.items()))
+
+
 def request_turn(client, model, messages, headers, stream):
     """保留网关响应头，并按索引拼回流式工具名和参数片段。"""
     with client.chat.completions.with_streaming_response.create(
         model=model, messages=messages, tools=TOOLS, stream=stream, extra_headers=headers,
     ) as response:
-        print("　".join(f"{label}={response.headers.get(key, '未知')}" for label, key in DIAGNOSTICS.items()))
+        show_route(response.headers)
         parsed = response.parse()
         if not stream:
             if not parsed.choices or parsed.choices[0].finish_reason not in {"stop", "tool_calls"}:
@@ -162,44 +169,78 @@ def request_turn(client, model, messages, headers, stream):
         return {"role": "assistant", "content": "".join(content) or None, "tool_calls": [calls[k] for k in sorted(calls)]}
 
 
+def response_items(client, model, history, headers, stream):
+    """读取一次完整响应，保留可供下一轮直接回放的所有原生输出项。"""
+    raw = client.responses.with_raw_response.create(
+        model=model, instructions=INSTRUCTIONS, input=history, tools=RESPONSE_TOOLS,
+        store=False, include=["reasoning.encrypted_content"], stream=stream, extra_headers=headers,
+    )
+    with closing(raw.http_response):
+        show_route(raw.headers)
+        parsed = raw.parse()
+        if stream:
+            result = None
+            for event in parsed:
+                if event.type in {"error", "response.failed", "response.incomplete"}:
+                    raise ValueError("流式回复未正常结束，已放弃本步工具调用。")
+                if event.type == "response.completed":
+                    # 终态包含有序的完整输出，参数分片和单项结束事件不会单独触发工具。
+                    result = event.response
+        else:
+            result = parsed
+        if result is None or result.status != "completed" or not isinstance(result.output, list):
+            raise ValueError("网关未返回完整响应，已放弃本步工具调用。")
+        items = [item.model_dump(mode="json", exclude_unset=True, exclude_none=True) for item in result.output]
+        if any(item.get("status") in {"in_progress", "incomplete"} for item in items):
+            raise ValueError("网关返回了未完成的输出项，已放弃本步工具调用。")
+        return items
+
+
 def run_agent(client, box, task, *, session_id=None, model="auto-router", force_profile=None,
-              ablation=None, max_steps=10, stream=False):
+              ablation=None, max_steps=10, stream=False, api="responses"):
+    if api not in {"chat", "responses"}:
+        raise ValueError("未知的网关接口。")
     session_id = session_id or f"{task}-{uuid.uuid4().hex}"
     headers = {"X-Session-Id": session_id}
     if force_profile:
         headers["X-Force-Profile"] = force_profile
     if ablation:
         headers["X-Router-Ablation"] = ablation
-    messages = [
-        {"role": "system", "content": "你是编程练习助手。先读源码和测试，运行测试复现缺陷，再修复并验证。"
-         "只写 solution.py，使用无导入的纯算法函数，不使用文件、进程和网络。每次使用实际工具。"},
-        {"role": "user", "content": f"{TASKS[task]} 文件是 solution.py 和 test_solution.py。"},
-    ]
+    history = [{"role": "user", "content": f"{TASKS[task]} 文件是 solution.py 和 test_solution.py。"}]
+    if api == "chat":
+        history.insert(0, {"role": "system", "content": INSTRUCTIONS})
     methods = {"read_file": box.read_file, "write_file": box.write_file, "run_pytest": box.run_pytest}
     print(f"会话　{session_id}")
     for step in range(1, max_steps + 1):
         print(f"第 {step}/{max_steps} 步")
-        reply = request_turn(client, model, messages, headers, stream)
-        calls = reply["tool_calls"]
+        if api == "responses":
+            items = response_items(client, model, history, headers, stream)
+            history.extend(items)
+            calls = [(item.get("call_id"), item.get("name"), item.get("arguments"))
+                     for item in items if item.get("type") == "function_call"]
+        else:
+            reply = request_turn(client, model, history, headers, stream)
+            calls = []
+            for call in reply["tool_calls"]:
+                fn = call.get("function")
+                if call.get("type") != "function" or not isinstance(fn, dict):
+                    raise ValueError("网关返回了不支持的工具调用。")
+                calls.append((call.get("id"), fn.get("name"), fn.get("arguments")))
+            if not calls:
+                reply.pop("tool_calls")
+            history.append(reply)
         seen = set()
-        for call in calls:
-            fn = call.get("function")
-            if (call.get("type") != "function" or not isinstance(call.get("id"), str) or not call["id"]
-                    or call["id"] in seen or not isinstance(fn, dict) or not fn.get("name")
-                    or not isinstance(fn.get("arguments"), str)):
+        for call_id, name, arguments in calls:
+            if (not isinstance(call_id, str) or not call_id or call_id in seen
+                    or not isinstance(name, str) or not name or not isinstance(arguments, str)):
                 raise ValueError("网关返回了不完整或重复的工具调用，已中止本步。")
-            seen.add(call["id"])
-        if not calls:
-            reply.pop("tool_calls")
-        messages.append(reply)
+            seen.add(call_id)
         passed = False
-        for call in calls:
-            fn = call["function"]
-            name = fn["name"]
+        for call_id, name, arguments in calls:
             try:
                 if name not in methods:
                     raise ValueError("未知工具。")
-                args = json.loads(fn["arguments"])
+                args = json.loads(arguments)
                 result = methods[name](**args)
                 if name == "run_pytest":
                     passed = result["returncode"] == 0
@@ -210,12 +251,16 @@ def run_agent(client, box, task, *, session_id=None, model="auto-router", force_
                 result = {"error": str(exc)}
                 detail = f"失败，{exc}"
             print(f"工具　{name}　{detail}")
-            messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result, ensure_ascii=False)})
+            output = json.dumps(result, ensure_ascii=False)
+            if api == "responses":
+                history.append({"type": "function_call_output", "call_id": call_id, "output": output})
+            else:
+                history.append({"role": "tool", "tool_call_id": call_id, "content": output})
         if passed:
             print("完整测试通过，任务完成。")
             return True
         if not calls:
-            messages.append({"role": "user", "content": "还没有通过完整测试。请调用工具继续验证。"})
+            history.append({"role": "user", "content": "还没有通过完整测试。请调用工具继续验证。"})
     print("已达到最大步数，任务未完成。")
     return False
 
@@ -224,6 +269,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", choices=TASKS, default="lower_bound")
     parser.add_argument("--base-url", default="http://127.0.0.1:8000/v1")
+    parser.add_argument("--api", choices=("responses", "chat"), default="responses",
+                        help="网关接口，默认使用支持推理与工具调用的 Responses 接口")
     parser.add_argument("--model", default="auto-router")
     parser.add_argument("--session-id")
     parser.add_argument("--force-profile")
@@ -240,7 +287,7 @@ def main(argv=None):
         ) as client:
             passed = run_agent(client, box, args.task, model=args.model, session_id=args.session_id,
                                force_profile=args.force_profile, ablation=args.ablation,
-                               max_steps=args.max_steps, stream=args.stream)
+                               max_steps=args.max_steps, stream=args.stream, api=args.api)
         return 0 if passed else 1
     except (APIError, ValueError, OSError) as exc:
         print(f"演示中止　{exc}", file=sys.stderr)

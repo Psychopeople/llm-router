@@ -37,11 +37,11 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "openai", specifier = ">=1.55,<3" },
+    { name = "openai", specifier = ">=1.82,<3" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-asyncio", specifier = ">=0.24" },
 ]
-smoke = [{ name = "openai", specifier = ">=1.55,<3" }]
+smoke = [{ name = "openai", specifier = ">=1.82,<3" }]
 
 [[package]]
 name = "annotated-doc"
