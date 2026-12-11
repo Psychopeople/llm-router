@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 import httpx
@@ -43,6 +43,7 @@ class ModelProfile(BaseModel):
     base_url: BaseURL
     api_key_env: str = Field(default="OPENAI_API_KEY", pattern=r"^([A-Za-z_][A-Za-z0-9_]*)?$")
     upstream_model: str = Field(min_length=1)
+    upstream_api: Literal["chat", "responses"] = "chat"
     supports_tools: bool = True
     use_configuration_update: bool = False
     extra_body: dict[str, JsonValue] = Field(default_factory=dict)

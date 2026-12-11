@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from .adapters.bridge import chat_input, chat_payload
 from .adapters.responses import ResponsesRequest, decorate_responses
 from .adapters.upstream import forward_chat, prepare_chat
 from .config import load_config
@@ -214,17 +215,24 @@ def create_app(
             profile = config.by_id[decision.chosen_profile]
             if native:
                 payload = wire.payload(body, context.messages)
-                payload, effort_state, audit.target_effort = decorate_responses(
-                    payload, profile, previous, session, history=wire.input,
-                )
+                history = wire.input
             else:
                 payload = wire.model_dump(exclude={"messages"}, exclude_unset=True)
                 payload["messages"] = context.messages
+                if profile.upstream_api == "responses":
+                    payload = chat_payload(payload)
+                    history = payload["input"] if context.messages is body.messages else chat_input(body.messages)
+            upstream_responses = native or profile.upstream_api == "responses"
+            if upstream_responses:
+                payload, effort_state, audit.target_effort = decorate_responses(
+                    payload, profile, previous, session, history=history,
+                )
+            else:
                 effort_state = previous.without_effort_history()
                 target = profile.extra_body.get("reasoning_effort", payload.get("reasoning_effort"))
                 audit.target_effort = target if isinstance(target, str) else None
             prepared = prepare_chat(
-                app.state.upstream, profile, payload, responses=native,
+                app.state.upstream, profile, payload, responses=upstream_responses,
                 include_usage=config.include_stream_usage, stream=body.stream,
             )
             audit.prev_profile = previous.prev_profile_id

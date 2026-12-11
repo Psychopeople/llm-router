@@ -32,6 +32,7 @@ profiles:
   - id: low
     tier: 1
     api_key_env: OPENAI_API_KEY
+    upstream_api: responses
     upstream_model: gpt-6-luna
     extra_body: {reasoning_effort: low}
     use_configuration_update: true
@@ -43,6 +44,7 @@ profiles:
   - id: medium
     tier: 2
     api_key_env: OPENAI_API_KEY
+    upstream_api: responses
     upstream_model: gpt-6-luna
     extra_body: {reasoning_effort: medium}
     use_configuration_update: true
@@ -54,6 +56,7 @@ profiles:
   - id: high
     tier: 3
     api_key_env: OPENAI_API_KEY
+    upstream_api: responses
     upstream_model: gpt-6-luna
     extra_body: {reasoning_effort: high}
     use_configuration_update: true

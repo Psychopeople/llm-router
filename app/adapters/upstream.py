@@ -12,6 +12,8 @@ from starlette.types import Message, Receive, Scope, Send
 
 from ..schemas import ModelProfile, chat_url
 from ..telemetry import AuditLogger, AuditRecord
+from .bridge import chat_completion
+from .bridge_stream import ChatStreamBridge
 from .sse import SSEObserver, json_object
 
 
@@ -26,12 +28,14 @@ OnSuccess = Callable[[str | None], None]
 class _UpstreamStream(StreamingResponse):
     def __init__(self, upstream: httpx.Response, headers: dict[str, str],
                  audit: AuditRecord, logger: AuditLogger, profile: ModelProfile, choices: int,
-                 responses: bool, on_success: OnSuccess) -> None:
+                 responses: bool, on_success: OnSuccess, bridge: ChatStreamBridge | None = None) -> None:
         self.upstream = upstream
         self.audit = audit
         self.logger = logger
         self.on_success = on_success
         self.observer = SSEObserver(audit, profile, choices, responses)
+        self.bridge = bridge
+        self.profile = profile
         self.eof = False
         self.transport_failure: tuple[str, int] | None = None
         super().__init__(self._chunks(), headers=headers, status_code=upstream.status_code,
@@ -39,7 +43,8 @@ class _UpstreamStream(StreamingResponse):
 
     async def _chunks(self) -> AsyncIterator[bytes]:
         try:
-            async for chunk in self.upstream.aiter_bytes():
+            chunks = self.bridge.chunks(self.upstream) if self.bridge else self.upstream.aiter_bytes()
+            async for chunk in chunks:
                 yield chunk
             self.eof = True
         except httpx.TimeoutException:
@@ -50,11 +55,13 @@ class _UpstreamStream(StreamingResponse):
             raise
 
     def _outcome(self) -> tuple[str, int]:
+        if self.bridge and self.bridge.premature_eof:
+            return "incomplete", 502
         if self.observer.error_seen:
             return "upstream_error", 502
         if self.transport_failure:
             return self.transport_failure
-        if self.observer.incomplete:
+        if self.observer.incomplete or (self.bridge and self.bridge.incomplete):
             return "incomplete", self.status_code
         if self.observer.done or (self.observer.finished and all(self.observer.finished)):
             return "completed", self.status_code
@@ -79,6 +86,8 @@ class _UpstreamStream(StreamingResponse):
                 finally:
                     await self.upstream.aclose()
             finally:
+                if self.bridge and self.bridge.usage is not None:
+                    self.audit.capture_usage(self.bridge.usage, self.profile, responses=True)
                 self.audit.stream_outcome, status = self._outcome()
                 if self.audit.stream_outcome == "completed":
                     self.on_success(self.observer.response_id)
@@ -172,6 +181,9 @@ def prepare_chat(
         return _error(502, "The selected profile has an invalid upstream URL.")
     # A shared connection pool must not reuse another session's upstream cookie.
     request.headers.pop("cookie", None)
+    if responses and stream:
+        options = {**(client_options or {}), **(profile_options or {})}
+        request.extensions["chat_stream_usage"] = include_usage or options.get("include_usage") is True
     choices = body.get("n")
     if choices is None:
         choices = 1
@@ -194,16 +206,34 @@ async def forward_chat(
         except Exception:
             await logger.record(audit, 500)
             raise
-    response.headers.update(headers)
     if isinstance(response, _UpstreamStream):
+        response.headers.update(headers)
         return response
     commit = None
     if 200 <= response.status_code < 300:
         body = json_object(response.body)
-        audit.capture_usage(body.get("usage"), profile, responses=responses)
-        if body and body.get("error") is None and (not responses or body.get("status", "completed") == "completed"):
+        bridge = not responses and profile.upstream_api == "responses"
+        uses_responses = responses or bridge
+        audit.capture_usage(body.get("usage"), profile, responses=uses_responses)
+        if bridge:
+            metadata = {k: v for k, v in response.headers.items() if k not in ("content-length", "content-type")}
+            if body.get("status") == "failed" or body.get("error") is not None:
+                response = JSONResponse({"error": body.get("error") or {"message": "上游 Responses 请求失败。"}},
+                                        status_code=502, headers=metadata)
+            else:
+                try:
+                    if body.get("status") not in ("completed", "incomplete"):
+                        raise ValueError("上游返回非终止状态。")
+                    converted = chat_completion(body, profile.upstream_model)
+                    response = JSONResponse(converted, status_code=response.status_code, headers=metadata)
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    response = _error(502, "上游 Responses 未返回有效的完成响应。")
+                    response.headers.update(metadata)
+        if (response.status_code < 300 and body and body.get("error") is None
+                and (not uses_responses or body.get("status", "completed") == "completed")):
             response_id = body.get("id") if responses else None
             commit = partial(on_success, response_id if isinstance(response_id, str) else None)
+    response.headers.update(headers)
     return _BufferedResponse(response, audit, logger, commit)
 
 
@@ -222,7 +252,11 @@ async def _open_chat(
         }
         content_type = upstream.headers.get("content-type", "text/event-stream").split(";")[0].strip().lower()
         if audit.stream and upstream.is_success and content_type == "text/event-stream":
-            response = _UpstreamStream(upstream, response_headers, audit, logger, profile, choices, responses, on_success)
+            bridge = None
+            if not responses and profile.upstream_api == "responses":
+                bridge = ChatStreamBridge(profile.upstream_model, request.extensions.get("chat_stream_usage", False))
+            response = _UpstreamStream(upstream, response_headers, audit, logger, profile, choices,
+                                       responses, on_success, bridge)
             stream_owns_response = True
             return response
         raw = await upstream.aread()
