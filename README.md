@@ -1,6 +1,6 @@
 # agent-router
 
-A CPU-only FastAPI gateway for OpenAI-compatible Chat Completions and Responses clients. Point an agent's `base_url` at `http://127.0.0.1:8000/v1` and request `auto-router`. Both APIs use the same session history, classifiers and switching policy. The gateway forwards native JSON or SSE.
+这是一个仅依赖 CPU 的 FastAPI 网关。智能体将 `base_url` 指向 `http://127.0.0.1:8000/v1`，请求模型 `auto-router` 即可使用自动路由。Chat Completions 与 Responses 共用会话历史、分类器和切档策略。网关支持普通 JSON 与流式 SSE。Chat 客户端可按档位配置接入 Responses 上游。
 
 ## 多轮编程实验与消融对比
 
@@ -25,7 +25,7 @@ $run = [guid]::NewGuid().ToString('N').Substring(0, 8)
 Get-Content logs/comparison.md -Encoding UTF8
 ```
 
-智能体默认通过本地网关的 `/v1/responses` 请求 `auto-router`，等同于指定 `--api responses`。`--stream` 启用 SSE，省略时接收普通响应。每一步都携带同一会话 ID，并在 `input` 中按顺序重发用户消息、模型输出（含加密推理项和工具调用）及本地工具结果。网关据此执行观察遮蔽、防锚定交接和前缀缓存估算。要对比 Chat Completions，可在上游支持当前推理档位与工具组合时使用 `--api chat`。
+智能体默认通过本地网关的 `/v1/responses` 请求 `auto-router`，等同于指定 `--api responses`。`--stream` 启用 SSE，省略时接收普通响应。每一步都携带同一会话 ID，并在 `input` 中按顺序重发用户消息、模型输出（含加密推理项和工具调用）及本地工具结果。网关据此执行观察遮蔽、防锚定交接和前缀缓存估算。使用 `--api chat` 可验证 Chat Completions 客户端链路，示例配置会将该链路桥接到同一 Responses 上游。
 
 可选题目为 `lower_bound` 和 `merge_intervals`。智能体读取题面文件，根据 pytest 的失败输出修改题解，再运行题目测试验证修复。每一步打印路由档位、决策路径、切换、交接、遮蔽、决策耗时和工具摘要。`--max-steps` 默认是 10，`--keep-workspace` 可保留本次运行的临时目录。工具可读取副本中的 `solution.py` 和 `test_solution.py`，仅允许改写 `solution.py`。题解限于纯算法语法，完整测试由当前 Python 在独立子进程中运行，超时为 12 秒。模型请求使用本地网关配置的上游，正常运行会产生相应的模型调用费用。
 
@@ -122,7 +122,7 @@ On Linux, run the same `uv sync` and `uv run` commands from the project director
 
 | Method and path | Behavior |
 | --- | --- |
-| `POST /v1/chat/completions` | Select a profile and forward the request. Preserve tools, content parts, extensions, and the upstream model name in the response. |
+| `POST /v1/chat/completions` | 按档位的 `upstream_api` 转发到 Chat 或桥接到 Responses，向客户端返回 Chat JSON 或 SSE。 |
 | `POST /v1/responses` | Route native Responses input and forward it to the selected provider's `/responses` endpoint. |
 | `GET /v1/models` | List the virtual model and each directly selectable profile ID. |
 | `GET /health` | Report service status and loaded profile IDs. |
@@ -154,6 +154,9 @@ context_engineering:
     enabled: true
     keep_recent_tool_outputs: 3
     min_chars_to_mask: 800
+    mask_batch_stride: 6
+    mask_high_water_chars: 12000
+    mask_on_cache_switch: true
   handoff:
     enabled: true
     max_assistant_chars: 240
@@ -167,7 +170,13 @@ The policy compares the candidate's `cache_group` with the group recorded on the
 
 The input forecast prices the current prompt at each profile's input rate. The optional per-profile `expected_output_tokens` prices a typical output, including billed reasoning tokens, at its output rate. It defaults to zero, so existing profiles use an input-only forecast. The sample effort ladder uses illustrative estimates of 128, 384 and 768 output tokens so it can downgrade even when the tiers share a token price. Replace those estimates with workload measurements. Billing telemetry always uses upstream-reported usage.
 
-观察遮蔽保护系统消息与首条用户任务。后续纯文本 `user` 观察和 `tool` 结果共用最近保留窗口。超出窗口和长度阈值时，旧工具文本替换为 `[Masked tool output from earlier step: N chars omitted]`，旧用户观察则保留开头和结尾。恢复升级时，防锚定交接保留失败证据、工具参数及实际执行的 Bash 命令，清理当前失败序列中的推测性说明。mini-swe-agent 带返回码的观察属于当前动作序列，新的用户任务划定下一段边界。可通过 `create_app(handoff_strategy=...)` 传入自定义 `HandoffStrategy`。
+观察遮蔽保护系统消息与首条用户任务。后续纯文本 `user` 观察和 `tool` 结果共用最近保留窗口。同缓存组续跑时，超出保留窗口和长度阈值的新增观察累计到 6 条或 12,000 字符才整批推进遮蔽边界。切换缓存组时，`mask_on_cache_switch` 允许提前推进。正常完成后提交的 `masked_until_index` 从 1 起算，0 表示尚未遮蔽；追加历史且边界冻结时，既有占位符的字节保持一致。审计中的 `masking_triggered` 包括重放既有遮蔽，可结合边界是否前移判断本轮是否新增遮蔽。旧工具文本替换为 `[Masked tool output from earlier step: N chars omitted]`，旧用户观察则保留开头和结尾。恢复升级时，防锚定交接保留失败证据、工具参数及实际执行的 Bash 命令，清理当前失败序列中的推测性说明。mini-swe-agent 带返回码的观察属于当前动作序列，新的用户任务划定下一段边界。可通过 `create_app(handoff_strategy=...)` 传入自定义 `HandoffStrategy`。
+
+### 跨推理档位复用缓存
+
+示例配置中的 `gpt-6-luna` 三个档位共用一个 `cache_group`。各档位设置 `upstream_api: responses` 后，使用 Chat Completions 的客户端仍可按原协议发送请求和消费普通或流式响应。网关把消息、工具调用与结果转换为上游 Responses 格式，再把输出及用量转换回来。其他档位的 `upstream_api` 默认为 `chat`。
+
+对于已验证支持 `configuration_update` 的上游，可启用 `use_configuration_update: true`。客户端逐轮追加完整历史时，首次成功请求锁定顶层 `reasoning.effort`。后续切档在最新输入前插入更新项，并在以后各轮的原位置重放。同一档位续跑不新增更新项。网关保留客户端的 `prompt_cache_key`，缺省时使用会话 ID，并使用 `truncation: disabled`。审计中的`profile` 和 `target_effort`可用于核对切档，实际命中量以 `cached_tokens` 为准。
 
 Use comma-separated flags in `X-Router-Ablation` on either API or in a dry run. Flags ignore case and surrounding whitespace.
 
@@ -193,7 +202,7 @@ reply = client.responses.create(
 print(reply.output_text)
 ```
 
-Use a string or a list of native messages and items for `input`. Function calls, custom tools and shell calls/results contribute routing signals. Other native items, including reasoning items and item references, pass through in their original positions. Upstream receives native items, call IDs and provider fields, with only applicable context edits. A client-supplied `reasoning.effort` takes precedence. When effort is omitted, the router fills it from the routed profile's `extra_body.reasoning_effort` and preserves other client fields such as `reasoning.summary`. Set `stream=True` to receive native events such as `response.output_text.delta` and `response.completed`. [OpenAI Responses API reference](https://developers.openai.com/api/reference/resources/responses/methods/create)
+`input` 支持字符串或原生输入项列表。函数、自定义工具和 Shell 的调用及结果参与路由判断。网关保留推理项和引用项的位置，并在传递原生项、调用 ID 和上游扩展字段时应用相应的上下文编辑。省略 effort 时，网关采用所选档位的目标推理强度，并保留 `reasoning.summary` 等字段。启用跨档位缓存共享时，目标强度可能由历史中的更新项指定。 设置 `stream=True` 可接收 `response.output_text.delta` 和 `response.completed` 等原生事件。 [OpenAI Responses API reference](https://developers.openai.com/api/reference/resources/responses/methods/create)
 
 Each process remembers the session and upstream base URL for the latest 4,096 successfully completed Responses IDs. A known `previous_response_id` restores its session and limits automatic routing to that upstream. An explicit `X-Session-Id` overrides the session choice. If a reload removes all profiles for that upstream, automatic routing returns HTTP 400. Unknown or evicted parent IDs get a stable session derived from the ID. For those IDs, the caller can select the upstream that owns the stored response.
 
@@ -224,7 +233,7 @@ Chat Completions 和 Responses 请求各产生一条审计记录。`ROUTER_LOG_P
 
 - `decision_ms` measures signal extraction and profile selection, including the judge round trip when used. `ttft_ms` measures time from gateway request entry to the first forwarded content or tool-call delta. Keepalives and role-only frames do not count. For non-streamed responses it is `null`. `total_ms` records elapsed gateway processing time.
 - Token counts come from upstream usage. Responses `input_tokens`, `output_tokens`, `input_tokens_details.cached_tokens`, and `output_tokens_details.reasoning_tokens` map to the shared `prompt_tokens`, `completion_tokens`, `cached_tokens`, and `reasoning_tokens` fields. An interrupted stream can end before usage arrives. Missing measurements are `null`. Reasoning tokens are counted once.
-- The gateway forwards SSE bytes before inspecting them. For a large Responses terminal event, the observer reads the event type and `response.usage` incrementally so the repeated output can exceed 64 KiB. The usage object itself is bounded to 64 KiB. Chat telemetry skips individual events over this limit, so usage reported only inside an oversized Chat event can be absent.
+- 原生转发路径先传递 SSE 字节再观测。Chat 桥接路径将 Responses 事件转换为 Chat 数据块，并从终止事件提取上游用量。原生 Responses 观测器增量读取事件类型与 `response.usage`，即使终止事件中重复的输出超过 64 KiB 也能提取用量，用量对象本身上限为 64 KiB。原生 Chat 观测器跳过超过此大小的单个事件，用量仅出现在超大事件中时可能缺失。
 - `cache_discount` is the fraction of the input price paid for a cached token, so `0.25` means one-quarter of the uncached rate. Estimated cost is `((prompt - cached + cached × cache_discount) × cost_in_per_1m + completion × cost_out_per_1m) / 1,000,000`. An unreported cached count contributes zero discounted tokens to this estimate.
 - For SSE, `http_status_code` is the HTTP status sent to the client. `stream_outcome` and `status_code` record how the stream ended. An error event produces `upstream_error` (502) even if a completion marker follows. Chat streams finish on `[DONE]` or a finish reason for every requested choice. Native streams finish on `response.completed`, `response.failed` or `response.incomplete`. A provider-declared incomplete response retains its HTTP status. Premature EOF produces `incomplete` (502). Early client disconnects, transport errors and timeouts retain audit codes 499, 502 and 504 respectively.
 
