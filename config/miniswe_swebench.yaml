@@ -1,4 +1,7 @@
 # 叠加于内置 swebench_backticks.yaml，沿用其文本动作、补丁提交和 Docker 模板。
+environment:
+  # 首次拉取并解压题目镜像可能超过两分钟，此超时仅用于启动容器。
+  pull_timeout: 900
 model:
   model_class: litellm_textbased
   model_name: auto-router
