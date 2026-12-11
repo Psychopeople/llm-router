@@ -95,6 +95,7 @@ class RoutingContext:
 
 class DecisionResult(BaseModel):
     chosen_profile: str
+    ablations: list[str] = Field(default_factory=list)
     confidence: float
     decision_path: str
     reason: str

@@ -28,12 +28,15 @@ class HeuristicClassifier:
         )
 
 
-def session_id_for(request: CanonicalRequest, explicit: str | None) -> str:
+def session_id_for(request: CanonicalRequest, explicit: str | None, *, group: str | None = None) -> str:
     if explicit is not None:
         if not explicit or not explicit.isascii() or not explicit.isprintable():
             raise ValueError("Invalid session ID")
         return explicit
     digest = hashlib.sha256()
+    if group:
+        data = group.encode("utf-8", "surrogatepass")
+        digest.update(b"experiment_group\0" + len(data).to_bytes(8, "big") + data)
     for message in request.messages:
         role = message["role"]
         if role not in ("system", "developer", "user"):

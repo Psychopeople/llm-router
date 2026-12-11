@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 import re
 import sys
 from collections import Counter
@@ -113,9 +114,9 @@ def analyze(path: Path, group_by: str | None = None) -> tuple[str, int, int]:
                 continue
             total.record(row)
             if group_by:
-                name = row.get("session_id")
+                name = row.get("experiment_tag" if group_by == "tag" else "session_id")
                 if not isinstance(name, str) or not name:
-                    name = "未记录会话"
+                    name = "未记录标签" if group_by == "tag" else "未记录会话"
                 if group_by == "prefix":
                     name = RUN_SUFFIX.sub("", name) or name
                 if name not in groups:
@@ -124,7 +125,7 @@ def analyze(path: Path, group_by: str | None = None) -> tuple[str, int, int]:
     profiles = ["low", "medium", "high"]
     profiles.extend(sorted(total.profiles.keys() - set(profiles)))
     columns = [("整体", total.metrics(profiles))]
-    label = "会话" if group_by == "session" else "前缀"
+    label = {"session": "会话", "prefix": "前缀", "tag": "标签"}.get(group_by)
     columns.extend((f"{label} {name}", groups[name].metrics(profiles)) for name in sorted(groups))
     rows = [["指标", *(name for name, _ in columns)], ["---", *["---:"] * len(columns)]]
     for metric in columns[0][1]:
@@ -135,8 +136,9 @@ def analyze(path: Path, group_by: str | None = None) -> tuple[str, int, int]:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", "--log", type=Path, default=DEFAULT_LOG, help="审计日志路径")
-    parser.add_argument("--group-by", choices=("session", "prefix"), help="按会话或实验前缀分组")
+    parser.add_argument("--input", "--log", type=Path, default=os.environ.get("ROUTER_LOG_PATH") or DEFAULT_LOG,
+                        help="审计日志路径")
+    parser.add_argument("--group-by", choices=("session", "prefix", "tag"), help="按会话、实验前缀或模型标签分组")
     parser.add_argument("--output", type=Path, help="同时导出中文报表")
     args = parser.parse_args(argv)
     try:

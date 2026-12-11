@@ -21,6 +21,15 @@ COMPLEXITY = re.compile(
     r"\b(?:analy[sz]e|architect(?:ure)?|debug|design|diagnose|implement|investigate|refactor|trade-?offs?)\b"
 )
 COMMAND = re.compile(r"^(?:command:\s*|cmd:\s*|\$ )([^\r\n]+)", re.IGNORECASE | re.MULTILINE)
+MINI_RETURNCODE = re.compile(r"\s*(?:<exception>.*?</exception>\s*)?<returncode>\s*(-?[0-9]+)\s*</returncode>", re.S)
+
+
+def mini_observation_failed(content: Any) -> bool | None:
+    """识别 mini-SWE-agent 文本观察的返回码，普通用户消息返回空值。"""
+    if not isinstance(content, str):
+        return None
+    match = MINI_RETURNCODE.match(content, 0, SAMPLE_LIMIT)
+    return bool(match[1].lstrip("-0")) if match else None
 
 
 def _clip(text: str, size: int) -> str:
@@ -230,8 +239,14 @@ def _sample_batch(messages: list[dict], end: int, lower: int = 0) -> tuple[range
             start -= 1
     batch = range(start, end + 1)
     for index in batch:
-        raw = sampled_text(messages[index].get("content"))
+        message = messages[index]
+        content = message.get("content")
+        raw = sampled_text(content)
         if has_failure(raw.lower()):
+            return batch, index, raw, True
+        if message["role"] == "user" and mini_observation_failed(content) and any(
+            messages[i]["role"] == "user" for i in range(index)
+        ):
             return batch, index, raw, True
     return batch, end, raw, False
 

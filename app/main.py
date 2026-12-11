@@ -1,6 +1,7 @@
 """HTTP entry points and lifespan for the routing gateway."""
 
 import asyncio
+import os
 from collections.abc import Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
@@ -20,7 +21,7 @@ from .config import load_config
 from .plugins.harness_signals import estimate_prompt_tokens
 from .plugins.heuristic import session_id_for
 from .plugins.slow_judge import SlowJudgeClassifier
-from .policy.engine import RoutingEngine, ablation_flags
+from .policy.engine import RoutingEngine
 from .policy.handoff import DEFAULT_HANDOFF, HandoffStrategy, ProcessedContext, process_context
 from .schemas import CanonicalRequest, DecisionResult
 from .state import SessionState, SessionStore
@@ -58,11 +59,16 @@ def step_index(request: Request) -> int | None:
 
 
 def create_app(
-    config_path: Path = ROOT / "config" / "profiles.yaml",
-    log_path: Path = ROOT / "logs" / "routing.jsonl",
+    config_path: Path | None = None,
+    log_path: Path | None = None,
     upstream_transport: httpx.AsyncBaseTransport | None = None,
     *, handoff_strategy: HandoffStrategy = DEFAULT_HANDOFF,
 ) -> FastAPI:
+    if config_path is None:
+        config_path = Path(os.environ.get("ROUTER_CONFIG_PATH") or ROOT / "config" / "profiles.yaml")
+    if log_path is None:
+        log_path = Path(os.environ.get("ROUTER_LOG_PATH") or ROOT / "logs" / "routing.jsonl")
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         config = await asyncio.to_thread(load_config, config_path)
@@ -94,6 +100,10 @@ def create_app(
             return await http_exception_handler(request, exc)
         if request.url.path in (CHAT, RESPONSES):
             audit = AuditRecord(started=request.state.started, reason="Invalid model request")
+            if isinstance(exc, RequestValidationError) and isinstance(exc.body, dict):
+                model = exc.body.get("model", "auto-router")
+                if isinstance(model, str):
+                    audit.experiment_tag = model
             await app.state.audit.record(audit, 400)
         return client_error("Invalid request. Supply valid chat messages or Responses input.")
 
@@ -136,7 +146,7 @@ def create_app(
             body.messages, engine.config.context_engineering,
             upgrade=prior is not None and chosen.tier > prior.tier,
             failed=bool(signals["failure"] or signals["tool_loop"]),
-            ablations=ablation_flags(headers), strategy=handoff_strategy,
+            ablations=frozenset(decision.ablations), strategy=handoff_strategy,
         )
         return decision, context
 
@@ -144,11 +154,12 @@ def create_app(
         wire: CanonicalRequest | ResponsesRequest, request: Request,
     ) -> tuple[CanonicalRequest, str, str | None]:
         explicit = request.headers.get("x-session-id")
+        group = request.headers.get("x-router-experiment-group")
         if isinstance(wire, ResponsesRequest):
             body = wire.canonical()
-            session, base_url = wire.routing_session(body, explicit, app.state.sessions)
+            session, base_url = wire.routing_session(body, explicit, app.state.sessions, group=group)
             return body, session, base_url
-        return wire, session_id_for(wire, explicit), None
+        return wire, session_id_for(wire, explicit, group=group), None
 
     @app.post("/debug/dry_run")
     async def dry_run(body: CanonicalRequest | ResponsesRequest, request: Request):
@@ -162,6 +173,7 @@ def create_app(
             return client_error(str(exc))
         return {
             **decision.model_dump(), "session_id": session, "step_index": decision.signals["step_index"],
+            "experiment_tag": body.model,
             "prev_profile": previous.prev_profile_id,
             "switch_triggered": previous.would_switch_to(decision.chosen_profile),
             "masking_triggered": context.masking_triggered, "handoff_triggered": context.handoff_triggered,
@@ -180,7 +192,8 @@ def create_app(
         engine = app.state.engine
         config = engine.config
         audit = AuditRecord(
-            started=request.state.started, stream=wire.stream, step_index=step_index(request)
+            started=request.state.started, stream=wire.stream, step_index=step_index(request),
+            experiment_tag=wire.model,
         )
         try:
             native = isinstance(wire, ResponsesRequest)

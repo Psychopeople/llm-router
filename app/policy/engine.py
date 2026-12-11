@@ -12,9 +12,17 @@ from ..schemas import CanonicalRequest, DecisionResult, RoutingContext
 from ..state import SessionState
 
 
-def ablation_flags(headers: Mapping[str, str]) -> frozenset[str]:
+MODEL_ABLATIONS = frozenset({"no_handoff", "no_cache_penalty", "no_masking", "no_slow_path"})
+
+
+def routing_options(model: str, headers: Mapping[str, str]) -> tuple[str, frozenset[str]]:
+    """解析模型别名，将消融后缀与请求头中的开关取并集。"""
+    base, *suffixes = model.split("+")
+    if suffixes and (not base or any(flag not in MODEL_ABLATIONS for flag in suffixes)):
+        raise ValueError("Invalid model ablation suffix")
     value = headers.get("x-router-ablation", "")
-    return frozenset(flag.strip().lower() for flag in value.split(",") if flag.strip())
+    header_flags = {flag.strip().lower() for flag in value.split(",")}
+    return base, MODEL_ABLATIONS.intersection(header_flags.union(suffixes))
 
 
 class RoutingEngine:
@@ -29,6 +37,7 @@ class RoutingEngine:
                      headers: Mapping[str, str], *, dry_run: bool = False,
                      upstream_base_url: str | None = None) -> DecisionResult:
         started = perf_counter()
+        model, flags = routing_options(request.model, headers)
         forced = headers.get("x-force-profile")
         candidates = self.config.profiles
         if upstream_base_url is not None and forced is None:
@@ -36,12 +45,11 @@ class RoutingEngine:
             if not candidates:
                 raise ValueError("No profile serves the upstream that owns previous_response_id")
         ctx = RoutingContext(request, candidates, state=state, headers=headers)
-        flags = ablation_flags(headers)
         for plugin in self.plugins:
             plugin.extract(ctx)
 
-        if forced is not None or request.model != "auto-router":
-            target = forced if forced is not None else request.model
+        if forced is not None or model != "auto-router":
+            target = forced if forced is not None else model
             if target not in self.config.by_id:
                 raise ValueError("Unknown forced profile" if forced is not None else "Unknown model")
             if forced is None and all(p.id != target for p in ctx.candidates):
@@ -73,6 +81,7 @@ class RoutingEngine:
                     else:
                         result = judged
         self._govern(ctx, result, flags)
+        result.ablations = sorted(flags)
         result.decision_ms = (perf_counter() - started) * 1000
         return result
 

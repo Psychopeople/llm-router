@@ -15,6 +15,7 @@ from .schemas import ModelProfile
 class AuditRecord:
     started: float = field(default_factory=perf_counter)
     session_id: str | None = None
+    experiment_tag: str | None = None
     step_index: int | None = None
     stream: bool = False
     http_status_code: int | None = None
@@ -110,6 +111,6 @@ class AuditLogger:
                 return
 
     def _append(self, rows: list[dict]) -> None:
-        with self.path.open("a", encoding="utf-8", newline="\n") as file:
+        with self.path.open("a", encoding="utf-8", errors="backslashreplace", newline="\n") as file:
             for row in rows:
                 file.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")

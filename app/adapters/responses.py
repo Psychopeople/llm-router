@@ -78,7 +78,7 @@ class ResponsesRequest(BaseModel):
     stream: bool = Field(default=False, strict=True)
 
     def routing_session(self, canonical: CanonicalRequest, explicit: str | None,
-                        sessions: SessionStore) -> tuple[str, str | None]:
+                        sessions: SessionStore, *, group: str | None = None) -> tuple[str, str | None]:
         base_url = None
         if self.previous_response_id is not None:
             origin = sessions.response_origin(self.previous_response_id)
@@ -89,7 +89,7 @@ class ResponsesRequest(BaseModel):
             elif explicit is None:
                 parent = self.previous_response_id.encode("utf-8", "surrogatepass")
                 explicit = hashlib.sha256(b"previous_response_id\0" + parent).hexdigest()[:32]
-        return session_id_for(canonical, explicit), base_url
+        return session_id_for(canonical, explicit, group=group), base_url
 
     def canonical(self) -> CanonicalRequest:
         messages = []

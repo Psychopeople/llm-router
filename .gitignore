@@ -5,6 +5,7 @@
 __pycache__/
 .pytest_cache/
 logs/
+experiments/
 .tmp_sandbox/
 *.pyc
 .idea/

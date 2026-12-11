@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from ..config import ContextEngineeringConfig
-from ..plugins.harness_signals import has_failure, sampled_text
+from ..plugins.harness_signals import has_failure, mini_observation_failed, sampled_text
 
 
 _TEXT_TYPES = ("text", "input_text", "output_text")
@@ -13,6 +13,18 @@ _MASK = "[Masked tool output from earlier step: {} chars omitted]"
 _MASKED = re.compile(r"\[Masked tool output from earlier step: [0-9]+ chars omitted\]")
 _COMMENTARY = "[Prior weak-model commentary omitted for clean handoff]"
 _GUESS = re.compile(r"\b(?:maybe|perhaps|probably|my guess|I (?:guess|think|suspect|assume)|it might be)\b", re.I)
+_COMMAND_FENCE = re.compile(r"(^```(?:mswea_bash_command|bash|sh)[ \t]*\r?\n.*?(?:^```[ \t]*\r?$|\Z))", re.M | re.S)
+
+
+def _masked_user_text(text: str, threshold: int) -> str | None:
+    """保留历史观察两端，输出长度控制在遮蔽阈值内以便重复处理。"""
+    if len(text) <= max(3, threshold):
+        return None
+    marker = "\n[Masked user observation]\n"
+    if threshold < len(marker) + 2:
+        marker = "…"
+    edge = max(1, min(160, (threshold - len(marker)) // 2))
+    return text[:edge] + marker + text[-edge:]
 
 
 class HandoffStrategy(Protocol):
@@ -31,6 +43,20 @@ class _RuleBasedHandoff:
 DEFAULT_HANDOFF = _RuleBasedHandoff()
 
 
+def _handoff_text(text: str, strategy: HandoffStrategy, max_chars: int) -> str | None:
+    parts = _COMMAND_FENCE.split(text)
+    if len(parts) == 1:
+        return strategy.replacement([text], max_chars)
+    # 按原样保留实际执行的命令及围栏，只清理命令前后的推测。
+    for i in range(0, len(parts), 2):
+        prose = parts[i].strip()
+        if prose and _GUESS.search(prose):
+            replacement = strategy.replacement([prose], max_chars)
+            if replacement is not None:
+                parts[i] = parts[i].replace(prose, replacement, 1)
+    return "".join(parts)
+
+
 @dataclass(slots=True)
 class ProcessedContext:
     messages: list[dict]
@@ -44,15 +70,21 @@ def _text_part(part: object) -> bool:
             and isinstance(part.get("text"), str) and not part.get("annotations"))
 
 
-def _recovery_start(messages: list[dict]) -> int:
-    """Walk the current failed action sequence, keeping earlier successful work intact."""
+def _recovery_start(messages: list[dict], first_user: int) -> int:
+    """向前遍历当前失败序列，遇到已成功的动作或用户任务即停止。"""
     start = index = len(messages)
-    while index:
+    while index > first_user + 1:
         index -= 1
         role = messages[index]["role"]
         if role == "user":
-            break
-        if role == "assistant":
+            content = messages[index].get("content")
+            observation_failed = mini_observation_failed(content)
+            if observation_failed is None:
+                break
+            if start < len(messages) and not (observation_failed or has_failure(sampled_text(content).lower())):
+                break
+            start = index
+        elif role == "assistant":
             start = index
         elif role == "tool":
             end = index + 1
@@ -78,15 +110,17 @@ def process_context(
     masking = not handoff and config.masking.enabled and "no_masking" not in ablations
     if not masking and not handoff:
         return result
-    start = _recovery_start(messages) if handoff else len(messages)
     first_user = next((i for i, message in enumerate(messages) if message["role"] == "user"), -1)
-    recent_tools = 0
+    start = _recovery_start(messages, first_user) if handoff else len(messages)
+    recent_observations = 0
+    threshold = config.masking.min_chars_to_mask
     for index in range(len(messages) - 1, first_user, -1):
         message = messages[index]
         role, content = message["role"], message.get("content")
-        if role == "tool":
-            recent_tools += 1
-            if not masking or recent_tools <= config.masking.keep_recent_tool_outputs:
+        user_observation = role == "user" and isinstance(content, str)
+        if role == "tool" or user_observation:
+            recent_observations += 1
+            if not masking or recent_observations <= config.masking.keep_recent_tool_outputs:
                 continue
         elif role != "assistant" or index < start:
             continue
@@ -101,9 +135,13 @@ def process_context(
             continue
         if role == "tool":
             size = sum(map(len, texts))
-            if size <= config.masking.min_chars_to_mask or (_MASKED.fullmatch(texts[0]) and not any(texts[1:])):
+            if size <= threshold or (_MASKED.fullmatch(texts[0]) and not any(texts[1:])):
                 continue
             replacement = _MASK.format(size)
+        elif user_observation:
+            replacement = _masked_user_text(content, threshold)
+        elif isinstance(content, str):
+            replacement = _handoff_text(content, strategy, config.handoff.max_assistant_chars)
         else:
             replacement = strategy.replacement(texts, config.handoff.max_assistant_chars)
         if replacement is None or (texts[0] == replacement and not any(texts[1:])):
@@ -120,7 +158,7 @@ def process_context(
         if result.messages is messages:
             result.messages = messages.copy()
         result.messages[index] = {**message, "content": new_content}
-        if role == "tool":
+        if role != "assistant":
             result.masking_triggered = True
         else:
             result.handoff_triggered = True
