@@ -1,0 +1,115 @@
+"""Per-request usage accounting and an asynchronous JSONL writer."""
+
+import asyncio
+import json
+import logging
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from time import perf_counter
+
+from .schemas import ModelProfile
+
+
+@dataclass(slots=True)
+class AuditRecord:
+    started: float = field(default_factory=perf_counter)
+    session_id: str | None = None
+    step_index: int | None = None
+    stream: bool = False
+    http_status_code: int | None = None
+    stream_outcome: str | None = None
+    profile: str | None = None
+    prev_profile: str | None = None
+    upstream_model: str | None = None
+    decision_path: str | None = None
+    reason: str | None = None
+    decision_ms: float | None = None
+    switch_triggered: bool = False
+    handoff_triggered: bool = False
+    masking_triggered: bool = False
+    ttft_ms: float | None = None
+    prompt_tokens: int | None = None
+    cached_tokens: int | None = None
+    completion_tokens: int | None = None
+    reasoning_tokens: int | None = None
+    estimated_cost_usd: float | None = None
+
+    def capture_usage(self, usage: object, profile: ModelProfile, *, responses: bool = False) -> None:
+        if not isinstance(usage, dict):
+            return
+
+        def tokens(source: object, key: str) -> int | None:
+            value = source.get(key) if isinstance(source, dict) else None
+            return value if type(value) is int and 0 <= value < 2**63 else None
+
+        input_key, output_key = ("input_tokens", "output_tokens") if responses else ("prompt_tokens", "completion_tokens")
+        self.prompt_tokens = tokens(usage, input_key)
+        self.completion_tokens = tokens(usage, output_key)
+        self.cached_tokens = tokens(usage.get(input_key + "_details"), "cached_tokens")
+        self.reasoning_tokens = tokens(usage.get(output_key + "_details"), "reasoning_tokens")
+        if self.prompt_tokens is not None and self.completion_tokens is not None:
+            cached = min(self.cached_tokens or 0, self.prompt_tokens)
+            input_cost = (self.prompt_tokens - cached + cached * profile.cache_discount) * profile.cost_in_per_1m
+            self.estimated_cost_usd = (input_cost + self.completion_tokens * profile.cost_out_per_1m) / 1_000_000
+
+
+class AuditLogger:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._queue: asyncio.Queue[dict | None] = asyncio.Queue(maxsize=4096)
+        self._pending_puts: set[asyncio.Task] = set()
+        self._worker: asyncio.Task | None = None
+
+    async def start(self) -> None:
+        await asyncio.to_thread(self.path.parent.mkdir, parents=True, exist_ok=True)
+        await asyncio.to_thread(self.path.touch, exist_ok=True)
+        self._worker = asyncio.create_task(self._run())
+
+    async def record(self, audit: AuditRecord, status_code: int) -> None:
+        row = asdict(audit)
+        row["total_ms"] = (perf_counter() - row.pop("started")) * 1000
+        row["ts"] = datetime.now(timezone.utc).isoformat()
+        row["status_code"] = status_code
+        try:
+            self._queue.put_nowait(row)
+        except asyncio.QueueFull:
+            # An interrupted client must not cancel a record waiting for space.
+            put = asyncio.create_task(self._queue.put(row))
+            self._pending_puts.add(put)
+            put.add_done_callback(self._pending_puts.discard)
+            await asyncio.shield(put)
+
+    async def flush(self) -> None:
+        if self._pending_puts:
+            await asyncio.gather(*self._pending_puts)
+        await self._queue.join()
+
+    async def close(self) -> None:
+        if self._worker is not None:
+            await self.flush()
+            await self._queue.put(None)
+            await self._worker
+            self._worker = None
+
+    async def _run(self) -> None:
+        while True:
+            batch = [await self._queue.get()]
+            while batch[-1] is not None and len(batch) < 128 and not self._queue.empty():
+                batch.append(self._queue.get_nowait())
+            try:
+                rows = [row for row in batch if row is not None]
+                if rows:
+                    await asyncio.to_thread(self._append, rows)
+            except OSError:
+                logging.getLogger(__name__).exception("Could not append routing telemetry")
+            finally:
+                for _ in batch:
+                    self._queue.task_done()
+            if batch[-1] is None:
+                return
+
+    def _append(self, rows: list[dict]) -> None:
+        with self.path.open("a", encoding="utf-8", newline="\n") as file:
+            for row in rows:
+                file.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")

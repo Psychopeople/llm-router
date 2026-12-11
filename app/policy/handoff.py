@@ -1,0 +1,127 @@
+"""Copy-on-write masking and recovery handoff for canonical message histories."""
+
+import re
+from dataclasses import dataclass
+from typing import Protocol
+
+from ..config import ContextEngineeringConfig
+from ..plugins.harness_signals import has_failure, sampled_text
+
+
+_TEXT_TYPES = ("text", "input_text", "output_text")
+_MASK = "[Masked tool output from earlier step: {} chars omitted]"
+_MASKED = re.compile(r"\[Masked tool output from earlier step: [0-9]+ chars omitted\]")
+_COMMENTARY = "[Prior weak-model commentary omitted for clean handoff]"
+_GUESS = re.compile(r"\b(?:maybe|perhaps|probably|my guess|I (?:guess|think|suspect|assume)|it might be)\b", re.I)
+
+
+class HandoffStrategy(Protocol):
+    def replacement(self, texts: list[str], max_chars: int) -> str | None:
+        """Return replacement prose, or None to retain the assistant's original text."""
+        ...
+
+
+class _RuleBasedHandoff:
+    def replacement(self, texts: list[str], max_chars: int) -> str | None:
+        if sum(map(len, texts)) > max_chars or any(_GUESS.search(text) for text in texts):
+            return _COMMENTARY
+        return None
+
+
+DEFAULT_HANDOFF = _RuleBasedHandoff()
+
+
+@dataclass(slots=True)
+class ProcessedContext:
+    messages: list[dict]
+    masking_triggered: bool = False
+    handoff_triggered: bool = False
+
+
+def _text_part(part: object) -> bool:
+    # Cited text and its offsets stay together when adjacent prose is rewritten.
+    return (isinstance(part, dict) and part.get("type") in _TEXT_TYPES
+            and isinstance(part.get("text"), str) and not part.get("annotations"))
+
+
+def _recovery_start(messages: list[dict]) -> int:
+    """Walk the current failed action sequence, keeping earlier successful work intact."""
+    start = index = len(messages)
+    while index:
+        index -= 1
+        role = messages[index]["role"]
+        if role == "user":
+            break
+        if role == "assistant":
+            start = index
+        elif role == "tool":
+            end = index + 1
+            while index and messages[index - 1]["role"] == "tool":
+                index -= 1
+            # Parallel tool outputs belong to one assistant action. The caller's
+            # current error/loop signal can identify the latest batch by itself.
+            if start < len(messages) and not any(
+                has_failure(sampled_text(messages[i].get("content")).lower()) for i in range(index, end)
+            ):
+                break
+            start = index
+    return start
+
+
+def process_context(
+    messages: list[dict], config: ContextEngineeringConfig, *, upgrade: bool, failed: bool,
+    ablations: frozenset[str] = frozenset(), strategy: HandoffStrategy = DEFAULT_HANDOFF,
+) -> ProcessedContext:
+    result = ProcessedContext(messages)
+    handoff = upgrade and failed and config.handoff.enabled and "no_handoff" not in ablations
+    # The incoming model receives all objective evidence during a recovery handoff.
+    masking = not handoff and config.masking.enabled and "no_masking" not in ablations
+    if not masking and not handoff:
+        return result
+    start = _recovery_start(messages) if handoff else len(messages)
+    first_user = next((i for i, message in enumerate(messages) if message["role"] == "user"), -1)
+    recent_tools = 0
+    for index in range(len(messages) - 1, first_user, -1):
+        message = messages[index]
+        role, content = message["role"], message.get("content")
+        if role == "tool":
+            recent_tools += 1
+            if not masking or recent_tools <= config.masking.keep_recent_tool_outputs:
+                continue
+        elif role != "assistant" or index < start:
+            continue
+
+        if isinstance(content, str):
+            texts = [content]
+        elif isinstance(content, list):
+            texts = [part["text"] for part in content if _text_part(part)]
+        else:
+            continue
+        if not texts:
+            continue
+        if role == "tool":
+            size = sum(map(len, texts))
+            if size <= config.masking.min_chars_to_mask or (_MASKED.fullmatch(texts[0]) and not any(texts[1:])):
+                continue
+            replacement = _MASK.format(size)
+        else:
+            replacement = strategy.replacement(texts, config.handoff.max_assistant_chars)
+        if replacement is None or (texts[0] == replacement and not any(texts[1:])):
+            continue
+
+        new_content = replacement
+        if isinstance(content, list):
+            new_content = []
+            for part in content:
+                if _text_part(part):
+                    part = {**part, "text": replacement}
+                    replacement = ""  # One marker; retain every part's type, ID and order.
+                new_content.append(part)
+        if result.messages is messages:
+            result.messages = messages.copy()
+        result.messages[index] = {**message, "content": new_content}
+        if role == "tool":
+            result.masking_triggered = True
+        else:
+            result.handoff_triggered = True
+    return result

@@ -1,0 +1,61 @@
+# Replace the example model, endpoint, and illustrative USD rates for your provider.
+# A profile can override base_url, api_key_env, upstream_model, cache_group, and rates.
+base_url: https://api.openai.com/v1
+include_stream_usage: true
+cascade:
+  fast_confidence_threshold: 0.8
+policy:
+  lambda_up: 0.2
+  lambda_down: 0.8
+  downgrade_cooldown_steps: 2
+  hysteresis_margin: 0.0005  # USD of net savings needed to downgrade.
+context_engineering:
+  masking:
+    enabled: true
+    keep_recent_tool_outputs: 3
+    min_chars_to_mask: 800
+  handoff:
+    enabled: true
+    max_assistant_chars: 240
+slow_judge:
+  enabled: false
+  protocol: openai_chat
+  base_url: https://api.openai.com/v1
+  api_key_env: OPENAI_API_KEY
+  model: gpt-6-luna
+  timeout_ms: 800
+  max_turns: 3
+  max_chars: 8000
+  fail_threshold: 3
+  cooldown_sec: 30
+profiles:
+  - id: low
+    tier: 1
+    api_key_env: OPENAI_API_KEY
+    upstream_model: gpt-6-luna
+    extra_body: {reasoning_effort: low}
+    cache_group: gpt-6-luna
+    cost_in_per_1m: 1.00
+    cost_out_per_1m: 4.00
+    expected_output_tokens: 128  # Illustrative billed output including reasoning. Calibrate per workload.
+    cache_discount: 0.25  # Cached input costs 25% of the ordinary input rate.
+  - id: medium
+    tier: 2
+    api_key_env: OPENAI_API_KEY
+    upstream_model: gpt-6-luna
+    extra_body: {reasoning_effort: medium}
+    cache_group: gpt-6-luna
+    cost_in_per_1m: 1.00
+    cost_out_per_1m: 4.00
+    expected_output_tokens: 384
+    cache_discount: 0.25
+  - id: high
+    tier: 3
+    api_key_env: OPENAI_API_KEY
+    upstream_model: gpt-6-luna
+    extra_body: {reasoning_effort: high}
+    cache_group: gpt-6-luna
+    cost_in_per_1m: 1.00
+    cost_out_per_1m: 4.00
+    expected_output_tokens: 768
+    cache_discount: 0.25
