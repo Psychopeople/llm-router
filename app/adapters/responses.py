@@ -1,13 +1,84 @@
 """Project native Responses items into routing messages and apply content-only edits."""
 
 import hashlib
+import json
+from dataclasses import replace
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..plugins.heuristic import session_id_for
-from ..schemas import CanonicalRequest
-from ..state import SessionStore
+from ..schemas import CanonicalRequest, ModelProfile
+from ..state import SessionState, SessionStore
+
+
+def _history_digest(items: list[dict], previous: SessionState, instructions: str | None) -> tuple[bytes, bool]:
+    """对原始项逐条加上边界求摘要，验证已提交历史确实是本轮前缀，无需保留用户内容。"""
+    digest = hashlib.sha256(json.dumps(instructions).encode("ascii"))
+    matches = False
+    for index, item in enumerate(items, 1):
+        encoded = json.dumps(item, ensure_ascii=True, separators=(",", ":")).encode("ascii")
+        digest.update(len(encoded).to_bytes(8, "big"))
+        digest.update(encoded)
+        if index == previous.effort_history_length:
+            matches = digest.digest() == previous.effort_history_digest
+    return digest.digest(), matches
+
+
+def decorate_responses(
+    payload: dict, profile: ModelProfile, previous: SessionState, session_id: str, *, history: str | list[dict],
+) -> tuple[dict, SessionState, str | None]:
+    """准备原生请求、待提交的会话快照和实际目标档位；历史索引以未经遮蔽的原生项为准。"""
+    payload = {**payload, "truncation": "disabled"}
+    payload.setdefault("prompt_cache_key", session_id)
+    options = profile.extra_body
+    reasoning = payload.get("reasoning", options.get("reasoning", {}))
+    default_effort = options.get("reasoning_effort", payload.get("reasoning_effort"))
+    target = reasoning.get("effort", default_effort) if isinstance(reasoning, dict) else None
+    target = target if isinstance(target, str) else None
+    # 父响应和会话引用的索引属于上游，当前 input 只是增量；调用方手写的更新同样应原样透传。
+    items = [{"role": "user", "content": history}] if isinstance(history, str) else history
+    manual = False
+    for item in items:
+        if item.get("type") == "configuration_update":
+            manual = True
+            setting = item.get("reasoning")
+            if isinstance(setting, dict) and isinstance(setting.get("effort"), str):
+                target = setting["effort"]
+    if (not profile.use_configuration_update or target is None or not items or manual
+            or payload.get("previous_response_id") or payload.get("conversation")):
+        return payload, previous.without_effort_history(), target
+
+    origin = (profile.base_url, profile.api_key_env, profile.upstream_model)
+    digest, extends = _history_digest(items, previous, payload.get("instructions"))
+    # 显式顶层档位由调用方控制。若它与既有基准不符，本次历史从这个新基准开始。
+    explicit = "reasoning" in payload and "effort" in reasoning
+    replay = (extends and origin == previous.effort_origin
+              and (not explicit or target == previous.baseline_effort))
+    baseline = previous.baseline_effort if replay else target
+    transitions = previous.effort_transitions if replay else {}
+    if replay and target != previous.active_effort:
+        index = len(items) - 1
+        # 同一份历史可能被重复提交。覆盖该索引原有的更新，并消去回到前档的空跃迁。
+        transitions = transitions.copy()
+        transitions.pop(index, None)
+        preceding = next(reversed(transitions.values()), baseline)
+        if target != preceding:
+            transitions[index] = target
+    payload["reasoning"] = {**reasoning, "effort": baseline}
+    if transitions:
+        native_items = payload["input"]
+        if isinstance(native_items, str):
+            native_items = [{"role": "user", "content": native_items}]
+        rebuilt = []
+        for index, item in enumerate(native_items):
+            if index in transitions:
+                rebuilt.append({"type": "configuration_update", "reasoning": {"effort": transitions[index]}})
+            rebuilt.append(item)
+        payload["input"] = rebuilt
+    state = replace(previous, baseline_effort=baseline, active_effort=target, effort_transitions=transitions,
+                    effort_origin=origin, effort_history_length=len(items), effort_history_digest=digest)
+    return payload, state, target
 
 
 def _prefix_part(part: Any) -> Any:

@@ -34,6 +34,7 @@ profiles:
     api_key_env: OPENAI_API_KEY
     upstream_model: gpt-6-luna
     extra_body: {reasoning_effort: low}
+    use_configuration_update: true
     cache_group: gpt-6-luna
     cost_in_per_1m: 1.00
     cost_out_per_1m: 4.00
@@ -44,6 +45,7 @@ profiles:
     api_key_env: OPENAI_API_KEY
     upstream_model: gpt-6-luna
     extra_body: {reasoning_effort: medium}
+    use_configuration_update: true
     cache_group: gpt-6-luna
     cost_in_per_1m: 1.00
     cost_out_per_1m: 4.00
@@ -54,6 +56,7 @@ profiles:
     api_key_env: OPENAI_API_KEY
     upstream_model: gpt-6-luna
     extra_body: {reasoning_effort: high}
+    use_configuration_update: true
     cache_group: gpt-6-luna
     cost_in_per_1m: 1.00
     cost_out_per_1m: 4.00

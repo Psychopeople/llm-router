@@ -19,6 +19,19 @@ class SessionState:
     prev_cache_group: str | None = None
     # 消息位置从 1 开始，0 表示尚未冻结任何观察。
     masked_until_index: int = 0
+    baseline_effort: str | None = None
+    active_effort: str | None = None
+    effort_transitions: dict[int, str] = field(default_factory=dict)
+    effort_origin: tuple[str, str, str] | None = None
+    effort_history_length: int = 0
+    effort_history_digest: bytes = b""
+
+    def without_effort_history(self) -> "SessionState":
+        """离开可重放的显式历史时，清除旧模型的档位和索引。"""
+        if self.baseline_effort is None:
+            return self
+        return replace(self, baseline_effort=None, active_effort=None, effort_transitions={},
+                       effort_origin=None, effort_history_length=0, effort_history_digest=b"")
 
     def would_switch_to(self, profile_id: str) -> bool:
         return self.prev_profile_id is not None and self.prev_profile_id != profile_id

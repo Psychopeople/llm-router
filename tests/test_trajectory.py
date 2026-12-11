@@ -77,6 +77,8 @@ async def test_seven_agent_steps(gateway, endpoint):
                 expected["reasoning_effort"] = profile
             else:
                 expected["reasoning"] = {"effort": profile}
+                expected["prompt_cache_key"] = preview["session_id"]
+                expected["truncation"] = "disabled"
             for item in expected["messages" if endpoint == CHAT else "input"]:
                 if turn == 4 and item.get("content") == GUESS:
                     item["content"] = HANDOFF

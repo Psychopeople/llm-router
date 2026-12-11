@@ -145,6 +145,10 @@ def prepare_chat(
             options["include_usage"] = True
         body["stream_options"] = options
     if responses:
+        # 保留适配器锁定的缓存设置，防止档位附加参数改写会话缓存键或截断历史。
+        for key in ("truncation", "prompt_cache_key"):
+            if key in payload:
+                body[key] = payload[key]
         effort = body.pop("reasoning_effort", None)
         if "reasoning" in payload:
             body["reasoning"] = payload["reasoning"]

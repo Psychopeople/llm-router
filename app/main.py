@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from .adapters.responses import ResponsesRequest
+from .adapters.responses import ResponsesRequest, decorate_responses
 from .adapters.upstream import forward_chat, prepare_chat
 from .config import load_config
 from .plugins.harness_signals import estimate_prompt_tokens
@@ -214,9 +214,15 @@ def create_app(
             profile = config.by_id[decision.chosen_profile]
             if native:
                 payload = wire.payload(body, context.messages)
+                payload, effort_state, audit.target_effort = decorate_responses(
+                    payload, profile, previous, session, history=wire.input,
+                )
             else:
                 payload = wire.model_dump(exclude={"messages"}, exclude_unset=True)
                 payload["messages"] = context.messages
+                effort_state = previous.without_effort_history()
+                target = profile.extra_body.get("reasoning_effort", payload.get("reasoning_effort"))
+                audit.target_effort = target if isinstance(target, str) else None
             prepared = prepare_chat(
                 app.state.upstream, profile, payload, responses=native,
                 include_usage=config.include_stream_usage, stream=body.stream,
@@ -255,7 +261,7 @@ def create_app(
         prefix_tokens = signals["estimated_prompt_tokens"]
         if context.messages is not body.messages:
             prefix_tokens = estimate_prompt_tokens(context.messages, payload.get("tools"))
-        updated = previous.advance(
+        updated = effort_state.advance(
             step_index=audit.step_index, profile_id=profile.id, cache_group=profile.cache_group,
             consecutive_errors=signals["consecutive_errors"], tool_signature=signals["tool_signature"],
             estimated_prompt_tokens=prefix_tokens,

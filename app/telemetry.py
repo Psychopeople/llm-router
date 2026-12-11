@@ -23,6 +23,7 @@ class AuditRecord:
     profile: str | None = None
     prev_profile: str | None = None
     upstream_model: str | None = None
+    target_effort: str | None = None
     decision_path: str | None = None
     reason: str | None = None
     decision_ms: float | None = None

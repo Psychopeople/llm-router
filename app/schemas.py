@@ -44,6 +44,7 @@ class ModelProfile(BaseModel):
     api_key_env: str = Field(default="OPENAI_API_KEY", pattern=r"^([A-Za-z_][A-Za-z0-9_]*)?$")
     upstream_model: str = Field(min_length=1)
     supports_tools: bool = True
+    use_configuration_update: bool = False
     extra_body: dict[str, JsonValue] = Field(default_factory=dict)
     cache_group: str = Field(min_length=1)
     cost_in_per_1m: float = Field(default=0.0, ge=0)
