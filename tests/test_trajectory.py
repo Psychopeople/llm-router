@@ -18,7 +18,9 @@ def profiles(gateway):
     low.update(cache_group="small", cost_in_per_1m=1)
     high.update(cache_group="large", cost_in_per_1m=40)
     gateway.config["profiles"] = [low, high]
-    gateway.config["context_engineering"] = {"masking": {"keep_recent_tool_outputs": 5, "min_chars_to_mask": 128}}
+    gateway.config["context_engineering"] = {
+        "masking": {"keep_recent_tool_outputs": 5, "min_chars_to_mask": 128, "mask_batch_stride": 1},
+    }
     gateway.save()
 
 
@@ -144,3 +146,63 @@ async def test_healthy_upgrade_after_error_streak_keeps_successful_commentary(ga
         assert reply.headers["x-switch-triggered"] == "true"
         assert reply.headers["x-handoff-triggered"] == "false"
         assert gateway.upstream.requests[-1][2]["messages"] == healthy["messages"]
+
+
+@pytest.mark.parametrize(("endpoint", "key"), [(CHAT, "messages"), (RESPONSES, "input")])
+async def test_only_completed_switch_commits_batch_masking(gateway, endpoint, key):
+    gateway.config["profiles"][-1]["cache_group"] = "independent"
+    gateway.config["context_engineering"] = {"masking": {"keep_recent_tool_outputs": 1}}
+    gateway.save()
+    body = {key: [{"role": "user", "content": "Task"},
+                  {"role": "user", "content": "inventory " * 100}, {"role": "user", "content": "ok"}]}
+    low = {"X-Session-Id": "batch", "X-Force-Profile": "low"}
+    same_group = {**low, "X-Force-Profile": "medium"}
+    switch = {**low, "X-Force-Profile": "high"}
+    async with gateway.run() as client:
+        initial = await client.post(endpoint, json=body, headers=low)
+        assert initial.status_code == 200 and initial.headers["x-masking-triggered"] == "false"
+        preview = (await client.post(DRY, json=body, headers=switch)).json()
+        assert preview["masking_triggered"] and not preview["handoff_triggered"] and preview["masked_until_index"] == 2
+        gateway.upstream.failure = "unavailable"
+        failed = await client.post(endpoint, json=body, headers=switch)
+        assert failed.status_code == 503 and failed.headers["x-masking-triggered"] == "true"
+        gateway.upstream.failure = None
+        intact = await client.post(endpoint, json=body, headers=same_group)
+        assert intact.headers["x-masking-triggered"] == "false"
+        assert gateway.upstream.requests[-1][2][key] == body[key]
+        completed = await client.post(endpoint, json=body, headers=switch)
+        assert completed.status_code == 200 and completed.headers["x-masking-triggered"] == "true"
+        frozen = gateway.upstream.requests[-1][2][key]
+        assert frozen[0] == body[key][0] and len(frozen[1]["content"]) < len(body[key][1]["content"])
+        extended = [*body[key], {"role": "user", "content": "result" * 180}]
+        next_turn = await client.post(endpoint, json={key: extended}, headers=switch)
+        assert next_turn.headers["x-masking-triggered"] == "true"
+        assert gateway.upstream.requests[-1][2][key] == [*frozen, extended[-1]]
+        if endpoint == RESPONSES:
+            extra = [{"type": "function_call_output", "call_id": "new", "output": "fresh" * 200},
+                     {"type": "function_call_output", "call_id": "latest", "output": "ok"}]
+            continuation = await client.post(endpoint, json={"previous_response_id": next_turn.json()["id"],
+                                                             "input": extra}, headers=switch)
+            assert continuation.headers["x-masking-triggered"] == "false"
+            assert gateway.upstream.requests[-1][2][key] == extra
+    candidates = [r["masked_until_index"] for r in gateway.records()]
+    assert candidates == ([0, 2, 0, 2, 2] + ([0] if endpoint == RESPONSES else []))
+
+
+@pytest.mark.parametrize("completed", [True, False])
+async def test_stream_only_commits_frozen_boundary_after_completion(gateway, completed):
+    gateway.config["profiles"][-1]["cache_group"] = "independent"
+    gateway.config["context_engineering"] = {"masking": {"keep_recent_tool_outputs": 1}}
+    gateway.save()
+    messages = [{"role": "user", "content": "Task"}, {"role": "user", "content": "trace" * 200},
+                {"role": "user", "content": "ok"}]
+    if not completed:
+        gateway.upstream.chunks = gateway.upstream.chunks[:-1]
+    low = {"X-Force-Profile": "low", "X-Session-Id": "stream-freeze"}
+    high = {**low, "X-Force-Profile": "high"}
+    async with gateway.run() as client:
+        await client.post(CHAT, json={"messages": messages}, headers=low)
+        stream = await client.post(CHAT, json={"messages": messages, "stream": True}, headers=high)
+        assert stream.status_code == 200 and stream.headers["x-masking-triggered"] == "true"
+        preview = (await client.post(DRY, json={"messages": messages}, headers=high if completed else low)).json()
+        assert preview["masked_until_index"] == (2 if completed else 0)

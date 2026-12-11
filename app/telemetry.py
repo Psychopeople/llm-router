@@ -29,6 +29,8 @@ class AuditRecord:
     switch_triggered: bool = False
     handoff_triggered: bool = False
     masking_triggered: bool = False
+    # 本次转发采用的候选边界。请求失败时会话不会提交该位置。
+    masked_until_index: int | None = None
     ttft_ms: float | None = None
     prompt_tokens: int | None = None
     cached_tokens: int | None = None

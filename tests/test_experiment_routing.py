@@ -21,7 +21,7 @@ DRY = "/debug/dry_run"
 @pytest.mark.parametrize(("endpoint", "key"), [(CHAT, "messages"), (RESPONSES, "input")])
 async def test_alias_and_header_union_preserves_raw_model(gateway, endpoint, key):
     gateway.config["slow_judge"] = {"enabled": True, "base_url": "http://judge.local/classify"}
-    gateway.config["context_engineering"] = {"masking": {"keep_recent_tool_outputs": 0}}
+    gateway.config["context_engineering"] = {"masking": {"keep_recent_tool_outputs": 0, "mask_batch_stride": 1}}
     gateway.save()
     tag = "auto-router+no_slow_path+no_masking"
     body = {"model": tag, key: [{"role": "user", "content": "Review the report."},
@@ -62,7 +62,7 @@ def test_old_user_text_and_tool_outputs_share_one_window():
         {"role": "user", "content": long_text},
         {"role": "tool", "content": "ok"},
     ]
-    config = ContextEngineeringConfig.model_validate({"masking": {"keep_recent_tool_outputs": 2}})
+    config = ContextEngineeringConfig.model_validate({"masking": {"keep_recent_tool_outputs": 2, "mask_batch_stride": 1}})
     original = deepcopy(history)
     result = process_context(history, config, upgrade=False, failed=False)
     assert history == original and result.masking_triggered and not result.handoff_triggered
@@ -78,7 +78,7 @@ def test_old_user_text_and_tool_outputs_share_one_window():
 
 def test_short_plain_user_observation_consumes_the_recent_slot():
     history = [{"role": "user", "content": text} for text in ("Task", "long output" * 300, "ok")]
-    config = ContextEngineeringConfig.model_validate({"masking": {"keep_recent_tool_outputs": 1}})
+    config = ContextEngineeringConfig.model_validate({"masking": {"keep_recent_tool_outputs": 1, "mask_batch_stride": 1}})
     result = process_context(history, config, upgrade=False, failed=False)
     assert result.masking_triggered and result.messages[2] is history[2]
     assert len(result.messages[1]["content"]) < len(history[1]["content"])

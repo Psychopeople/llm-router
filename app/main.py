@@ -137,37 +137,42 @@ def create_app(
     async def route(
         engine: RoutingEngine, body: CanonicalRequest, previous: SessionState,
         headers: Mapping[str, str], *, dry_run: bool = False, upstream_base_url: str | None = None,
+        incremental: bool = False,
     ) -> tuple[DecisionResult, ProcessedContext]:
         decision = await engine.decide(body, previous, headers, dry_run=dry_run, upstream_base_url=upstream_base_url)
         prior = engine.config.by_id.get(previous.prev_profile_id)
         chosen = engine.config.by_id[decision.chosen_profile]
         signals = decision.signals
+        previous_group = previous.prev_cache_group or (prior.cache_group if prior else None)
         context = process_context(
             body.messages, engine.config.context_engineering,
             upgrade=prior is not None and chosen.tier > prior.tier,
             failed=bool(signals["failure"] or signals["tool_loop"]),
             ablations=frozenset(decision.ablations), strategy=handoff_strategy,
+            masked_until_index=0 if incremental else previous.masked_until_index,
+            cache_group_changed=previous_group is not None and chosen.cache_group != previous_group,
         )
         return decision, context
 
     def routing_input(
         wire: CanonicalRequest | ResponsesRequest, request: Request,
-    ) -> tuple[CanonicalRequest, str, str | None]:
+    ) -> tuple[CanonicalRequest, str, str | None, bool]:
         explicit = request.headers.get("x-session-id")
         group = request.headers.get("x-router-experiment-group")
         if isinstance(wire, ResponsesRequest):
             body = wire.canonical()
             session, base_url = wire.routing_session(body, explicit, app.state.sessions, group=group)
-            return body, session, base_url
-        return wire, session_id_for(wire, explicit, group=group), None
+            return body, session, base_url, wire.previous_response_id is not None
+        return wire, session_id_for(wire, explicit, group=group), None, False
 
     @app.post("/debug/dry_run")
     async def dry_run(body: CanonicalRequest | ResponsesRequest, request: Request):
         try:
-            body, session, base_url = routing_input(body, request)
+            body, session, base_url, incremental = routing_input(body, request)
             previous = app.state.sessions.peek(session)
             decision, context = await route(
                 app.state.engine, body, previous, request.headers, dry_run=True, upstream_base_url=base_url,
+                incremental=incremental,
             )
         except ValueError as exc:
             return client_error(str(exc))
@@ -177,6 +182,7 @@ def create_app(
             "prev_profile": previous.prev_profile_id,
             "switch_triggered": previous.would_switch_to(decision.chosen_profile),
             "masking_triggered": context.masking_triggered, "handoff_triggered": context.handoff_triggered,
+            "masked_until_index": context.masked_until_index,
         }
 
     @app.post(CHAT)
@@ -197,11 +203,13 @@ def create_app(
         )
         try:
             native = isinstance(wire, ResponsesRequest)
-            body, session, base_url = routing_input(wire, request)
+            body, session, base_url, incremental = routing_input(wire, request)
             audit.session_id = session
             sessions = app.state.sessions
             previous = await request.state.lifetime.enter_async_context(sessions.turn(session))
-            decision, context = await route(engine, body, previous, request.headers, upstream_base_url=base_url)
+            decision, context = await route(
+                engine, body, previous, request.headers, upstream_base_url=base_url, incremental=incremental,
+            )
             signals = decision.signals
             profile = config.by_id[decision.chosen_profile]
             if native:
@@ -219,6 +227,7 @@ def create_app(
                 audit.switch_triggered = previous.would_switch_to(profile.id)
                 audit.handoff_triggered = context.handoff_triggered
                 audit.masking_triggered = context.masking_triggered
+                audit.masked_until_index = context.masked_until_index
         except asyncio.CancelledError:
             # Cancellation can arrive while this turn waits for the session or judge.
             await app.state.audit.record(audit, 499)
@@ -250,10 +259,14 @@ def create_app(
             step_index=audit.step_index, profile_id=profile.id, cache_group=profile.cache_group,
             consecutive_errors=signals["consecutive_errors"], tool_signature=signals["tool_signature"],
             estimated_prompt_tokens=prefix_tokens,
+            # 增量 input 的位置属于本次追加内容，沿用之前的完整历史边界。
+            masked_until_index=previous.masked_until_index if incremental else context.masked_until_index,
             cooldown_remaining=decision.switch_penalty_details["next_cooldown_remaining"],
         )
 
         def commit(response_id: str | None) -> None:
+            if audit.http_status_code != 200:
+                return
             sessions.commit(session, updated)
             if response_id:
                 sessions.remember_response(response_id, session, profile.base_url)

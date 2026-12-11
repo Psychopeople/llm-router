@@ -62,6 +62,7 @@ class ProcessedContext:
     messages: list[dict]
     masking_triggered: bool = False
     handoff_triggered: bool = False
+    masked_until_index: int = 0
 
 
 def _text_part(part: object) -> bool:
@@ -103,8 +104,9 @@ def _recovery_start(messages: list[dict], first_user: int) -> int:
 def process_context(
     messages: list[dict], config: ContextEngineeringConfig, *, upgrade: bool, failed: bool,
     ablations: frozenset[str] = frozenset(), strategy: HandoffStrategy = DEFAULT_HANDOFF,
+    masked_until_index: int = 0, cache_group_changed: bool = False,
 ) -> ProcessedContext:
-    result = ProcessedContext(messages)
+    result = ProcessedContext(messages, masked_until_index=masked_until_index)
     handoff = upgrade and failed and config.handoff.enabled and "no_handoff" not in ablations
     # The incoming model receives all objective evidence during a recovery handoff.
     masking = not handoff and config.masking.enabled and "no_masking" not in ablations
@@ -114,6 +116,8 @@ def process_context(
     start = _recovery_start(messages, first_user) if handoff else len(messages)
     recent_observations = 0
     threshold = config.masking.min_chars_to_mask
+    edits: list[tuple[int, str]] = []
+    pending_count = pending_chars = 0
     for index in range(len(messages) - 1, first_user, -1):
         message = messages[index]
         role, content = message["role"], message.get("content")
@@ -146,19 +150,36 @@ def process_context(
             replacement = strategy.replacement(texts, config.handoff.max_assistant_chars)
         if replacement is None or (texts[0] == replacement and not any(texts[1:])):
             continue
+        edits.append((index, replacement))
+        if masking and index + 1 > masked_until_index:
+            pending_count += 1
+            pending_chars += sum(map(len, texts))
 
+    if masking and pending_count and (
+        pending_count >= config.masking.mask_batch_stride
+        or pending_chars >= config.masking.mask_high_water_chars
+        or (cache_group_changed and config.masking.mask_on_cache_switch)
+    ):
+        # 逆序扫描，第一个候选是最近保留窗口以外的最后一处可遮蔽观察。
+        result.masked_until_index = edits[0][0] + 1
+
+    for index, replacement in edits:
+        if masking and index + 1 > result.masked_until_index:
+            continue
+        message = messages[index]
+        content = message["content"]
         new_content = replacement
         if isinstance(content, list):
             new_content = []
             for part in content:
                 if _text_part(part):
                     part = {**part, "text": replacement}
-                    replacement = ""  # One marker; retain every part's type, ID and order.
+                    replacement = ""  # 只放一个占位符，保留每个分片的类型、标识和顺序。
                 new_content.append(part)
         if result.messages is messages:
             result.messages = messages.copy()
         result.messages[index] = {**message, "content": new_content}
-        if role != "assistant":
+        if masking:
             result.masking_triggered = True
         else:
             result.handoff_triggered = True

@@ -30,6 +30,9 @@ class MaskingConfig(_Settings):
     enabled: bool = True
     keep_recent_tool_outputs: int = Field(default=3, ge=0)
     min_chars_to_mask: int = Field(default=800, ge=0)
+    mask_batch_stride: int = Field(default=6, ge=1)
+    mask_high_water_chars: int = Field(default=12000, ge=1)
+    mask_on_cache_switch: bool = True
 
 
 class HandoffConfig(_Settings):

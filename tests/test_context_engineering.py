@@ -1,3 +1,4 @@
+import json
 from copy import deepcopy
 
 import pytest
@@ -26,7 +27,8 @@ def test_masking_boundary_prefix_recent_outputs_and_copy_on_write():
                 tool("a" * 800, "boundary"), tool(VERBOSE, "old"),
                 *[tool(VERBOSE, f"recent-{i}") for i in range(3)]]
     original = deepcopy(messages)
-    result = process_context(messages, ContextEngineeringConfig(), upgrade=False, failed=False)
+    cfg = ContextEngineeringConfig.model_validate({"masking": {"mask_batch_stride": 1}})
+    result = process_context(messages, cfg, upgrade=False, failed=False)
     assert result.masking_triggered and not result.handoff_triggered
     assert messages == original
     expected = f"[Masked tool output from earlier step: {len(VERBOSE)} chars omitted]"
@@ -39,7 +41,7 @@ def test_example_tool_history_inside_the_static_prefix_is_untouched():
     messages = [{"role": "system", "content": "Follow this example."}, assistant(GUESS, "example"),
                 tool(VERBOSE, "example"), {"role": "user", "content": "Actual task."},
                 tool(VERBOSE, "old"), tool(VERBOSE, "latest")]
-    cfg = ContextEngineeringConfig.model_validate({"masking": {"keep_recent_tool_outputs": 1}})
+    cfg = ContextEngineeringConfig.model_validate({"masking": {"keep_recent_tool_outputs": 1, "mask_batch_stride": 1}})
     result = process_context(messages, cfg, upgrade=False, failed=False)
     assert result.masking_triggered and all(result.messages[i] is messages[i] for i in (0, 1, 2, 3, 5))
     assert result.messages[4]["content"] == f"[Masked tool output from earlier step: {len(VERBOSE)} chars omitted]"
@@ -89,7 +91,7 @@ def test_handoff_guards_return_the_original_messages(upgrade, failed, flags):
 
 
 def test_no_masking_does_not_disable_handoff_and_no_handoff_allows_masking():
-    cfg = ContextEngineeringConfig.model_validate({"masking": {"keep_recent_tool_outputs": 0}})
+    cfg = ContextEngineeringConfig.model_validate({"masking": {"keep_recent_tool_outputs": 0, "mask_batch_stride": 1}})
     messages = [assistant(GUESS, "old"), tool(VERBOSE, "old"), assistant(GUESS, "f"), tool(ERROR, "f")]
     clean = process_context(messages, cfg, upgrade=True, failed=True, ablations=frozenset({"no_masking"}))
     assert clean.handoff_triggered and not clean.masking_triggered
@@ -101,7 +103,9 @@ def test_no_masking_does_not_disable_handoff_and_no_handoff_allows_masking():
 
 
 def test_masking_structured_tool_output_preserves_nontext_parts():
-    cfg = ContextEngineeringConfig.model_validate({"masking": {"keep_recent_tool_outputs": 0, "min_chars_to_mask": 2}})
+    cfg = ContextEngineeringConfig.model_validate({
+        "masking": {"keep_recent_tool_outputs": 0, "min_chars_to_mask": 2, "mask_batch_stride": 1},
+    })
     image = {"type": "input_image", "image_url": "https://images.invalid/graph.png"}
     messages = [tool([{"type": "input_text", "text": "old"}, image, {"type": "text", "text": " data"}], "old")]
     result = process_context(messages, cfg, upgrade=False, failed=False)
@@ -129,3 +133,64 @@ def test_handoff_strategy_preserves_ids_citations_and_nontext_parts():
     assert same_citation is cited and same_refusal is refusal
     assert result.messages[0]["tool_calls"] is messages[0]["tool_calls"]
     assert result.messages[1] is messages[1] and messages[0]["content"][0]["text"] == "think"
+
+
+def test_default_batch_freezes_once_and_replays_identical_prefix_bytes():
+    cfg = ContextEngineeringConfig()
+    prefix = [{"role": "system", "content": VERBOSE}, {"role": "user", "content": VERBOSE}]
+    history = prefix + [tool(VERBOSE + str(i), str(i)) for i in range(8)]
+    early = process_context(history, cfg, upgrade=False, failed=False)
+    assert early.masked_until_index == 0 and early.messages is history
+
+    history.append(tool(VERBOSE, "ninth"))
+    batch = process_context(history, cfg, upgrade=False, failed=False)
+    assert batch.masked_until_index == len(prefix) + 6
+    assert all(x["content"].startswith("[Masked tool output") for x in batch.messages[2:8])
+    assert batch.messages[:2] == prefix and batch.messages[8:] == history[8:]
+    frozen = json.dumps(batch.messages, ensure_ascii=False).encode()
+    suffix = [{"role": "user", "content": VERBOSE}] * 5
+    for n in range(1, len(suffix) + 1):
+        longer = [*history, *suffix[:n]]
+        replay = process_context(longer, cfg, upgrade=False, failed=False, masked_until_index=batch.masked_until_index)
+        assert replay.masked_until_index == batch.masked_until_index
+        assert json.dumps(replay.messages[:len(history)], ensure_ascii=False).encode() == frozen
+        assert replay.messages[len(history):] == suffix[:n]
+
+
+def test_high_water_uses_only_editable_text_outside_the_recent_window():
+    cfg = ContextEngineeringConfig.model_validate({"masking": {"keep_recent_tool_outputs": 1}})
+    image = {"type": "image_url", "image_url": {"url": "data:image/png;base64," + "x" * 12000}}
+    parts = [{"type": "text", "text": "中" * 5000}, image]
+    history = [{"role": "user", "content": "Task"}, tool(parts, "one"),
+               {"role": "user", "content": "文" * 6999}, tool(VERBOSE * 12, "recent")]
+    early = process_context(history, cfg, upgrade=False, failed=False)
+    assert early.messages is history
+    history[2]["content"] += "。"
+    reached = process_context(history, cfg, upgrade=False, failed=False)
+    assert reached.masked_until_index == 3 and reached.masking_triggered
+    assert reached.messages[1]["content"][1] is image
+    assert reached.messages[2]["content"].count("文") < 6999 and reached.messages[-1] is history[-1]
+
+
+@pytest.mark.parametrize("on_switch", [True, False])
+def test_group_switch_and_ablations_preserve_the_committed_boundary(on_switch):
+    cfg = ContextEngineeringConfig.model_validate({
+        "masking": {"keep_recent_tool_outputs": 1, "mask_on_cache_switch": on_switch},
+    })
+    history = [{"role": "user", "content": "Task"}, tool(VERBOSE, "old"), tool(VERBOSE, "pending"),
+               assistant(GUESS, "last"), tool(ERROR, "last")]
+    options = {"masked_until_index": 2, "cache_group_changed": True}
+    recovery = process_context(history, cfg, upgrade=True, failed=True, **options)
+    assert recovery.handoff_triggered and recovery.messages[1] is history[1] and recovery.masked_until_index == 2
+    ablated = process_context(history, cfg, upgrade=False, failed=False, ablations=frozenset({"no_masking"}), **options)
+    assert ablated.messages is history and ablated.masked_until_index == 2
+    ordinary = process_context(history, cfg, upgrade=True, failed=True, ablations=frozenset({"no_handoff"}), **options)
+    assert ordinary.masked_until_index == (3 if on_switch else 2)
+    assert ordinary.messages[1]["content"].startswith("[Masked tool output")
+    assert ordinary.messages[2]["content"].startswith("[Masked tool output") is on_switch
+    assert ordinary.messages[-1] is history[-1]
+
+    shorter = process_context(history[:2], cfg, upgrade=False, failed=False,
+                              masked_until_index=ordinary.masked_until_index)
+    assert shorter.masked_until_index == ordinary.masked_until_index
+    assert shorter.messages[-1] is history[1]

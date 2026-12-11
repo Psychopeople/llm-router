@@ -17,6 +17,8 @@ class SessionState:
     estimated_prefix_tokens: int = 0
     cooldown_remaining: int = 0
     prev_cache_group: str | None = None
+    # 消息位置从 1 开始，0 表示尚未冻结任何观察。
+    masked_until_index: int = 0
 
     def would_switch_to(self, profile_id: str) -> bool:
         return self.prev_profile_id is not None and self.prev_profile_id != profile_id
@@ -24,7 +26,7 @@ class SessionState:
     def advance(
         self, *, step_index: int, profile_id: str, consecutive_errors: int,
         tool_signature: str | None, estimated_prompt_tokens: int, cooldown_remaining: int | None = None,
-        cache_group: str | None = None,
+        cache_group: str | None = None, masked_until_index: int = 0,
     ) -> "SessionState":
         signatures = self.recent_tool_signatures
         if tool_signature is not None:
@@ -33,6 +35,7 @@ class SessionState:
             self, step_index=step_index, prev_profile_id=profile_id, prev_cache_group=cache_group,
             consecutive_errors=consecutive_errors, recent_tool_signatures=signatures,
             estimated_prefix_tokens=estimated_prompt_tokens,
+            masked_until_index=max(self.masked_until_index, masked_until_index),
             cooldown_remaining=self.cooldown_remaining if cooldown_remaining is None else cooldown_remaining,
         )
 
