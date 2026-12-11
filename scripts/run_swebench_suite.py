@@ -20,6 +20,8 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = "low,high,auto-router,auto-router+no_handoff,auto-router+no_cache_penalty"
 DATASETS = {"verified": "princeton-nlp/SWE-Bench_Verified", "lite": "princeton-nlp/SWE-Bench_Lite"}
+# 判分器 5.x 从官方题库读取镜像、测试脚本和日志解析器，按清单中的题号对齐预测。
+EVAL_DATASETS = {"verified": "SWE-bench/SWE-bench_Verified", "lite": "SWE-bench/SWE-bench_Lite"}
 MINI = "minisweagent.run.benchmarks.swebench"
 HARNESS = "swebench.harness.run_evaluation"
 
@@ -183,7 +185,7 @@ def mini_cmd(args, run_dir: Path, model: str) -> list[str]:
 
 
 def eval_cmd(args, group: Path, ids: list[str]) -> list[str]:
-    return [swe_python(args.swe_venv), "-m", HARNESS, "--dataset_name", DATASETS[args.subset],
+    return [swe_python(args.swe_venv), "-m", HARNESS, "--dataset_name", EVAL_DATASETS[args.subset],
             "--split", args.split, "--predictions_path", str(group / "preds.json"),
             "--run_id", args.run_id, "--max_workers", str(args.workers), "--instance_ids", *ids]
 

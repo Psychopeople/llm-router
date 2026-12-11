@@ -34,6 +34,16 @@ def test_dry_run_is_offline_and_lists_commands(tmp_path, monkeypatch, capsys):
     assert not list(tmp_path.iterdir())
 
 
+@pytest.mark.parametrize("subset, dataset", [("verified", "SWE-bench/SWE-bench_Verified"),
+                                            ("lite", "SWE-bench/SWE-bench_Lite")])
+def test_grader_uses_official_dataset_with_selected_instance_ids(tmp_path, subset, dataset):
+    args = suite.options(["--subset", subset])
+    ids = ["astropy__astropy-12907"]
+    command = suite.eval_cmd(args, tmp_path, ids)
+    assert command[command.index("--dataset_name") + 1] == dataset
+    assert command[command.index("--instance_ids") + 1:] == ids
+
+
 def test_config_uses_text_actions_and_only_local_placeholder():
     config = yaml.safe_load((suite.ROOT / "config/miniswe_swebench.yaml").read_text(encoding="utf-8"))
     model = config["model"]
