@@ -2,6 +2,34 @@
 
 A CPU-only FastAPI gateway for OpenAI-compatible Chat Completions and Responses clients. Point an agent's `base_url` at `http://127.0.0.1:8000/v1` and request `auto-router`. Both APIs use the same session history, classifiers and switching policy. The gateway forwards native JSON or SSE.
 
+## 多轮编程实验与消融对比
+
+在项目根目录打开 PowerShell。先同步依赖，把 `.env.example` 复制成 `.env`，填入上游服务的密钥，并在 `config/profiles.yaml` 中配置服务实际支持的模型和费率。已有 `.env` 时保留原文件。
+
+```powershell
+python -m uv sync --locked --group smoke
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+# 填好 .env 和 config/profiles.yaml 后启动网关，保持此窗口运行
+python -m uv run --no-sync --env-file .env uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+在第二个 PowerShell 窗口对同一道题运行三组实验。每组使用新的会话 ID 和独立的题目副本。运行编号相同，便于在报表里比较。
+
+```powershell
+$py = '.\.venv\Scripts\python.exe'
+$run = [guid]::NewGuid().ToString('N')
+& $py scripts/demo_agent.py --task lower_bound --session-id "baseline-$run" --stream
+& $py scripts/demo_agent.py --task lower_bound --session-id "no-handoff-$run" --ablation no_handoff --stream
+& $py scripts/demo_agent.py --task lower_bound --session-id "fixed-low-$run" --force-profile low --stream
+& $py scripts/analyze_logs.py --group-by prefix --output logs/comparison.md
+```
+
+`demo_agent.py` 默认连接 `http://127.0.0.1:8000/v1` 并请求 `auto-router`。可选题目为 `lower_bound` 和 `merge_intervals`。智能体读取题面文件，根据 pytest 的失败输出修改题解，再运行题目测试验证修复。每一步打印路由档位、决策路径、切换、交接、遮蔽、决策耗时和工具摘要。`--max-steps` 默认是 10，`--keep-workspace` 可保留本次运行的临时目录。工具可读取副本中的 `solution.py` 和 `test_solution.py`，仅允许改写 `solution.py`。题解限于纯算法语法，完整测试由当前 Python 在独立子进程中运行，超时为 12 秒。模型请求使用本地网关配置的上游，正常运行会产生相应的模型调用费用。
+
+`analyze_logs.py` 默认读取 `logs/routing.jsonl`。无分组参数时输出整体汇总，`--group-by session` 逐会话对比，`--group-by prefix` 按实验名称对比。前缀会去掉末尾的数字编号或 UUID，保留标签内部的连字符。可用 `--input` 指定另一份日志。报告会包含输入文件中的所有历史记录，因此多次运行以上命令会累积各组样本。
+
+HTTP 成功率按返回 200 的请求数计算，流完成率只统计流式请求中正常完成的比例。决策耗时 P95 取从小到大排序后第 `ceil(0.95 × 样本数)` 个值。首字延迟均值只使用有效测量。缓存命中率按缓存输入词元数之和除以输入词元数之和计算。空行和无效记录分别计数，警告写入标准错误。
+
 ## Run on Windows
 
 From PowerShell, install the project dependencies and prepare the upstream credential file.
