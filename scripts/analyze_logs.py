@@ -19,7 +19,11 @@ TRIGGER_FIELDS = {
     "档位切换次数": "switch_triggered", "防锚定交接次数": "handoff_triggered",
     "观察遮蔽次数": "masking_triggered",
 }
-RUN_SUFFIX = re.compile(r"-(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9]+)$", re.I)
+# 只剥离末尾的编号、短哈希或完整 UUID，保留组名内部的分隔符。
+RUN_SUFFIX = re.compile(
+    r"(?:^|[-:_])(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{8,}|[0-9]+)\Z",
+    re.IGNORECASE,
+)
 DEFAULT_LOG = Path(__file__).resolve().parents[1] / "logs" / "routing.jsonl"
 
 

@@ -64,3 +64,17 @@ def test_session_prefix_comparison_and_markdown_export(tmp_path, capsys):
     assert "| 请求总数 | 3 | 2 | 1 |" in printed.out
     sessions, _, _ = analyze(path, "session")
     assert all(f"会话 {name} |" in sessions for name in stems)
+
+
+def test_short_hex_run_ids_merge_only_the_final_segment(tmp_path):
+    path = tmp_path / "routing.jsonl"
+    uuid = "01234567-89ab-cdef-0123-456789abcdef"
+    sessions = ["auto-full-868b6d79", "auto-full:DEADBEEF", "auto-full_0123456789ab",
+                "no-handoff-868b6d79", "no-handoff_002", f"no-handoff:{uuid}",
+                "team:trial_mode-aabbccdd", "team:trial_mode", "auto-full", uuid]
+    write_rows(path, [{"session_id": name} for name in sessions])
+    report, _, _ = analyze(path, "prefix")
+    assert f"| 指标 | 整体 | 前缀 {uuid} | 前缀 auto-full | 前缀 no-handoff | 前缀 team:trial_mode |" in report
+    assert "| 请求总数 | 10 | 1 | 4 | 3 | 2 |" in report
+    by_session, _, _ = analyze(path, "session")
+    assert all(f"会话 {name} |" in by_session for name in sessions)
