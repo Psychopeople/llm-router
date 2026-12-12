@@ -12,6 +12,7 @@ from training.effort_pilot.restore import isolated
 from .design import assignment
 from .extension import for_job
 from .probe_env import workspace
+from .storage import exclusive, large, minimum
 
 
 def disk(root):
@@ -25,10 +26,11 @@ def inspect_image(image):
 
 
 def ensure_image(root, case, pull):
+    exclusive(root,case)
     name = case["image"]
     previous = inspect_image(name)
     if not previous:
-        check(pull and disk(root) >= 3550, "No image or insufficient capacity")
+        check(pull and disk(root) >= (9340 if large(case) else 3550), "No image or insufficient capacity")
         print("PULL", case["job"], name, "free", disk(root), flush=True)
         proc = subprocess.run(["docker", "pull", "--quiet", name], text=True, capture_output=True, timeout=3600)
         if proc.returncode != 0:
@@ -39,7 +41,8 @@ def ensure_image(root, case, pull):
         # A successful pull is durable even when a large image leaves too little room to run tests.
         receipt = root/"checks"/case["job"]/"pull.json"
         write(receipt, dict(name=name, identity=identity))
-    check(disk(root) >= 1600, "Insufficient disk margin after pull")
+    required = minimum(root,1600,launch=True) if large(case) else 1600
+    check(disk(root) >= required, "Insufficient disk margin after pull")
     return identity
 
 
@@ -77,6 +80,7 @@ def ready(root, name):
     case = read(root/"checks"/name/"ready.json")
     plan = for_job(root,name)
     check(case["case"] == assignment(plan["cases"][name], case["case"]["slot"]), "Slot or assignment drift")
+    exclusive(root,case["case"])
     check(case["image"] == inspect_image(case["case"]["image"]) == case["environment"]["image"], "Pinned image missing")
     return case
 

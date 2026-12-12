@@ -50,7 +50,7 @@ def state(env, actual):
 
 
 @contextmanager
-def snapshot(env, anchor):
+def snapshot(env, anchor, *, min_free_mib=1400, archive_mib=500):
     """Archive every changed project file, exported patch, test caches and temp files.
 
     The task images and checkout must be immutable outside these paths. Prefixes in this
@@ -58,7 +58,8 @@ def snapshot(env, anchor):
     """
     import tempfile
     import hashlib
-    check(shutil.disk_usage(".").free >= 1400 * 1024**2, "Insufficient free disk")
+    check(min_free_mib >= 1152 and 0 < archive_mib <= 500
+          and shutil.disk_usage(".").free >= min_free_mib * 1024**2, "Insufficient free disk")
     base = cmd("inspect", "--format", "{{.Image}}", env.container_id)
     isolated(env, base)
     changed = anchor["paths"]
@@ -72,10 +73,15 @@ def snapshot(env, anchor):
             names.append(rel)
     # No interactive shell actions between snapshot creation and cloning.
     with tempfile.TemporaryFile() as data:
-        subprocess.run(["docker", "exec", env.container_id, "tar", "-C", "/", "-cpf", "-", "--", *names],
-                       stdout=data, stderr=subprocess.PIPE, check=True, timeout=150)
+        args = ["tar", "-C", "/", "-cpf", "-", "--", *names]
+        if archive_mib < 500:
+            # Bound stdout in the isolated container, before writing any oversized file on the host.
+            args = ["bash","-o","pipefail","-c", 'size=$1; shift; "$@" | head -c "$size"',
+                    "bounded-tar", str(archive_mib*2**20), *args]
+        subprocess.run(["docker", "exec", env.container_id, *args], stdout=data,
+                       stderr=subprocess.PIPE, check=True, timeout=150)
         size = data.tell()
-        check(1024 <= size < 500 * 1024**2, "Unexpected archive size")
+        check(1024 <= size < archive_mib * 1024**2, "Unexpected archive size")
         data.seek(0)
         digest = hashlib.file_digest(data, "sha256").hexdigest()
         yield base, digest, size, data

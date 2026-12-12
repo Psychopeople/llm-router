@@ -13,6 +13,7 @@ from .ledger import audit
 from .live import validate_capture
 from .preflight import ready
 from .review import nested_pytest
+from .storage import large, minimum
 
 
 def export(job, cohort, generation):
@@ -44,7 +45,8 @@ def score(root, name):
     if out.exists():
         check(read(out) == export(job, cohort, generation), "Export drift")
         return
-    grade_points(job, cohort, list(cohort), review_ambiguous=nested_pytest)
+    required = minimum(job,1350) if large(meta["case"]) else 1350
+    grade_points(job, cohort, list(cohort), review_ambiguous=nested_pytest, min_free_mib=required)
     payload = export(job, cohort, generation)
     write(out, payload)
     print("EXPORTED", name, "arms", len(payload["samples"]), "distinct patches",

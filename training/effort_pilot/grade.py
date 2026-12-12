@@ -44,7 +44,7 @@ def grade(root, pids):
     grade_points(root, cohort_at(root), pids)
 
 
-def grade_points(root, cohort, pids, *, review_ambiguous=None):
+def grade_points(root, cohort, pids, *, review_ambiguous=None, min_free_mib=1350):
     from scripts import run_swebench_suite as suite
     from scripts.run_calibration import worker_env
     groups = {}
@@ -81,7 +81,8 @@ def grade_points(root, cohort, pids, *, review_ambiguous=None):
         if not (arm / "preds.json").exists():
             write(arm / "preds.json", item)
         check(read(arm / "preds.json") == item, "Evaluation input differs")
-        check(shutil.disk_usage(root).free > 1350 * 1024**2, "Not enough space for grading")
+        check(min_free_mib >= 1152 and shutil.disk_usage(root).free > min_free_mib * 1024**2,
+              "Not enough space for grading")
         if not (arm / "evaluation.json").exists():
             args = SimpleNamespace(swe_venv=Path(sys.prefix), subset="verified", split="test",
                                    workers=1, run_id=run_id)

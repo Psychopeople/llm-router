@@ -11,6 +11,7 @@ from training.effort_pilot.prepare import check, fingerprint, read, rows, write
 from .design import CALL_LIMIT, COST_LIMIT, RESERVE, assignment
 from .extension import for_job
 from .interrupt import sealed
+from .storage import minimum
 
 
 def attempts(job):
@@ -25,11 +26,12 @@ def consumed(records):
     return dict(calls=len(values), usd=math.fsum(values))
 
 
-def guard(job, previous):
+def guard(job, previous, *, serial_large=False):
     now = consumed(attempts(job))
     check(previous["calls"] + now["calls"] < CALL_LIMIT and previous["usd"] + now["usd"] + previous.get("withheld_usd",0.) < COST_LIMIT - RESERVE,
           "Campaign spending threshold reached")
-    check(shutil.disk_usage(job.parent).free >= 1450*1024**2, "Low disk space")
+    required = minimum(job.parent,1450) if serial_large else 1450
+    check(shutil.disk_usage(job.parent).free >= required*1024**2, "Low disk space")
 
 
 def earlier(root, current, case):

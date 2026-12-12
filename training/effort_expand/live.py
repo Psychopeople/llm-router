@@ -19,6 +19,7 @@ from .extension import for_job
 from .ledger import earlier, guard, settle
 from .preflight import ready
 from .probe_env import workspace, after_clone
+from .storage import large, minimum
 
 
 def prefixes(case, stage):
@@ -68,7 +69,8 @@ def freeze(job, batch, case, spec, stage, reason, env, actual, msgs, history):
                 prior_id=last["calibration_id"], remaining=last["remaining"], features=data, version=last["version"])
     write(dest/"prefix.json", msgs)
     write(dest/"env.json", env.config.env)
-    with snapshot(env, anchor) as (base, archive, size, stream):
+    limits = dict(min_free_mib=minimum(job,1400), archive_mib=32) if large(case) else {}
+    with snapshot(env, anchor, **limits) as (base, archive, size, stream):
         stream.seek(0)
         with (dest/"image.tar").open("xb") as out:
             shutil.copyfileobj(stream, out)
@@ -173,7 +175,7 @@ def worker(root, name, port):
     iid = case["iid"]
     instance = select(spec)[iid]
     check(sha(instance["problem_statement"].encode()) == meta["issue_digest"], "Issue drift")
-    budget = partial(guard, previous=launch["prior"])
+    budget = partial(guard,previous=launch["prior"],serial_large=large(case))
     with workspace(root, instance, meta["environment"], meta["image"]) as (env, actual):
         isolated(env, actual["image"])
         points = capture(job, batch, port, case, spec, instance, env, actual, budget)
@@ -196,7 +198,10 @@ def launch(args, name):
         check(not job.exists(), "Job already exists. Refusing a paid rerun")
         (root/"jobs").mkdir(exist_ok=True)
         prior = earlier(root, job, case)
-        guard(job, prior)
+        guard(job,prior,serial_large=large(case))
+        if large(case):
+            check(shutil.disk_usage(root).free >= minimum(root,1600,launch=True)*2**20,
+                  "Insufficient staging headroom")
         spec, config = plan_for("expand-"+name.lower(), mode="effort", strategies=list(EFFORTS),
                                 cases={case["iid"]:meta["public_file"]})
         check(spec["model"] == plan["model"] and spec["limits"]["step_limit"] == plan["limit_per_task"]
