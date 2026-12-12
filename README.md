@@ -2,6 +2,8 @@
 
 这是一个仅依赖 CPU 的 FastAPI 网关。智能体将 `base_url` 指向 `http://127.0.0.1:8000/v1`，请求模型 `auto-router` 即可使用自动路由。Chat Completions 与 Responses 共用会话历史、分类器和切档策略。网关支持普通 JSON 与流式 SSE。Chat 客户端可按档位配置接入 Responses 上游。
 
+要预览同一模型的三个思考档位、核对每次请求的费用或回放执行证据，请参阅[统一计量与任务进展](docs/step01-step02.md)。文档中的预览与回放命令不调用模型。
+
 ## 多轮编程实验与消融对比
 
 在项目根目录打开 PowerShell。先同步依赖，把 `.env.example` 复制成 `.env`，填入上游服务的密钥，并在 `config/profiles.yaml` 中配置服务实际支持的模型和费率。已有 `.env` 时保留原文件。
