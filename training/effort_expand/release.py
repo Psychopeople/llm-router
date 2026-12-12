@@ -12,7 +12,7 @@ from .dataset import load_split
 from .quality import quality
 
 RESULT_FILES = ("training.json","refit_checks.json","router.json","deltas.json","task.json","repository.json",
-                "example_features.json","validation_predictions.json","decisions.csv","train.csv","validation.csv",
+                "example_features.json","validation_predictions.json","decisions.csv","choice_reasons.csv","train.csv","validation.csv",
                 "final_info.json","quality.json","weights/schema.json")
 SOURCE = Path(__file__).resolve().parents[2]
 

@@ -14,6 +14,7 @@
 | `results/run_1/train.csv` | 每行一条带官方结果或空提交标记的训练分支，含特征、执行次序、费用与权重 |
 | `results/run_1/validation.csv` | 按完整任务隔离的独立验证分支 |
 | `results/run_1/decisions.csv` | 每轮的三档实测结果、原版和扩容模型实际选择及其表现 |
+| `results/run_1/choice_reasons.csv` | 按题、按仓库交叉验证和独立验证的选档依据，每个模型对每个不同状态只计一次 |
 | `dataset/pilot.json`、`dataset/train`、`dataset/validation` | 原始训练分支，以及按新题逐个导出的配对数据和请求计量 |
 | `dataset/diagnostics` | 中档主轨迹的费用凭据、工具超时和环境摘要，供独立审计 |
 | `results/run_1/training.json` | 训练输入摘要、运行库版本、分组交叉验证、推理耗时及模型文件摘要 |
@@ -34,7 +35,9 @@ python -m training.effort_pilot.runtime --weights "$cpDir/router.json" --state "
 python -m training.effort_pilot.contrast_runtime --base "$cpDir/router.json" --overlay "$cpDir/deltas.json" --state "$cpDir/example_features.json"
 ```
 
-主模型分别预测通过概率和后续费用。差值模型直接预测低、高档相对中档的通过率变化，费用仍由主模型估计。两种模型均保留与最佳预测质量相差最多 2 个百分点的候选。中档入围且切换预计省不到 5% 时，继续使用中档。
+主模型分别预测通过概率和后续费用。差值模型直接预测低、高档相对中档的通过率变化，费用仍由主模型估计。两种模型均保留与最佳预测质量相差最多 2 个百分点的候选。中档入围且切换预计节省不超过 5% 时，继续使用中档。
+
+`choice_reasons.csv` 中的 `scope` 分别为 `task`、`repository` 或 `validation`。`measure` 标明预测通过率或相对中档的差值。`spread` 是三档预测值的极差。`eligible` 列出质量达标的候选，`cheapest_eligible` 为其中费用最低的一档。`saving_vs_medium` 是该档相较中档的预计节省比例。`reason` 记录最后选档依据。以上数字来自选档前的预测，实际表现另见 `decisions.csv`。
 
 ## 离线检查与重训
 

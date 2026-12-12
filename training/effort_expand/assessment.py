@@ -14,6 +14,7 @@ from .dataset import check_rows, groups, legacy, load_split, weights
 from .design import CALL_LIMIT, COST_LIMIT, plan_at
 from .extension import extension_at
 from .metrics import evaluate, repeatability
+from .selection import explain_group
 
 
 PILOT = Path(__file__).resolve().parents[1]/"effort_pilot/checkpoint"
@@ -180,7 +181,15 @@ def assess(root, folder, verify=False):
             ids = {r["point"] for r in side}
             sub = {m:{i:v[i] for i in ids} for m,v in predictions.items()}
             outcome["cohorts"][name] = dict(data=describe(side),metrics=evaluate(side,sub,intervals=True) if side else {})
-    files = {"decisions.csv":list(decisions(val,predictions)), "train.csv":list(flat(train)),
+    outcome["selection"] = {}
+    explanations = []
+    for scope in ("task","repository","validation"):
+        data, scores = (val,predictions) if scope == "validation" else (train,read(folder/(scope+".json"))["predictions"])
+        stats, detail = explain_group(data,scores,scope)
+        outcome["selection"][scope] = stats
+        explanations.extend(detail)
+    files = {"choice_reasons.csv":explanations,
+             "decisions.csv":list(decisions(val,predictions)), "train.csv":list(flat(train)),
              "validation.csv":list(flat(val))}
     if verify:
         check(read(folder/"final_info.json") == outcome and read(folder/"validation_predictions.json") == predictions,

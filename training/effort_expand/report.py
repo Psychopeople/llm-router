@@ -10,6 +10,7 @@ from .assessment import assess
 from .bench import verified_benchmark
 from .dataset import groups, legacy, load_split
 from .quality import count_errors, quality
+from .selection import explain
 
 
 def branch_diagnostics(root, rows, expected):
@@ -45,6 +46,7 @@ def report(root, folder, dest):
                       step=m["first_step"], repeat=m["repeat"], stage=m["stage"], level=m["stratum"], arms=arms)
         if part == "validation":
             record["selected"] = {k:v[pid]["suggestion"] for k,v in preds.items()}
+            record["reasons"] = {k:explain(v[pid])["reason"] for k,v in preds.items()}
         details.append(record)
     payload = dict(info=info, diag=diag, details=details)
     bench = root/"results/bench.json"
