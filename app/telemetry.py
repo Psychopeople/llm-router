@@ -14,6 +14,7 @@ from .schemas import ModelProfile
 @dataclass(slots=True)
 class AuditRecord:
     started: float = field(default_factory=perf_counter)
+    calibration_id: str | None = None
     session_id: str | None = None
     experiment_tag: str | None = None
     step_index: int | None = None
@@ -27,6 +28,8 @@ class AuditRecord:
     decision_path: str | None = None
     reason: str | None = None
     decision_ms: float | None = None
+    session_wait_ms: float | None = None
+    pre_send_ms: float | None = None
     switch_triggered: bool = False
     handoff_triggered: bool = False
     masking_triggered: bool = False
@@ -35,6 +38,9 @@ class AuditRecord:
     ttft_ms: float | None = None
     prompt_tokens: int | None = None
     cached_tokens: int | None = None
+    cache_write_tokens: int | None = None
+    cache_write_12h_tokens: int | None = None
+    uncached_tokens: int | None = None
     completion_tokens: int | None = None
     reasoning_tokens: int | None = None
     estimated_cost_usd: float | None = None
@@ -50,12 +56,42 @@ class AuditRecord:
         input_key, output_key = ("input_tokens", "output_tokens") if responses else ("prompt_tokens", "completion_tokens")
         self.prompt_tokens = tokens(usage, input_key)
         self.completion_tokens = tokens(usage, output_key)
-        self.cached_tokens = tokens(usage.get(input_key + "_details"), "cached_tokens")
+        details = usage.get(input_key + "_details")
+        self.cached_tokens = tokens(details, "cached_tokens")
+        self.cache_write_tokens = tokens(details, "cache_write_tokens")
+        created = tokens(details, "cache_creation_tokens")
+        if self.cache_write_tokens is None:
+            self.cache_write_tokens = created
+        split = details.get("cache_write_tokens_details") if isinstance(details, dict) else None
+        self.cache_write_12h_tokens = tokens(split, "ttl_12h_tokens")
+        short = tokens(split, "ttl_30m_tokens")
         self.reasoning_tokens = tokens(usage.get(output_key + "_details"), "reasoning_tokens")
-        if self.prompt_tokens is not None and self.completion_tokens is not None:
-            cached = min(self.cached_tokens or 0, self.prompt_tokens)
-            input_cost = (self.prompt_tokens - cached + cached * profile.cache_discount) * profile.cost_in_per_1m
-            self.estimated_cost_usd = (input_cost + self.completion_tokens * profile.cost_out_per_1m) / 1_000_000
+        self.estimated_cost_usd = self.uncached_tokens = None
+        if self.prompt_tokens is None or self.completion_tokens is None:
+            return
+        cached, writes = self.cached_tokens or 0, self.cache_write_tokens or 0
+        long = self.cache_write_12h_tokens or 0
+        if (cached + writes > self.prompt_tokens or long > writes
+                or (created is not None and created != writes)
+                or (short is not None and short + long != writes)):
+            return
+        # The default tariff bills all non-read input alike. A split tariff requires
+        # explicit counters. Never charge aliases, TTL subsets or reasoning twice.
+        write_rate = profile.cache_write_per_1m
+        long_rate = profile.cache_write_12h_per_1m
+        if (write_rate is not None or long_rate is not None) and (
+            self.cached_tokens is None or self.cache_write_tokens is None
+            or (writes and long_rate is not None and self.cache_write_12h_tokens is None)
+        ):
+            return
+        if write_rate is None:
+            write_rate = profile.cost_in_per_1m
+        if long_rate is None:
+            long_rate = write_rate
+        self.uncached_tokens = self.prompt_tokens - cached - writes
+        input_cost = ((self.uncached_tokens + cached * profile.cache_discount) * profile.cost_in_per_1m
+                      + (writes - long) * write_rate + long * long_rate)
+        self.estimated_cost_usd = (input_cost + self.completion_tokens * profile.cost_out_per_1m) / 1_000_000
 
 
 class AuditLogger:

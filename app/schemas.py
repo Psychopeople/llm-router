@@ -52,6 +52,9 @@ class ModelProfile(BaseModel):
     cost_out_per_1m: float = Field(default=0.0, ge=0)
     expected_output_tokens: int = Field(default=0, ge=0)
     cache_discount: float = Field(default=0.25, ge=0, le=1)
+    # Optional inclusive write prices, for providers reporting cache writes inside input tokens.
+    cache_write_per_1m: float | None = Field(default=None, ge=0)
+    cache_write_12h_per_1m: float | None = Field(default=None, ge=0)
 
     @field_validator("id")
     @classmethod

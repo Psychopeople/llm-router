@@ -1,0 +1,52 @@
+# Development-only protocol comparison. The existing deployment and auto-router prices stay untouched.
+profile: medium
+model: gpt-6-luna
+# Frozen LiteLLM 1.113.2 local registry reference prices, USD per 1M tokens.
+# Normal (<272k) service. An estimate, never a provider invoice.
+prices:
+  cost_in_per_1m: 0.10
+  cache_discount: 0.10
+  cache_write_per_1m: 0.125
+  cache_write_12h_per_1m: 0.25
+  cost_out_per_1m: 0.50
+cases:
+  astropy__astropy-12907: astropy/modeling/tests/test_separable.py
+  astropy__astropy-13033: astropy/timeseries/tests/test_sampled.py
+limits:
+  step_limit: 30
+  cost_limit: 0.10
+  wall_time_limit_seconds: 1800
+  max_consecutive_format_errors: 2
+output_limit: 16384
+# Both protocols see identical task text, tests, submission syntax and observation limits.
+system: |
+  You are a software engineer using a Linux shell to solve a programming task.
+  Work in /testbed. Each turn, issue exactly one action, wait for its result, then continue.
+  Commands run in a fresh Bash shell. Keep the response brief.
+action:
+  text: |
+    Put the command in exactly one fenced block using this format:
+    ```mswea_bash_command
+    your_command_here
+    ```
+  native: |
+    Use exactly one bash tool call with one JSON string argument named command.
+    Do not put the command in the message text.
+task: |
+  <pr_description>
+  {{task}}
+  </pr_description>
+
+  Fix the issue in the existing source files, consistent with the rest of the repository.
+  Do not edit tests, build or configuration files or commit your changes.
+  Reproduce the issue, make the change, verify the fix and run relevant existing tests
+  with python -m pytest. The testbed Python environment is active. Internet access is disabled.
+  You can use temporary scripts outside the repository.
+
+  When done, submit a git patch using three separate actions, in order:
+  1. Run git diff -- path/to/source1 path/to/source2 > patch.txt using the actual changed
+     source paths only. Do not include temporary files, tests or patch.txt in that diff.
+  2. Inspect patch.txt in a separate action. Verify the file names and changes.
+  3. Run this exact command alone:
+  echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt
+  This ends the task. Only the submitted patch will be evaluated.

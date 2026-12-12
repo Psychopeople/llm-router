@@ -59,6 +59,12 @@ def step_index(request: Request) -> int | None:
     return int(value) if len(value) <= 10 and value.isascii() and value.isdigit() else None
 
 
+def calibration_id(request: Request) -> str | None:
+    """Only accept the opaque per-attempt ID, never arbitrary header values."""
+    value = request.headers.get("x-router-calibration-id", "")
+    return value if len(value) == 32 and all(c in "0123456789abcdef" for c in value) else None
+
+
 def create_app(
     config_path: Path | None = None,
     log_path: Path | None = None,
@@ -100,7 +106,8 @@ def create_app(
         ):
             return await http_exception_handler(request, exc)
         if request.url.path in (CHAT, RESPONSES):
-            audit = AuditRecord(started=request.state.started, reason="Invalid model request")
+            audit = AuditRecord(started=request.state.started, reason="Invalid model request",
+                                calibration_id=calibration_id(request), step_index=step_index(request))
             if isinstance(exc, RequestValidationError) and isinstance(exc.body, dict):
                 model = exc.body.get("model", "auto-router")
                 if isinstance(model, str):
@@ -200,14 +207,16 @@ def create_app(
         config = engine.config
         audit = AuditRecord(
             started=request.state.started, stream=wire.stream, step_index=step_index(request),
-            experiment_tag=wire.model,
+            experiment_tag=wire.model, calibration_id=calibration_id(request),
         )
         try:
             native = isinstance(wire, ResponsesRequest)
             body, session, base_url, incremental = routing_input(wire, request)
             audit.session_id = session
             sessions = app.state.sessions
+            wait_started = perf_counter()
             previous = await request.state.lifetime.enter_async_context(sessions.turn(session))
+            audit.session_wait_ms = (perf_counter() - wait_started) * 1000
             decision, context = await route(
                 engine, body, previous, request.headers, upstream_base_url=base_url, incremental=incremental,
             )

@@ -1,0 +1,135 @@
+"""Offline contract tests. Executed by the SWE venv before opening the gateway."""
+
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import litellm
+import yaml
+from minisweagent.environments.docker import DockerEnvironment
+from minisweagent.exceptions import Submitted
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from scripts.calibration_agent import MeasuredAgent, make_model
+
+
+SUBMIT = "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt"
+FENCE = "```mswea_bash_command\npwd\n```"
+
+
+class Shell:
+    def __init__(self):
+        self.executed = []
+        self.config = type("Config", (), {"env": {}})()
+
+    def get_template_vars(self):
+        return {}
+
+    def serialize(self):
+        return {}
+
+    def execute(self, action):
+        command = action["command"]
+        self.executed.append(command)
+        result = {"returncode": 0, "exception_info": "", "output": "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\npatch"
+                  if command == SUBMIT else "/testbed"}
+        DockerEnvironment._check_finished(self, result)
+        return result
+
+
+def fake_response(content=None, calls=(), *, finish=None):
+    msg = {"role": "assistant", "content": content}
+    if calls:
+        msg["tool_calls"] = [{"id": f"call_{i}", "type": "function", "function": {
+            "name": "bash", "arguments": args}} for i, args in enumerate(calls)]
+    return litellm.ModelResponse(
+        model="gpt-6-luna", choices=[{"index": 0, "message": msg,
+        "finish_reason": finish or ("tool_calls" if calls else "stop")}],
+        usage={"prompt_tokens": 100, "completion_tokens": 20,
+               "prompt_tokens_details": {"cached_tokens": 40, "cache_write_tokens": 50,
+                                         "cache_write_tokens_details": {"ttl_30m_tokens": 50, "ttl_12h_tokens": 0}},
+               "completion_tokens_details": {"reasoning_tokens": 15}})
+
+
+def valid(protocol, command):
+    if protocol == "native":
+        return fake_response(calls=[json.dumps({"command": command})])
+    return fake_response(FENCE.replace("pwd", command))
+
+
+class PairedTest(unittest.TestCase):
+    def episode(self, protocol, replies):
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = yaml.safe_load((ROOT / "config/calibration.yaml").read_text())
+            plan.update(profile={"id": "medium", "tier": 2, "upstream_model": plan["model"],
+                                 "base_url": "http://localhost", "cache_group": "test", **plan["prices"]},
+                        run_id="mock")
+            shell = Shell()
+            model = make_model(plan, Path(tmp), protocol, 12345)
+            agent = MeasuredAgent(model, shell, system_template=plan["system"]+plan["action"][protocol],
+                                  instance_template=plan["task"], **plan["limits"])
+            with patch("litellm.completion", side_effect=replies) as api:
+                result = agent.run("mock")
+            events = [json.loads(line) for line in (Path(tmp) / "attempts.jsonl").read_text().splitlines()]
+            self.assertEqual(len(events), len(replies))
+            self.assertEqual(len(set(e["calibration_id"] for e in events)), len(events))
+            self.assertAlmostEqual(agent.cost, len(events)*0.00001765)
+            for call in api.call_args_list:
+                self.assertEqual("tools" in call.kwargs, protocol == "native")
+                self.assertEqual(call.kwargs["num_retries"], 0)
+            return result, shell.executed, events, agent.messages
+
+    def test_zero_action_then_success_and_submit_once(self):
+        for protocol in ("text", "native"):
+            result, actions, events, messages = self.episode(
+                protocol, [fake_response("no command"), valid(protocol, "pwd"), valid(protocol, SUBMIT)])
+            self.assertEqual(result["submission"], "patch")
+            self.assertEqual(actions, ["pwd", SUBMIT])
+            self.assertEqual([(e["step"], e["attempt"]) for e in events], [(1, 1), (1, 2), (2, 1)])
+            self.assertEqual(messages[-3]["role"], "tool" if protocol == "native" else "user")
+            if protocol == "native":
+                self.assertEqual(messages[-3]["tool_call_id"], "call_0")
+
+    def test_rejected_commands_never_reach_shell(self):
+        args = json.dumps({"command": "pwd"})
+        for protocol, invalid in (("text", fake_response(FENCE+"\n"+FENCE)),
+                                  ("text", fake_response(FENCE.replace("pwd", " "))),
+                                  ("text", fake_response(FENCE, finish="length")),
+                                  ("native", fake_response(calls=[args, args])),
+                                  ("native", fake_response(calls=["{"])),
+                                  ("native", fake_response(calls=['{"command": 123}'])),
+                                  ("native", fake_response(calls=['{"command": "pwd", "other": 1}']))):
+            with self.subTest(protocol=protocol, invalid=invalid):
+                result, actions, events, _ = self.episode(protocol, [invalid, invalid])
+                self.assertEqual(result["exit_status"], "RepeatedFormatError")
+                self.assertFalse(actions)
+                self.assertEqual([e["outcome"] for e in events], ["format_error"] * 2)
+
+    def test_nonzero_exit_or_echo_elsewhere_cannot_submit(self):
+        for code, text in [(1, "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\n"),
+                           (0, "error\nCOMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\n")]:
+            DockerEnvironment._check_finished(None, {"output": text, "returncode": code})
+
+    def test_empty_submission_is_observable_as_empty_not_a_repaired_task(self):
+        with self.assertRaises(Submitted) as signal:
+            DockerEnvironment._check_finished(None, {"output": "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\n",
+                                                     "returncode": 0})
+        self.assertEqual(signal.exception.messages[0]["extra"]["submission"], "")
+
+    def test_unknown_tool_does_not_execute_and_format_counter_resets_after_a_valid_action(self):
+        invalid = valid("native", "pwd")
+        invalid.choices[0].message.tool_calls[0].function.name = "unknown"
+        result, executed, events, _ = self.episode("native", [
+            invalid, valid("native", "pwd"), fake_response("missing tool"), valid("native", SUBMIT)])
+        self.assertEqual(executed, ["pwd", SUBMIT])
+        self.assertEqual(result["exit_status"], "Submitted")
+        self.assertEqual([row["attempt"] for row in events], [1, 2, 1, 2])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

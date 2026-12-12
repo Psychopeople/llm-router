@@ -244,6 +244,7 @@ async def _open_chat(
     upstream = None
     stream_owns_response = False
     try:
+        audit.pre_send_ms = (perf_counter() - audit.started) * 1000
         upstream = await client.send(request, stream=True)
         response_headers = {
             key: value for key, value in upstream.headers.items()

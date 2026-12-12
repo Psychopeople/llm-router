@@ -138,7 +138,7 @@ def gateway_cmd(args, owner: str) -> list[str]:
 
 
 @contextmanager
-def gateway(args, run_dir: Path) -> Iterator[None]:
+def gateway(args, run_dir: Path, *, config_path: Path | None = None) -> Iterator[None]:
     if not args.manage_gateway:
         if not ready(args.port, None) or not (run_dir / "routing.jsonl").is_file():
             raise RuntimeError("外部网关须健康，并将 ROUTER_LOG_PATH 设为本次实验的 routing.jsonl")
@@ -146,7 +146,10 @@ def gateway(args, run_dir: Path) -> Iterator[None]:
         return
 
     owner = uuid4().hex
-    with subprocess.Popen(gateway_cmd(args, owner), cwd=ROOT, env=gateway_env(run_dir),
+    env = gateway_env(run_dir)
+    if config_path is not None:
+        env["ROUTER_CONFIG_PATH"] = str(config_path.resolve())
+    with subprocess.Popen(gateway_cmd(args, owner), cwd=ROOT, env=env,
                           start_new_session=os.name != "nt",
                           creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0) as proc:
         try:

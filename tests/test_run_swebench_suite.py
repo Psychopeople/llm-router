@@ -46,7 +46,7 @@ def test_grader_uses_official_dataset_with_selected_instance_ids(tmp_path, subse
 
 def test_config_uses_text_actions_and_only_local_placeholder():
     config = yaml.safe_load((suite.ROOT / "config/miniswe_swebench.yaml").read_text(encoding="utf-8"))
-    assert config["environment"] == {"pull_timeout": 900}
+    assert config["environment"] == {"pull_timeout": 900, "env": {"BASH_ENV": "/root/.bashrc"}}
     model = config["model"]
     assert model["model_class"] == "litellm_textbased"
     assert model["cost_tracking"] == "ignore_errors"
