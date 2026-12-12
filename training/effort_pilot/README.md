@@ -74,7 +74,7 @@ $dst = "$run/results/reproduced"
 
 ## 数据如何得到
 
-1. `prepare.py` 对照 `pilot-points.csv`、`branch-plan.csv` 与六题记录，冻结动作之前可见的输入。两张 CSV 是实验前的计划，实际执行状态以 `triples.json` 和 `observed.csv` 为准。
+1. `prepare.py` 对照 `pilot-points.csv`、`branch-plan.csv` 与六题记录，冻结动作之前可见的输入。两张 CSV 是实验前的计划。`ledger.py` 将实测记录逐行回填到独立的 `dataset/branch-results.csv`，保留原有运行顺序，`trace_ref` 指向 `triples.json` 中的回执。服务端提供了模型名，未提供可核验的模型修订号。
 2. `restore.py` 校验已审阅的固定队列摘要，在禁网、无宿主挂载的 SWE-bench 容器内重放前缀，匹配代码版本、命令返回码和公开测试记录。临时路径、计时等会使部分原始输出不同。模型看到的历史采用原始归档。每个分支独立还原并校验相同快照。
 3. `collect.py` 负责有限调用，每点轮换低中高顺序。`wire.py` 核对实际发往上游的请求。首请求去除档位和缓存会话键后摘要必须相同。每个分支使用不同缓存会话键，关闭配置更新重放。不同键不能保证服务端完全隔离缓存。
 4. `grade.py` 按题和补丁精确摘要去重，非空补丁用 SWE-bench Verified 官方流程执行。无提交记未通过。基础设施失败不能当作负样本。`export.py` 复算缓存、生成和重试费用，三档齐全才导出。
