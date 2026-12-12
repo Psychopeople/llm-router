@@ -27,6 +27,8 @@ def options(argv=None):
                         help="Effort mode only. auto-progress is reserved for offline planning.")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--cases", type=Path, help="Effort mode YAML mapping instance IDs to public pytest files")
+    parser.add_argument("--public-targets", type=Path,
+                        help="Optional per-case public pytest node IDs known before execution. Never use evaluator data.")
     parser.add_argument("--stage", choices=("prepare", "generate", "verify", "eval", "ledger", "report", "all"),
                         required=True, help="Only generate and all send real model requests")
     parser.add_argument("--swe-venv", type=Path, default=Path("~/swe-venv"))
@@ -37,18 +39,18 @@ def options(argv=None):
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,70}", args.run_id) or not 0 < args.port < 65536:
         parser.error("invalid run ID or port")
-    if args.mode == "protocol" and (args.strategies or args.cases or args.repeats != 1):
+    if args.mode == "protocol" and (args.strategies or args.cases or args.public_targets or args.repeats != 1):
         parser.error("protocol calibration has a fixed design, use --mode effort")
     if RESERVED in (args.strategies or ()) and not args.dry_run:
         parser.error("auto-progress has no strategy yet, use --dry-run for planning only")
     return args
 
 
-def plan_for(run_id, *, mode="protocol", strategies=ACTIVE, repeats=1, cases=None):
+def plan_for(run_id, *, mode="protocol", strategies=ACTIVE, repeats=1, cases=None, targets=None):
     plan = yaml.safe_load((ROOT / "config/calibration.yaml").read_text(encoding="utf-8"))
     deploy = load_config(Path(os.environ.get("ROUTER_CONFIG_PATH") or ROOT / "config/profiles.yaml"))
     if mode == "effort":
-        return effort_plan(plan, deploy, run_id, strategies=strategies, repeats=repeats, cases=cases)
+        return effort_plan(plan, deploy, run_id, strategies=strategies, repeats=repeats, cases=cases, targets=targets)
     profile = deploy.by_id[plan["profile"]]
     if (not profile.supports_tools or profile.upstream_model != plan["model"]
             or profile.extra_body.get("reasoning_effort") != "medium"):
@@ -95,12 +97,17 @@ def collect_predictions(root, plan):
 def run(args):
     def current_plan():
         cases = None
+        targets = None
+        if args.public_targets:
+            targets = yaml.safe_load(args.public_targets.read_text(encoding="utf-8"))
+            if targets is None:
+                raise ValueError("Empty public target file")
         if args.cases:
             cases = yaml.safe_load(args.cases.read_text(encoding="utf-8"))
             if cases is None:
                 raise ValueError("Empty case file")
         return plan_for(args.run_id, mode=args.mode, strategies=args.strategies or ACTIVE,
-                        repeats=args.repeats, cases=cases)
+                        repeats=args.repeats, cases=cases, targets=targets)
 
     root = args.output_root.expanduser().resolve() / args.run_id
     manifest = root / "manifest.json"

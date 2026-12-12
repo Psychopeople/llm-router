@@ -27,16 +27,14 @@ sys.path.insert(0, str(ROOT))
 
 from app.telemetry import AuditRecord
 from scripts.effort_plan import ABLATIONS, arm_for, session_for, worker_profile
+from scripts.progress_recorder import ProgressRecorder, append
+from scripts.progress_tracker import observation_facts
 from scripts.run_swebench_suite import DATASETS, EVAL_DATASETS, write_json
+from scripts.workspace_evidence import fingerprint
 
 
 def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
-
-
-def append(path, row):
-    with path.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(row, ensure_ascii=True) + "\n")
 
 
 class MeasuredModel:
@@ -50,6 +48,7 @@ class MeasuredModel:
         self.session = session
         self.step, self.attempt = 1, 0
         self.current = {}
+        self.recorder = None
 
     def _calculate_cost(self, response):
         audit = AuditRecord()
@@ -108,6 +107,8 @@ class MeasuredModel:
         finally:
             row["elapsed_s"] = round(time.monotonic() - started, 4)
             append(self.directory / "attempts.jsonl", row)
+            if self.recorder is not None and row["outcome"] != "action":
+                self.recorder.record(row)
             print(self.protocol, self.directory.name, row["step"], row["attempt"], row["outcome"],
                   row.get("http_status", ""), row.get("estimate", "?"), flush=True)
 
@@ -125,6 +126,9 @@ class MeasuredAgent(DefaultAgent):
         action, = message["extra"]["actions"]
         row = self.model.current
         self.env.config.env["ROUTER_STEP"] = str(row["step"])
+        recorder = self.model.recorder
+        if recorder is not None:
+            self.env.config.env.update(ROUTER_ATTEMPT_ID=row["calibration_id"], ROUTER_ATTEMPT=str(row["attempt"]))
         event = {"calibration_id": row["calibration_id"], "command_sha256": digest(action["command"])}
         started = time.monotonic()
         try:
@@ -136,13 +140,20 @@ class MeasuredAgent(DefaultAgent):
             result = observation["extra"]
             event.update(exit_code=result["returncode"], exception=bool(result.get("exception_info")),
                          returned_as=observation["role"], submitted=False)
+            if recorder is not None:
+                event.update(observation_facts(action["command"], result))
             return observations
         except Submitted as exc:
             patch = exc.messages[-1]["extra"]["submission"]
             event.update(exit_code=0, submitted=True, empty=not patch.strip(), patch_sha256=digest(patch))
             raise
+        except Exception:
+            event.update(exception=True, submitted=False, issue="tool_error")
+            raise
         finally:
             event["action_ms"] = round((time.monotonic() - started) * 1000, 4)
+            if recorder is not None:
+                recorder.record(row, event)
             append(self.model.directory / "actions.jsonl", event)
 
 
@@ -161,6 +172,23 @@ def install_probe(env):
 
 def test_sessions(env):
     return [json.loads(line) for line in docker(env, "cat", env.config.env["ROUTER_TEST_LOG"]).stdout.splitlines()]
+
+
+def observe_workspace(env, actual, model, plan):
+    """Read snapshots with a separate process. Its stdout never enters the tool observation."""
+    log = env.config.env["ROUTER_TEST_LOG"]
+    helper = log.rsplit("/", 1)[0] + "/workspace_evidence.py"
+    source = (ROOT / "scripts/workspace_evidence.py").read_text(encoding="utf-8")
+    docker(env, "sh", "-c", 'cat > "$1"', "sh", helper, stdin=source)
+    env.config.env.update(ROUTER_SESSION=model.session, ROUTER_ENVIRONMENT_ID=fingerprint(actual),
+                          ROUTER_REPO=actual["cwd"])
+
+    def capture(cursor):
+        result = docker(env, actual["python"], "-I", helper, actual["cwd"], log, str(cursor))
+        return json.loads(result.stdout)
+
+    targets = plan.get("public_targets", {}).get(model.directory.name, ())
+    return ProgressRecorder(model.directory, model.session, actual, plan["limits"], targets, capture)
 
 
 def check_environment(env, instance):
@@ -256,6 +284,8 @@ def episode(plan, root, port, group, instance, expected):
     started = time.monotonic()
     with workspace(instance, expected) as (env, actual):
         write_json(directory / "environment.json", actual)
+        if plan.get("mode") == "effort":
+            model.recorder = observe_workspace(env, actual, model, plan)
         agent = MeasuredAgent(model, env, system_template=plan["system"] + plan["action"][model.protocol],
                               instance_template=plan["task"], output_path=path, **plan["limits"])
         try:
@@ -263,7 +293,8 @@ def episode(plan, root, port, group, instance, expected):
         except Exception as exc:
             info = {"exit_status": type(exc).__name__, "submission": ""}
         finally:
-            write_json(directory / "agent_tests.json", test_sessions(env))
+            tests = model.recorder.tests if model.recorder is not None else test_sessions(env)
+            write_json(directory / "agent_tests.json", tests)
         patch = info["submission"] or ""
         result = {"instance_id": iid, "model_name_or_path": group, "model_patch": patch}
         write_json(directory / "prediction.json", result)

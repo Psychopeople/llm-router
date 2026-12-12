@@ -17,7 +17,9 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.calibration_agent import MeasuredAgent, make_model
 from scripts.effort_plan import ACTIVE, session_for
+from scripts.progress_recorder import ProgressRecorder
 from scripts.run_calibration import plan_for
+from scripts.workspace_evidence import fingerprint
 
 
 SUBMIT = "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt"
@@ -65,6 +67,36 @@ def valid(protocol, command):
 
 
 class PairedTest(unittest.TestCase):
+    def test_effort_progress_records_retries_without_executing_a_second_action(self):
+        plan, _ = plan_for("local", mode="effort")
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            model = make_model(plan, directory, "auto-router", 12345)
+            shell = Shell()
+            copies = []
+
+            def capture(offset):
+                copies.append(offset)
+                state = {"head": "head", "paths": [], "version": fingerprint("clean")}
+                return {"cursor": offset + 1, "workspace": state, "sessions": []}
+
+            model.recorder = ProgressRecorder(directory, model.session, {"head": "head"}, plan["limits"], [], capture)
+            agent = MeasuredAgent(model, shell, system_template=plan["system"]+plan["action"]["native"],
+                                  instance_template=plan["task"], **plan["limits"])
+            replies = [fake_response("no action"), valid("native", "pwd"), valid("native", SUBMIT)]
+            with patch("litellm.completion", side_effect=replies) as api:
+                result = agent.run("mock")
+            self.assertEqual(result["submission"], "patch")
+            self.assertEqual(shell.executed, ["pwd", SUBMIT])
+            self.assertEqual(copies, [0, 1, 2])  # initial tree and two executed commands
+            self.assertEqual(api.call_count, 3)
+            events = [json.loads(x) for x in (directory / "progress.jsonl").read_text().splitlines()]
+            self.assertEqual([e["kind"] for e in events], ["format_error", "observation", "submitted"])
+            self.assertEqual([e["remaining"]["requests"] for e in events], [29, 28, 27])
+            self.assertEqual(shell.config.env["ROUTER_ATTEMPT_ID"], events[-1]["calibration_id"])
+            self.assertAlmostEqual(events[-1]["remaining"]["estimated_usd"], plan["limits"]["cost_limit"] - agent.cost)
+            self.assertNotIn("ROUTER_ATTEMPT", json.dumps(api.call_args.kwargs["messages"]))
+
     def test_native_effort_arms_share_the_tool_contract_and_never_force_auto(self):
         plan, _ = plan_for("fixture", mode="effort")
         with tempfile.TemporaryDirectory() as tmp:

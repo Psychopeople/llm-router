@@ -28,7 +28,18 @@ def validate_cases(cases):
             raise ValueError("Expected a relative pytest file")
 
 
-def effort_plan(settings, deploy: RouterConfig, run_id, *, repeats=1, strategies=ACTIVE, cases=None):
+def validate_targets(targets, cases):
+    if not isinstance(targets, dict) or targets.keys() - cases.keys():
+        raise ValueError("Public target IDs must belong to the selected cases")
+    for nodes in targets.values():
+        if (not isinstance(nodes, list) or not nodes or len(nodes) > 256
+                or any(not isinstance(n, str) or not n.isprintable() or len(n) > 1024
+                       or "::" not in n or not n.split("::")[0].endswith(".py") for n in nodes)
+                or len(set(nodes)) != len(nodes)):
+            raise ValueError("Expected unique, explicitly known public pytest node IDs")
+
+
+def effort_plan(settings, deploy: RouterConfig, run_id, *, repeats=1, strategies=ACTIVE, cases=None, targets=None):
     """Freeze the worker-visible conditions without exposing upstream credentials."""
     if not 1 <= repeats <= 100 or not strategies or len(set(strategies)) != len(strategies):
         raise ValueError("Expected 1–100 repeats and non-duplicate strategies")
@@ -36,6 +47,8 @@ def effort_plan(settings, deploy: RouterConfig, run_id, *, repeats=1, strategies
         raise ValueError("Unknown effort strategy")
     cases = settings["cases"] if cases is None else cases
     validate_cases(cases)
+    targets = {} if targets is None else targets
+    validate_targets(targets, cases)
     if set(EFFORTS) - deploy.by_id.keys():
         raise ValueError("The effort mode requires low, medium and high")
     profiles = tuple(deploy.by_id[name] for name in EFFORTS)
@@ -79,7 +92,7 @@ def effort_plan(settings, deploy: RouterConfig, run_id, *, repeats=1, strategies
     plan = {k: v for k, v in settings.items() if k not in ("profile", "prices")}
     plan.update(mode="effort", profiles=public, run_id=run_id, subset="verified", split="test",
                 cases=cases, instance_ids=list(cases), arms=groups, groups=list(groups), order=order,
-                policy=config["policy"], config_sha256=fingerprint)
+                public_targets=targets, policy=config["policy"], config_sha256=fingerprint)
     return plan, config
 
 
