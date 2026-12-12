@@ -78,6 +78,9 @@ def main():
     n = verify_rows(cohort, data)
     check(json.loads(json.dumps(review(data, folder))) == read(folder / "diagnostics.json"), "Stale audit")
     err = verify_model(folder, cohort)
+    from .contrast_audit import verify_contrast
+    if verify_contrast(folder, cohort):
+        print("Verified exploratory paired actions against observed branch results.")
     print("Checked", len(cohort), "points,", n, "receipts, both evaluation splits and all refit predictions.",
           "Max output difference", err)
 
