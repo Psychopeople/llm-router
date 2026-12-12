@@ -30,14 +30,16 @@ def ensure_image(root, case, pull):
     if not previous:
         check(pull and disk(root) >= 3550, "No image or insufficient capacity")
         print("PULL", case["job"], name, "free", disk(root), flush=True)
-        proc = subprocess.run(["docker", "pull", "--quiet", name], text=True, capture_output=True, timeout=1200)
+        proc = subprocess.run(["docker", "pull", "--quiet", name], text=True, capture_output=True, timeout=3600)
         if proc.returncode != 0:
             raise RuntimeError("Image pull failed: " + proc.stderr.strip()[-230:])
     identity = inspect_image(name)
-    check(identity and disk(root) >= 1600, "No image or insufficient margin")
+    check(identity, "No image after pull")
     if previous is None:
+        # A successful pull is durable even when a large image leaves too little room to run tests.
         receipt = root/"checks"/case["job"]/"pull.json"
         write(receipt, dict(name=name, identity=identity))
+    check(disk(root) >= 1600, "Insufficient disk margin after pull")
     return identity
 
 
