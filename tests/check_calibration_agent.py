@@ -96,6 +96,14 @@ class PairedTest(unittest.TestCase):
             self.assertEqual(shell.config.env["ROUTER_ATTEMPT_ID"], events[-1]["calibration_id"])
             self.assertAlmostEqual(events[-1]["remaining"]["estimated_usd"], plan["limits"]["cost_limit"] - agent.cost)
             self.assertNotIn("ROUTER_ATTEMPT", json.dumps(api.call_args.kwargs["messages"]))
+            self.assertNotIn("X-Router-Progress", api.call_args_list[0].kwargs["extra_headers"])
+            for index in (1, 2):
+                sent = api.call_args_list[index].kwargs
+                delta = json.loads(sent["extra_headers"]["X-Router-Progress"])
+                self.assertEqual(delta["calibration_id"], events[index-1]["calibration_id"])
+                self.assertEqual(delta["next_id"], events[index]["calibration_id"])
+                self.assertNotIn("paths", delta)
+                self.assertNotIn("checks", delta)
 
     def test_native_effort_arms_share_the_tool_contract_and_never_force_auto(self):
         plan, _ = plan_for("fixture", mode="effort")

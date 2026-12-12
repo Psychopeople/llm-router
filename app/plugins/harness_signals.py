@@ -253,6 +253,9 @@ def _sample_batch(messages: list[dict], end: int, lower: int = 0) -> tuple[range
 
 class HarnessSignals:
     def extract(self, ctx: RoutingContext) -> None:
+        if ctx.state.progress is not None:
+            # For observability only. Do not modify legacy failure, loop or complexity signals.
+            ctx.signals["progress"] = ctx.state.progress.model_dump()
         messages = ctx.request.messages
         latest = next((i for i in range(len(messages) - 1, -1, -1)
                        if messages[i]["role"] in ("user", "tool")), -1)

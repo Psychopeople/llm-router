@@ -25,6 +25,7 @@ from minisweagent.utils.serialize import recursive_merge
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from app.progress import ProgressDelta
 from app.telemetry import AuditRecord
 from scripts.effort_plan import ABLATIONS, arm_for, session_for, worker_profile
 from scripts.progress_recorder import ProgressRecorder, append
@@ -86,6 +87,9 @@ class MeasuredModel:
         headers = {"X-Session-Id": self.session, "X-Agent-Step": str(self.step),
                    "X-Agent-Attempt": str(self.attempt),
                    "X-Router-Calibration-Id": key, "X-Router-Ablation": ",".join(ABLATIONS)}
+        if self.recorder is not None and self.recorder.last is not None:
+            delta = ProgressDelta.for_request(self.recorder.last, key)
+            headers["X-Router-Progress"] = delta.model_dump_json()
         started = time.monotonic()
         try:
             result = super().query(messages, extra_headers=headers, **kwargs)

@@ -19,6 +19,10 @@ class AuditRecord:
     experiment_tag: str | None = None
     step_index: int | None = None
     attempt_index: int | None = None
+    progress_status: str | None = None
+    progress_from: str | None = None
+    progress_digest: str | None = None
+    progress_ms: float | None = None
     stream: bool = False
     http_status_code: int | None = None
     stream_outcome: str | None = None

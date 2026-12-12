@@ -96,6 +96,7 @@ class RouterConfig(BaseModel):
     slow_judge: SlowJudgeConfig = Field(default_factory=SlowJudgeConfig)
     policy: PolicyConfig = Field(default_factory=PolicyConfig)
     usage_prices: UsagePrices | None = None
+    collect_progress: bool = Field(default=False, strict=True)
     context_engineering: ContextEngineeringConfig = Field(default_factory=ContextEngineeringConfig)
     profiles: tuple[ModelProfile, ...] = Field(min_length=1)
 

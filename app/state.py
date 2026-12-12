@@ -7,6 +7,8 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 
+from .progress import ProgressDelta
+
 
 @dataclass(frozen=True, slots=True)
 class SessionState:
@@ -25,6 +27,9 @@ class SessionState:
     effort_origin: tuple[str, str, str] | None = None
     effort_history_length: int = 0
     effort_history_digest: bytes = b""
+    last_attempt_id: str | None = None
+    last_attempt_index: int | None = None
+    progress: ProgressDelta | None = None
 
     def without_effort_history(self) -> "SessionState":
         """离开可重放的显式历史时，清除旧模型的档位和索引。"""

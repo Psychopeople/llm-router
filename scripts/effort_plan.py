@@ -65,7 +65,7 @@ def effort_plan(settings, deploy: RouterConfig, run_id, *, repeats=1, strategies
 
     gateway = RouterConfig(
         profiles=profiles, policy=deploy.policy, cascade=deploy.cascade,
-        usage_prices=UsagePrices.model_validate(settings["prices"]),
+        usage_prices=UsagePrices.model_validate(settings["prices"]), collect_progress=True,
         context_engineering={"masking": {"enabled": False}, "handoff": {"enabled": False}},
     )
     config = gateway.model_dump(mode="json")

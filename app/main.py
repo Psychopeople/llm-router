@@ -4,6 +4,7 @@ import asyncio
 import os
 from collections.abc import Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 from time import perf_counter
 
@@ -24,6 +25,7 @@ from .plugins.heuristic import session_id_for
 from .plugins.slow_judge import SlowJudgeClassifier
 from .policy.engine import RoutingEngine
 from .policy.handoff import DEFAULT_HANDOFF, HandoffStrategy, ProcessedContext, process_context
+from .progress import receive_progress
 from .schemas import CanonicalRequest, DecisionResult
 from .state import SessionState, SessionStore
 from .telemetry import AuditLogger, AuditRecord
@@ -196,6 +198,8 @@ def create_app(
         try:
             body, session, base_url, incremental = routing_input(body, request)
             previous = app.state.sessions.peek(session)
+            if previous.progress is not None:
+                previous = replace(previous, progress=None)
             decision, context = await route(
                 app.state.engine, body, previous, request.headers, dry_run=True, upstream_base_url=base_url,
                 incremental=incremental,
@@ -232,6 +236,23 @@ def create_app(
             wait_started = perf_counter()
             previous = await request.state.lifetime.enter_async_context(sessions.turn(session))
             audit.session_wait_ms = (perf_counter() - wait_started) * 1000
+            if config.collect_progress:
+                progress_started = perf_counter()
+                status, delta = receive_progress(
+                    request.headers.get("x-router-progress"), previous, session=session,
+                    key=audit.calibration_id, step=audit.step_index, attempt=audit.attempt_index,
+                )
+                audit.progress_status = status
+                if delta is not None:
+                    audit.progress_from = delta.calibration_id
+                    audit.progress_digest = delta.digest()
+                # Preserve the usual success-only session commit. Missing or invalid
+                # facts clear the old evidence without changing the routing policy.
+                previous = replace(previous, progress=delta, last_attempt_id=audit.calibration_id,
+                                   last_attempt_index=audit.attempt_index)
+                audit.progress_ms = (perf_counter() - progress_started) * 1000
+            elif previous.last_attempt_id is not None or previous.progress is not None:
+                previous = replace(previous, progress=None, last_attempt_id=None, last_attempt_index=None)
             decision, context = await route(
                 engine, body, previous, request.headers, upstream_base_url=base_url, incremental=incremental, audit=audit,
             )
