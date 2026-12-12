@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>单步思考强度试训 · Agent Router</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f7;color:#142e43;font:15px/1.65 "Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1140px,calc(100% - 42px));margin:32px auto}header,.line,.switch,.tiles,.filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.line{justify-content:space-between}h1,h2,h3,p{margin:0}h1{font-size:30px;line-height:1.34;margin-top:5px}h2{font-size:20px}h3{font-size:16px}
+small,footer,.desc,.muted{font-size:13px;color:#526879}p{margin-top:8px}.brand{font-size:12px;font-weight:700;letter-spacing:.18em;color:#066950}
+.tag{font-size:13px;padding:4px 10px;background:#e2f2ed;color:#00664e;border-radius:5px;font-weight:700}
+.tiles{gap:1px;background:#ccdce5;border-radius:10px;overflow:hidden;margin-top:22px}
+.tiles div{background:#153348;padding:16px 20px;color:#cde1ef;flex:1;font-size:13px;min-width:158px}
+strong{font-size:25px;font-weight:600;color:white;display:block;line-height:1.5}
+section{background:white;margin:18px 0;padding:20px 24px 22px;border:1px solid #dde5e9;border-radius:10px}
+.switch{gap:0;align-items:stretch;border:1px solid #b7c6ce;border-radius:6px;overflow:hidden}
+button,select{background:white;color:#1e506f;padding:7px 13px;border:0;cursor:pointer;font:inherit;font-size:13px}
+select{padding:6px 10px;border:1px solid #bcced9;border-radius:6px}
+button[aria-pressed=true]{background:#185480;color:white}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #cf6304;outline-offset:-3px}
+.filters{font-size:13px;gap:14px}.filters label{cursor:pointer}
+input{accent-color:#156797;vertical-align:middle}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;margin:12px 0 8px;font-size:14px}
+th,td{padding:9px 13px;border-bottom:1px solid #e9eef1}th{text-align:inherit;font-size:12.5px;color:#476172;background:#f3f6f8;font-weight:500}
+td:first-child,th:first-child{text-align:left;padding-left:10px}tr.main td{background:#eaf6f3;font-weight:600}tr.base td{background:#f5f8fc}
+.up{color:#086453;font-weight:600}.blue,.ok{color:#155f9d}.bad{color:#934109}
+.ok,.bad{background:#eff6fc}.bad{background:#fff4e9}.name{font-weight:600}.pill{display:inline-block;padding:0 5px;border-radius:4px}
+#obs{text-align:center}#obs td:not(:first-child){padding:8px 9px}
+#obs td.chosen{box-shadow:inset 0 0 0 2px #118670}
+#obs td b{font-weight:600;margin-right:7px}
+#obs tr.different td:first-child{box-shadow:inset 3px 0 0 #118670}
+.note{padding:12px 16px;border-left:3px solid #13886d;background:#eef7f5;margin:12px 0 0;font-size:14px}
+#holdout{font-size:14px}.bar{display:inline-block;background:#d9e7ef;width:55px;height:6px;border-radius:5px;overflow:hidden;vertical-align:middle;margin-right:10px}
+.bar i{height:100%;display:block;background:#347ba6}.main .bar i{background:#137d69}
+footer{margin:15px 0 45px}
+@media(max-width:700px){body{font-size:14px}main{width:calc(100% - 24px);margin-top:18px}h1{font-size:24px}h2{font-size:18px}section{padding:15px 13px}.tiles div{min-width:42%;padding:12px}strong{font-size:21px}th,td{padding:8px}}
+@media print{body{background:white}main{width:100%}section{break-inside:avoid}section:nth-of-type(2){break-before:page}.scroll{overflow:visible}td,th{padding:5px!important;font-size:11px}*{print-color-adjust:exact}}
+</style>
+<main>
+<header><div><div class="brand">AGENT ROUTER &nbsp; / &nbsp; 2026.12.12</div><h1>单步思考强度试训</h1></div><span class="tag">离线开发实验 · 未接入网关</span></header>
+<p class="muted" id="intro"></p>
+<div class="tiles" id="tiles"></div>
+<section>
+<div class="line"><h2>训练出的路由器表现如何？</h2><div class="switch"><button id="task" aria-pressed="true">逐题留出</button><button id="repository" aria-pressed="false">按仓库留出</button></div></div>
+<p class="desc" id="split"></p>
+<div class="scroll"><table id="methods"><thead><tr><th>策略</th><th>通过率 · 按题平均</th><th>平均剩余费用</th><th>按统一输入价计费</th><th>通过点数</th><th>选择次数　低 / 中 / 高</th></tr></thead><tbody></tbody></table></div>
+<div class="note" id="summary" aria-live="polite"></div>
+<p class="desc">费用单位为千分之一美元。先在同一题内取均值，再让每题等权。统一价格列把全部输入按每百万 token 0.10 美元计费，用来检查缓存对费用差异的影响。</p>
+</section>
+<section>
+<div class="line"><h2>逐个查看三档的结果</h2><div class="filters">
+<label><input id="only" type="checkbox"> 只看判分有差异的点</label>
+<select id="view" aria-label="显示指标"><option value="actual">判分与剩余费用</option><option value="estimate">模型预测的通过率与费用</option><option value="first">首轮思考 token 与缓存命中率</option><option value="order">执行顺序与调用次数</option></select>
+</div></div>
+<p id="hint" class="desc"></p>
+<div class="scroll"><table id="obs"><thead><tr><th>开发题</th><th>编号</th><th>第几步</th><th>低档</th><th>中档</th><th>高档</th><th>v2 规则</th><th>CatBoost</th></tr></thead><tbody></tbody></table></div>
+<p class="desc" id="count"></p></section>
+<section>
+<h2>在另外 12 道题上，能否准确预测中档的结果？</h2>
+<p class="desc" id="held"></p>
+<div class="scroll"><table id="holdout"><thead><tr><th>预测器</th><th>通过概率误差 · Brier 分数</th><th>剩余费用平均绝对误差 · 千分之一美元</th></tr></thead><tbody></tbody></table></div>
+<p class="desc">两项越小越好。Brier 分数是预测概率与最终 0 或 1 之间的均方差。这里没有同状态的低档、高档标签，无法检验切档收益。</p>
+</section>
+<section><h2>这轮训练能说明什么？</h2>
+<p id="timing"></p>
+<p>路由器从执行历史提取 14 项特征，分别估计各档的通过概率和剩余费用。预测通过概率距离最佳值不超过 2 个百分点的档位进入候选。如果中档也在候选中，只有预计节省超过 5% 才切换。阈值由人工设定。</p>
+<p>每档只运行一次。生成随机性、服务端缓存和执行顺序都可能影响结果。相邻步骤共享执行历史，在这些决策点通过并不代表从头到尾采用该策略也能通过。</p>
+</section>
+<footer id="audit"></footer>
+</main>
+<script>
+"use strict";
+const D=/*PILOT_DATA*/;
+let fold="task";
+const $=s=>document.querySelector(s);
+const money=x=>(1000*x).toFixed(2),pct=x=>(100*x).toFixed(1)+"%",ms=x=>x.toFixed(3);
+const delta=x=>Math.abs(x)<.0005?"0.0":(x>0?"+":"")+(x*100).toFixed(1);
+const lv={low:"低",medium:"中",high:"高"};
+const label={medium:"固定中档",low:"固定低档",high:"固定高档",v2:"v2 规则",linear:"线性模型",catboost:"CatBoost"};
+const hints={actual:"每格显示最终判分和从这一步到结束的费用，单位为千分之一美元。",
+ estimate:"每格显示 CatBoost 留出本题后预测的通过概率和剩余费用，单位为千分之一美元。概率未经校准。",
+ first:"每格显示首个请求回报的思考 token 数和缓存读取占输入的比例。0 表示服务端回报为 0。",
+ order:"每格显示同一状态下该档的运行次序和从该步到结束的模型调用数。"};
+$("#intro").textContent="从 "+D.tasks+" 道 SWE-bench Verified 开发题恢复相同的执行状态。用 gpt-6-luna 将下一个有效动作分别设为低、中、高档，之后固定中档。";
+$("#tiles").innerHTML=[["决策点与实测分支",D.n+" / "+D.branches],["三档判分有差异",D.discordant+" 个点"],["全部生成的估算费用","$"+D.total.toFixed(4)],["本地决策 P95",ms(D.timing.features_and_model.p95_ms)+" ms"]].map(([key,v])=>"<div>"+key+"<strong>"+v+"</strong></div>").join("");
+const detail=(p,l)=>{
+ const a=p.arms[l],v=$("#view").value;
+ if(v==="first")return (a.think??"缺失")+" · "+pct(a.cache);
+ if(v==="order")return "第 "+a.order+" 个运行 · "+a.calls+" 次调用";
+ if(v==="estimate"){const [q,c]=p.predicted[fold][l];return pct(q)+" · "+money(c);}
+ return "<b>"+(a.pass_test?"通过":a.empty?"无提交":"未过")+"</b>"+money(a.dollars);
+};
+function matrix(){
+ const points=D.cases.filter(p=>!$("#only").checked||p.discordant);
+ $("#hint").textContent=hints[$("#view").value]+" 绿色边框标记 CatBoost 的选择，蓝色和橙色分别表示实际通过和未通过。";
+ $("#obs tbody").innerHTML=points.map(p=>{
+   const pick=p.chosen[fold], name=(p.task.startsWith("sphinx")?"Sphinx":"Astropy")+" "+Number(p.task.split("-").at(-1));
+   const cells=Object.keys(lv).map(e=>'<td class="'+(p.arms[e].pass_test?"ok":"bad")+(e===pick?" chosen":"")+'">'+detail(p,e)+'</td>').join("");
+   return '<tr class="'+(p.discordant?"different":"")+'"><td class="name">'+name+"</td><td>"+p.id+"</td><td>"+p.step+"</td>"+cells+"<td>"+lv[p.v2]+"</td><td class='name'>"+lv[pick]+"</td></tr>";
+ }).join("");
+ $("#count").textContent="显示 "+points.length+" / "+D.n+" 个点。编号对应预先冻结的抽样表，左侧短线标出三个分支判分有差异的点。筛选只影响本表。";
+}
+function render(by){
+ fold=by;
+ for(const k of ["task","repository"])$("#"+k).setAttribute("aria-pressed",String(k===by));
+ $("#split").textContent=(by==="task"?"每次留出一整道题，用其余题训练。":"每次用一个仓库训练，在另一个仓库上预测。")+"同一题的历史和分支始终在同一组。";
+ const scores=D.scores[by],b=scores.medium,c=scores.catboost;
+ $("#methods tbody").innerHTML=Object.keys(label).map(k=>{
+   const r=scores[k];
+   const cls=k==="catboost"?"main":k==="medium"?"base":"";
+   return '<tr class="'+cls+'"><td>'+label[k]+'</td><td><span class="bar"><i style="width:'+pct(r.task_macro_solved)+'"></i></span>'+pct(r.task_macro_solved)+"</td><td>"+money(r.task_macro_usd)+"</td><td>"+money(r.task_macro_flat_usd)+"</td><td>"+r.solved+" / "+D.n+"</td><td>"+[r.low,r.medium,r.high].join(" / ")+"</td></tr>";
+ }).join("");
+ const costChange=(c.task_macro_usd-b.task_macro_usd)/b.task_macro_usd;
+ const range=D.sensitivity[by];
+ const changes=c.gained+c.lost===0?"两种方法在所有决策点的判分都相同。":"有 "+c.gained+" 个点从未通过变为通过，"+c.lost+" 个点从通过变为未通过。";
+ const sensitivity=delta(range[0])===delta(range[1])?"均为 "+delta(range[0])+" 个百分点。":"介于 "+delta(range[0])+" 和 "+delta(range[1])+" 个百分点之间。";
+ $("#summary").textContent="CatBoost 相对固定中档的通过率差为 "+delta(c.task_macro_solved-b.task_macro_solved)+" 个百分点，费用变化为 "+delta(costChange)+"%。"+changes+"依次去掉一道题再汇总同一组预测，通过率差"+sensitivity;
+ matrix();
+}
+for(const k of ["task","repository"])$("#"+k).onclick=()=>render(k);
+$("#only").onchange=matrix;
+$("#view").onchange=matrix;
+const h=D.holdout;
+$("#held").textContent="这 "+h.tasks+" 道题共 "+h.n+" 个已执行步骤后的状态，全程使用中档，共通过 "+Math.round(h.actual_task_solved*h.tasks)+" 道题。这里只评估预测误差。";
+$("#holdout tbody").innerHTML=Object.entries({training_mean:"训练集均值",medium_only:"历史中档模型",branch_model_at_medium:"三档模型的中档预测"}).filter(([k])=>h[k]).map(([k,s])=>"<tr><td>"+s+"</td><td>"+h[k].brier.toFixed(4)+"</td><td>"+(1000*h[k].mae_usd).toFixed(3)+"</td></tr>").join("");
+const t=D.timing.features_and_model;
+$("#timing").textContent="在 llm-router-1 上，纯 Python 版用 "+t.samples+" 次预热后的调用测得 P50 / P95 / P99 分别为 "+[t.p50_ms,t.p95_ms,t.p99_ms].map(ms).join(" / ")+" 毫秒。包含从已有记录提取特征和模型选档，不含网络、日志读取或工具执行。";
+$("#audit").textContent="本轮 "+D.calls+" 次请求中有 "+D.echoes+" 次返回的思考档位与目标一致。按任务与补丁去重，共完成 "+D.tests+" 次官方测试，"+D.empty+" 个空提交分支按未通过计。成本为项目价格估算，不含服务器费用。";
+render("task");
+</script></html>
