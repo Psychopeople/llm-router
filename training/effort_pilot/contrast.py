@@ -9,7 +9,7 @@ from catboost import CatBoostRegressor
 
 from .contrast_runtime import ContrastRouter
 from .experiment import group, macro, sha, table, timed, write
-from .model import SEEDS, vector
+from .model import SEEDS, vector, normalized_weights
 from .portable import pack
 from .prepare import check, read, table as load_csv
 from .runtime import FEATURES, LEVELS, decide
@@ -25,10 +25,8 @@ def diff(g, e):
     return g[e]["resolved"] - g["medium"]["resolved"]
 
 
-def fit(train):
-    counts = Counter(g["medium"]["task"] for g in train)
-    w = np.array([1/counts[g["medium"]["task"]] for g in train])
-    w /= w.mean()
+def fit(train, *, weights=None):
+    w = normalized_weights([g["medium"]["task"] for g in train], weights)
     x = np.stack([vector(state(g)) for g in train])
     out = {}
     for e in OTHER:

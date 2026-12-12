@@ -35,11 +35,19 @@ def linear_terms(x):
     return np.column_stack([x, x[:, :-2] * x[:, -2:-1], x[:, :-2] * x[:, -1:]])
 
 
-def fit_arrays(rows):
+def normalized_weights(tasks, weights=None):
     from collections import Counter
-    n = Counter(r["task"] for r in rows)
-    w = np.array([1/n[r["task"]] for r in rows])
-    w /= w.mean()
+    if weights is None:
+        n = Counter(tasks)
+        weights = [1/n[t] for t in tasks]
+    w = np.array(weights, dtype=np.float64)
+    if w.shape != (len(tasks),) or not len(w) or not np.isfinite(w).all() or not (w > 0).all():
+        raise ValueError("Each training observation needs one positive, finite weight")
+    return w / w.mean()
+
+
+def fit_arrays(rows, *, weights=None):
+    w = normalized_weights([r["task"] for r in rows], weights)
     x = np.vstack([options(r["features"])[LEVELS.index(r["effort"])] for r in rows])
     y = np.array([int(r["resolved"]) for r in rows])
     cost = np.array([r["cost"] * 1000 for r in rows])
@@ -52,8 +60,8 @@ class Models:
     def __init__(self):
         self.heads = []
 
-    def fit(self, rows):
-        x, y, c, w = fit_arrays(rows)
+    def fit(self, rows, *, weights=None):
+        x, y, c, w = fit_arrays(rows, weights=weights)
         self.heads = []
         for seed in SEEDS:
             kwargs = dict(iterations=50, depth=3, l2_leaf_reg=4, learning_rate=.07,
