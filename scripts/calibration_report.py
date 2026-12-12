@@ -10,6 +10,7 @@ from pathlib import Path
 
 from app.schemas import ModelProfile
 from app.telemetry import AuditRecord
+from scripts.effort_plan import ABLATIONS, AUTO, EFFORTS, RESERVED, arm_for, session_for
 from scripts.run_swebench_suite import write_json
 
 
@@ -65,14 +66,59 @@ def components(row, profile):
     return {key: format(amount / 1_000_000, "f") for key, amount in zip(names, charges)}
 
 
+def checked_profile(plan, group, a, row):
+    """Keep protocol calibration strict. Only automatic effort arms may switch."""
+    arm = arm_for(plan, group)
+    strategy = arm["strategy"]
+    effort = plan.get("mode") == "effort"
+    name = row["profile"]
+    if effort:
+        if (row.get("attempt_index") != a["attempt"] or row["experiment_tag"] != arm["model"]
+                or (name is not None and name not in EFFORTS)):
+            raise ValueError("Mismatched strategy or attempt")
+        # Rejected requests before routing have no profile or bill.
+        if name is None and row["estimated_cost_usd"] is not None:
+            raise ValueError("Charge without a routed profile")
+        profile = ModelProfile.model_validate(plan["profiles"][name or "medium"])
+    else:
+        profile = ModelProfile.model_validate(plan["profile"])
+        if profile.id != "medium" or profile.extra_body.get("reasoning_effort") != "medium":
+            raise ValueError("Protocol calibration requires fixed medium")
+    if row["status_code"] == 200:
+        valid = (name == profile.id and row["upstream_model"] == plan["model"]
+                 and row["target_effort"] == profile.extra_body["reasoning_effort"]
+                 and not row["masking_triggered"] and not row["handoff_triggered"])
+        if effort:
+            valid &= (row.get("ablations") == list(ABLATIONS) and row["session_id"] == a["session"]
+                      and row.get("recommended_profile") in EFFORTS and name == row["target_effort"]
+                      and row["switch_triggered"] == (row.get("prev_profile") not in (None, name)))
+        if strategy in (AUTO, RESERVED):
+            path = "fast_rule" if strategy == AUTO else "progress_rule"
+            valid &= row["decision_path"] == path
+            if row.get("switch_blocked_by"):
+                valid &= name == row.get("prev_profile") and name != row["recommended_profile"]
+            else:
+                valid &= name == row["recommended_profile"]
+        else:
+            valid &= (name == strategy and row["decision_path"] == "explicit" and not row["switch_triggered"]
+                      and row.get("recommended_profile", name) == name and not row.get("switch_blocked_by"))
+        if not valid:
+            raise ValueError(f"Control condition changed at {a['calibration_id']}")
+    return profile
+
+
 def reconcile(root, plan, group, iid, pending):
     directory = root / group / iid
     result = read(directory / "result.json")
-    profile = ModelProfile.model_validate(plan["profile"])
+    effort = plan.get("mode") == "effort"
+    arm = arm_for(plan, group)
+    if effort and result["session"] != session_for(plan, group, iid):
+        raise ValueError(f"Incorrect session for {group}/{iid}")
     traj = read(directory / f"{iid}.traj.json")
     prediction = read(root / group / "preds.json")[iid]
     patch = prediction["model_patch"]
-    if (patch != traj["info"]["submission"] or hashlib.sha256(patch.encode()).hexdigest() != result["patch_sha256"]
+    if (prediction["instance_id"] != iid or prediction["model_name_or_path"] != group
+            or patch != traj["info"]["submission"] or hashlib.sha256(patch.encode()).hexdigest() != result["patch_sha256"]
             or traj["info"]["exit_status"] != result["status"]
             or read(directory / "environment.json") != read(root / "baseline" / iid / "visible.json")["environment"]):
         raise ValueError(f"Patch, environment or status mismatch for {group}/{iid}")
@@ -91,10 +137,9 @@ def reconcile(root, plan, group, iid, pending):
         if not r or r["step_index"] != step or a["step"] != step or a["attempt"] != attempt:
             raise ValueError(f"Missing or shifted step {key}")
         if (a["session"] != result["session"] or (r["session_id"] and r["session_id"] != a["session"])
-                or (r["status_code"] == 200 and (r["profile"] != profile.id or r["upstream_model"] != plan["model"]
-                    or r["target_effort"] != profile.extra_body["reasoning_effort"] or r["decision_path"] != "explicit"
-                    or r["switch_triggered"] or r["masking_triggered"] or r["handoff_triggered"]))):
+                or a["outcome"] not in {"action", "format_error", "error"}):
             raise ValueError(f"Control condition changed at {key}")
+        profile = checked_profile(plan, group, a, r)
         e = extras.pop(key, None)
         action = actions.pop(key, None)
         if a["outcome"] != "error":
@@ -118,13 +163,19 @@ def reconcile(root, plan, group, iid, pending):
             if action or (a["outcome"] == "format_error" and e.get("interrupt_type") != "FormatError"):
                 raise ValueError(f"Unexpected execution at {key}")
             attempt += 1
-        rows.append(dict(run=plan["run_id"], protocol=group, instance_id=iid, step=a["step"],
+        rows.append(dict(run=plan["run_id"], protocol=arm["protocol"], instance_id=iid, step=a["step"],
                          attempt=a["attempt"], calibration_id=key, outcome=a["outcome"],
                          actions_found=a.get("actions_found"), command_exit=(action or {}).get("exit_code"),
                          submitted=(action or {}).get("submitted"), finish=a.get("finish"),
                          **components(r, profile),
                          **{k: r[k] for k in (*keys, "status_code", "profile", "target_effort", "estimated_cost_usd",
                                               "decision_ms", "session_wait_ms", "pre_send_ms", "total_ms")}))
+        if effort:
+            rows[-1].update(group=group, strategy=arm["strategy"], repeat=arm["repeat"], session=a["session"],
+                            action_ms=(action or {}).get("action_ms"), request_s=a["elapsed_s"],
+                            **{k: r.get(k) for k in ("prev_profile", "recommended_profile", "recommendation_reason",
+                               "decision_path", "reason", "switch_triggered", "switch_blocked_by",
+                               "cooldown_remaining", "context_ms", "request_build_ms")})
     expected = sum(r["estimated_cost_usd"] or 0 for r in rows if r["outcome"] != "error")
     if (extras or actions or not amount_matches(expected, result["cost"])
             or not amount_matches(expected, traj["info"]["model_stats"]["instance_cost"])):
@@ -304,8 +355,25 @@ def render(plan, tasks, groups):
     return "\n".join(output)
 
 
-def build(root: Path):
+def render_effort(plan, tasks, groups):
+    output = ["# 单模型三档原生工具对照", "", f"运行编号 `{plan['run_id']}`，模型 `{plan['model']}`。",
+              "每次尝试只计一次。估价包含格式错误和重试，缺少用量时该组总费用为未知。", "",
+              "| 组别 | 请求 | 有价 | 重试 | 低 / 中 / 高 | 切换 | 估价 | 决策 P95 (ms) | 发送前 P95 (ms) |",
+              "|---|---:|---:|---:|---|---:|---:|---:|---:|"]
+    for name, g in groups.items():
+        counts = " / ".join(str(g["profiles"].get(k, 0)) for k in EFFORTS)
+        output.append(f"| {name} | {g['requests']} | {g['priced']} | {g['retries']} | {counts} | "
+                      f"{g['switches']} | {money(g['cost'])} | {g['policy_p95']} | {g['pre_send_p95']} |")
+    output += ["", "| 题号 | 组别 | 结束状态 | 官方判分 | 估价 |", "|---|---|---|---|---:|"]
+    for t in tasks:
+        output.append(f"| {t['instance_id']} | {t['label']} | {t['status']} | {t['official']['status']} | "
+                      f"{money(t['cost'])} |")
+    return "\n".join(output) + "\n"
+
+
+def build(root: Path, *, ledger_only=False):
     plan = read(root / "manifest.json")
+    effort = plan.get("mode") == "effort"
     pending = indexed(lines(root / "routing.jsonl"))
     ledger, tasks = [], []
     for iid in plan["instance_ids"]:
@@ -313,12 +381,19 @@ def build(root: Path):
                    for name in plan["groups"]]
         if len(set(prompts)) != 1:
             raise ValueError(f"Different task prompts used for {iid}")
+        if effort:
+            systems = [read(root / g / iid / f"{iid}.traj.json")["messages"][0]["content"] for g in plan["groups"]]
+            if len(set(systems)) != 1:
+                raise ValueError(f"Different native system prompts used for {iid}")
         for group in plan["groups"]:
             arm = root / group / iid
             meta = read(arm / "result.json")
             rows = reconcile(root, plan, group, iid, pending)
             ledger.extend(rows)
-            tasks.append(dict(task=iid.split("-")[-1], label=LABELS[group], protocol=group,
+            if ledger_only:
+                continue
+            tasks.append(dict(task=iid.split("-")[-1], label=group if effort else LABELS[group],
+                              protocol=arm_for(plan, group)["protocol"],
                               **{k: meta[k] for k in ("status","patch_bytes","duration_s")},
                               **summarize(rows), baseline=visible(root/"baseline"/iid),
                               visible=visible(arm, meta["patch_sha256"]),
@@ -327,14 +402,29 @@ def build(root: Path):
                               rejected_counts=[r["actions_found"] for r in rows if r["outcome"] == "format_error"],
                               exit_codes=[(r["step"],r["command_exit"]) for r in rows if r["command_exit"]],
                               official=official(root, plan, group, iid, meta)))
+            if effort:
+                tasks[-1].update(instance_id=iid, group=group, **arm_for(plan, group))
     if pending:
         raise ValueError(f"{len(pending)} orphaned gateway records")
-    groups = {name: summarize([r for r in ledger if r["protocol"] == name]) for name in plan["groups"]}
+    groups = {}
+    for name in plan["groups"]:
+        selected = [r for r in ledger if r["group" if effort else "protocol"] == name]
+        groups[name] = summarize(selected)
+        if effort:
+            groups[name].update(profiles=dict(Counter(r["profile"] for r in selected if r["profile"])),
+                                switches=sum(r["switch_triggered"] for r in selected),
+                                **{k + "_p95": percentile(selected, k) for k in
+                                   ("session_wait_ms", "context_ms", "request_build_ms", "action_ms")})
+    if not ledger:
+        raise ValueError("Empty request ledger")
     with (root / "ledger.csv").open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(ledger[0]))
         writer.writeheader()
         writer.writerows(ledger)
+    if ledger_only:
+        write_json(root / "ledger_summary.json", {"run_id": plan["run_id"], "groups": groups})
+        return f"Reconciled {len(ledger)} attempts in {len(groups)} groups"
     write_json(root / "summary.json", {"run_id": plan["run_id"], "tasks": tasks, "groups": groups})
-    report = render(plan, tasks, groups)
+    report = (render_effort if effort else render)(plan, tasks, groups)
     (root / "report.md").write_text(report, encoding="utf-8")
     return report

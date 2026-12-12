@@ -27,7 +27,7 @@ def options(argv=None):
                         help="Effort mode only. auto-progress is reserved for offline planning.")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--cases", type=Path, help="Effort mode YAML mapping instance IDs to public pytest files")
-    parser.add_argument("--stage", choices=("prepare", "generate", "verify", "eval", "report", "all"),
+    parser.add_argument("--stage", choices=("prepare", "generate", "verify", "eval", "ledger", "report", "all"),
                         required=True, help="Only generate and all send real model requests")
     parser.add_argument("--swe-venv", type=Path, default=Path("~/swe-venv"))
     parser.add_argument("--output-root", type=Path, default=Path("experiments"))
@@ -150,9 +150,9 @@ def run(args):
             cmd = suite.eval_cmd(args, arm, plan["instance_ids"])
             subprocess.run(cmd, cwd=arm, env=worker_env(root), check=True)
             suite.collect_evaluation(arm, args.run_id, plan["instance_ids"])
-    if "report" in stages:
+    if "report" in stages or "ledger" in stages:
         from scripts.calibration_report import build
-        print(build(root))
+        print(build(root, ledger_only="ledger" in stages))
 
 
 if __name__ == "__main__":

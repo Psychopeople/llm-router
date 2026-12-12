@@ -126,6 +126,7 @@ class MeasuredAgent(DefaultAgent):
         row = self.model.current
         self.env.config.env["ROUTER_STEP"] = str(row["step"])
         event = {"calibration_id": row["calibration_id"], "command_sha256": digest(action["command"])}
+        started = time.monotonic()
         try:
             observations = super().execute_actions(message)
             observation, = observations
@@ -141,6 +142,7 @@ class MeasuredAgent(DefaultAgent):
             event.update(exit_code=0, submitted=True, empty=not patch.strip(), patch_sha256=digest(patch))
             raise
         finally:
+            event["action_ms"] = round((time.monotonic() - started) * 1000, 4)
             append(self.model.directory / "actions.jsonl", event)
 
 
