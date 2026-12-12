@@ -65,6 +65,10 @@ footer{padding:0 0 35px;font-size:13px;color:var(--muted)}
 <p>成功率模型分别预测三档的通过概率和后续费用。差值模型预测低档、高档相对中档的通过率变化，沿用对应版本的费用预测。两版使用同一套 14 项决策前特征。</p>
 <p>只有一次动作使用指定思考强度。这里只观察这一步对后续解题成功率和费用的影响，无法直接推断整段轨迹都交给选档器后的表现。不同缓存会话键也不能保证服务端缓存完全隔离。</p>
 <p id="timings"></p></details>
+<details><summary>按仓库查看工具超时</summary>
+<p>下表合并本轮新增的训练与验证分支。运行时间包括模型调用和工具执行。智能体遇到超时后可以继续尝试，因此超时不直接决定判分。</p>
+<div class="table"><table><thead><tr><th>仓库</th><th>分支</th><th>至少一次超时的分支</th><th>超时总次数</th><th>分支耗时中位数</th></tr></thead><tbody id="health"></tbody></table></div>
+</details>
 </section>
 <section id="variation">
 <h2>同一状态再跑一次</h2><p id="noise"></p>
@@ -116,6 +120,11 @@ function comparison(){
  $("effect").textContent=text+(repo.value?"本仓库验证题很少，仅供逐题检查。":"按题重复抽样得到的成功率差异 95% 区间为 "+main.bootstrap.delta.map(pct).join(" 至 ")+"。样本较少，区间仅供参考。");
 }
 repo.onchange=comparison;comparison();
+for(const [name,row] of Object.entries(D.by_repository)){
+ const tr=item("tr");
+ for(const v of [name.split("__").pop(),row.branches,row.timeout_branches,row.timeouts,row.median_branch_seconds.toFixed(1)+" 秒"])tr.append(item("td",v));
+ $("health").append(tr);
+}
 $("timings").textContent="从已计算好的特征开始，本地决策耗时 P95 分别为 "+I.latency.direct.p95_ms.toFixed(3)+" ms 和 "+I.latency.paired.p95_ms.toFixed(3)+" ms。未计特征提取和网关开销。";
 $("noise").textContent=R.states+" 个状态分别跑了两轮。比较同一档位的两次结果时，"+R.comparisons+" 对里有 "+R.flipped+" 对的最终判分不同。";
 for(const [v,n] of [[R.same_effort_disagreement,"不换档，两轮之间结果不同"],[R.other_effort_disagreement,"同一轮，两个档位之间结果不同"]]){
