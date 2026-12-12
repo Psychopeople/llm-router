@@ -1,0 +1,18 @@
+Expanded intervention study, 2026-12-12. Development only.
+Primary question: does a single different next effort help when every subsequent step uses medium?
+No production route changes. Use frozen gateway and agent revision 4f60471. Never replay model commands on a host.
+Original pilot: 6 issues, 20 matched triples. Keep as training data only. Reject previously observed IDs.
+Precommit: design.py, sha256(normalized plan) d7f43b3a067e35a7f4413b972c4cc11694afcc9ae29e9ec0429e205676047dc9.
+Select first eight precommitted issues per new queue. Reserve cases are for eligibility or infrastructure only.
+Hold out slots 3 and 6 in each repository across every step, repeat and effort. Never fit to this split.
+Select two snapshots prospectively, at action 2 and first qualifying action 4..7. Keep early completions visible.
+Run low/medium/high independently from each snapshot. Rotate order. Repeat one full triple per issue.
+Target 32 new issues, 64 new states, 96 new triples, 288 new branches, including 72 held out branches.
+Use official clean evaluation on each distinct nonempty patch. Count a valid empty submission as a failure.
+Do not relabel infrastructure failures. Report all missing arms and exclude partial triples from paired scores.
+Report task-macro pass and continuation cost (average repeats within states and states within issues).
+Evaluate constant controls, frozen pilot models and expanded versions. Report same-effort repeat disagreement.
+Treat isolated states as correlated observations. No claims of full-trajectory savings or live policy performance.
+Cap estimates on all new model calls, including anchors, at USD 3, stopping USD 0.10 early or at 5,000 calls.
+This is a measured-token estimate using the calibration tariff. No access to invoice or service billing logs.
+Preflight amendment before any generation: replace nested pytest self-test with test_mark_expression.py.
