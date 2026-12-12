@@ -26,6 +26,16 @@ class PolicyConfig(_Settings):
     hysteresis_margin: float = Field(default=0.0005, ge=0)
 
 
+class UsagePrices(_Settings):
+    """Optional shared tariff for reporting only. The switch policy keeps its own forecasts."""
+
+    cost_in_per_1m: float = Field(ge=0)
+    cache_discount: float = Field(ge=0, le=1)
+    cache_write_per_1m: float = Field(ge=0)
+    cache_write_12h_per_1m: float = Field(ge=0)
+    cost_out_per_1m: float = Field(ge=0)
+
+
 class MaskingConfig(_Settings):
     enabled: bool = True
     keep_recent_tool_outputs: int = Field(default=3, ge=0)
@@ -85,6 +95,7 @@ class RouterConfig(BaseModel):
     cascade: CascadeConfig = Field(default_factory=CascadeConfig)
     slow_judge: SlowJudgeConfig = Field(default_factory=SlowJudgeConfig)
     policy: PolicyConfig = Field(default_factory=PolicyConfig)
+    usage_prices: UsagePrices | None = None
     context_engineering: ContextEngineeringConfig = Field(default_factory=ContextEngineeringConfig)
     profiles: tuple[ModelProfile, ...] = Field(min_length=1)
 
@@ -110,6 +121,13 @@ class RouterConfig(BaseModel):
     def by_id(self) -> Mapping[str, ModelProfile]:
         return MappingProxyType({profile.id: profile for profile in self.profiles})
 
+    @cached_property
+    def metered_profiles(self) -> Mapping[str, ModelProfile]:
+        if self.usage_prices is None:
+            return self.by_id
+        rates = self.usage_prices.model_dump()
+        return MappingProxyType({p.id: p.model_copy(update=rates) for p in self.profiles})
+
 
 def load_config(path: Path) -> RouterConfig:
     try:
@@ -124,7 +142,7 @@ def load_config(path: Path) -> RouterConfig:
     except ValidationError as exc:
         # Validation errors can include YAML excerpts with provider credentials.
         error = exc.errors(include_input=False, include_url=False, include_context=False)[0]
-        models = (RouterConfig, ModelProfile, SlowJudgeConfig, CascadeConfig,
+        models = (RouterConfig, ModelProfile, SlowJudgeConfig, CascadeConfig, UsagePrices,
                   PolicyConfig, ContextEngineeringConfig, MaskingConfig, HandoffConfig)
         fields = {name for model in models for name in model.model_fields}
         loc = ".".join(str(k) if isinstance(k, int) or k in fields else "field" for k in error["loc"])

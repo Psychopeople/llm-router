@@ -69,6 +69,20 @@ class AuditRecord:
         self.estimated_cost_usd = self.uncached_tokens = None
         if self.prompt_tokens is None or self.completion_tokens is None:
             return
+        # A malformed non-null counter must not quietly turn into a zero, even
+        # when a second alias or the arithmetic sum looks plausible.
+        if profile.cache_write_per_1m is not None or profile.cache_write_12h_per_1m is not None:
+            for source, fields in (
+                (details, ("cached_tokens", "cache_write_tokens", "cache_creation_tokens")),
+                (split, ("ttl_30m_tokens", "ttl_12h_tokens")),
+                (usage.get(output_key + "_details"), ("reasoning_tokens",)),
+            ):
+                if source is not None and (not isinstance(source, dict) or any(
+                    source.get(key) is not None and tokens(source, key) is None for key in fields
+                )):
+                    return
+            if (self.reasoning_tokens or 0) > self.completion_tokens:
+                return
         cached, writes = self.cached_tokens or 0, self.cache_write_tokens or 0
         long = self.cache_write_12h_tokens or 0
         if (cached + writes > self.prompt_tokens or long > writes

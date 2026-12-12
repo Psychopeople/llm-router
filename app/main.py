@@ -296,7 +296,7 @@ def create_app(
 
         return await forward_chat(
             app.state.upstream,
-            profile,
+            config.metered_profiles[profile.id],
             prepared,
             responses=native,
             on_success=commit,
