@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none'">
+<title>Agent Router · 扩充训练数据与独立验证</title>
+<style>
+:root{--ink:#132f3f;--muted:#516776;--teal:#006e63;--paper:#fff;--line:#dbe5e6;--soft:#eff7f5;--rust:#994315}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7f7;color:var(--ink);font:15px/1.65 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,main,footer{width:min(1160px,94vw);margin:auto}
+header{padding:30px 0 19px;border-bottom:1px solid var(--line)}
+nav,.spaced{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.brand{font:700 13px/1.4 system-ui,sans-serif;letter-spacing:1.7px;color:var(--teal)}
+nav a{margin-left:15px}a{color:var(--teal);text-underline-offset:4px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,3vw,33px);line-height:1.3;margin:21px 0 8px;letter-spacing:-.6px}
+h2{font-size:20px}h3{font-size:15px;margin:9px 0 3px}p,small{color:var(--muted)}
+small{font-size:13px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}
+.metrics>div{padding:13px 20px;background:var(--paper);border:1px solid var(--line);border-radius:10px}
+strong.big{display:block;font:650 30px/1.28 system-ui,sans-serif;letter-spacing:-.7px;color:var(--teal);margin:2px 0}
+section{margin:19px auto;padding:22px 25px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+section p{margin-top:6px}b{font-weight:600}select,input,button{font:inherit;font-size:14px;background:#fff;border:1px solid #bacacf;padding:7px 10px;border-radius:6px;color:var(--ink);min-width:0}
+button{cursor:pointer}button:hover{border-color:var(--teal);color:var(--teal)}
+.table{overflow:auto;margin:15px 0 10px}
+table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-size:14px}
+th{font-size:13px;color:var(--muted);font-weight:500;background:#f5f7f8}
+th,td{border-bottom:1px solid var(--line);padding:10px 9px}
+td:first-child,th:first-child{text-align:left;padding-left:13px}
+td:last-child,th:last-child{padding-right:13px}
+td i{margin-right:9px;display:inline-block;border-radius:1px;height:8px;background:#77949f;vertical-align:middle}
+.primary{background:var(--soft);font-weight:600;color:var(--teal)}
+.primary td i{background:var(--teal)}
+#comparison tbody tr:hover,#list tr:hover{background:#f2f7f8}
+.note{font-size:14px;padding:11px 15px;border-left:3px solid var(--teal);background:#f5f9f8;margin:12px 0}
+.filters{margin:16px 0 8px;display:flex;gap:8px;flex-wrap:wrap}
+.filters input{flex:1;min-width:180px}.filters button{margin-left:auto}
+#repeat{display:grid;grid-template-columns:1fr 1fr;gap:25px;margin-top:12px}
+#repeat strong{font:650 24px/1.5 system-ui;color:var(--ink)}
+#list small{display:block;font-size:12px}
+.ok{color:var(--teal)}.bad{color:var(--rust)}
+details{margin-top:11px;color:var(--muted)}summary{cursor:pointer;color:var(--ink)}
+footer{padding:0 0 35px;font-size:13px;color:var(--muted)}
+@media(max-width:760px){.metrics{grid-template-columns:repeat(2,1fr);gap:8px}.metrics>div{padding:12px}.metrics strong.big{font-size:25px}section{padding:16px}#repeat{grid-template-columns:1fr;gap:12px}nav a{margin:0 15px 0 0}}
+@media print{body{background:white}nav .links,.filters{display:none}.table{overflow:visible}section{break-inside:avoid}td,th{font-size:10px;padding:5px}}
+</style>
+</head>
+<body>
+<header>
+<nav><div class="brand">AGENT ROUTER &nbsp; / &nbsp; SWE-BENCH VERIFIED</div>
+<div class="links"><a href="#compare">独立验证</a><a href="#variation">重复运行</a><a href="#records">逐题记录</a></div></nav>
+<h1>同一个任务，在这一步多想一会儿有用吗？</h1>
+<p>从相同代码和对话出发，只改变下一步的思考强度，之后统一使用中档。最终按官方测试判分。</p>
+</header>
+<main>
+<div class="metrics" id="metrics"></div>
+<section id="compare">
+<div class="spaced"><h2>独立验证题上的策略对比</h2><select aria-label="按仓库筛选验证结果" id="repository"><option value="">所有验证仓库</option></select></div>
+<p id="scope"></p>
+<div class="table"><table id="comparison"><thead><tr><th>选档策略</th><th>成功率</th><th>相对中档</th><th>平均后续费用</th><th>费用变化</th><th>低 / 中 / 高档次数</th></tr></thead><tbody id="stats"></tbody></table></div>
+<div class="note" id="effect"></div>
+<small>各题权重相同。一个状态重复采样时先取均值，再在题内平均。选档次数按不同状态统计。费用为项目费率估算的美元金额。</small>
+<details><summary>如何解读两种模型和验证结果</summary>
+<p>成功率模型分别预测三档的通过概率和后续费用。差值模型预测低档、高档相对中档的通过率变化，沿用对应版本的费用预测。两版使用同一套 14 项决策前特征。</p>
+<p>只有一次动作使用指定思考强度。这里只观察这一步对后续解题成功率和费用的影响，无法直接推断整段轨迹都交给选档器后的表现。不同缓存会话键也不能保证服务端缓存完全隔离。</p>
+<p id="timings"></p></details>
+</section>
+<section id="variation">
+<h2>同一状态再跑一次</h2><p id="noise"></p>
+<div id="repeat"></div>
+<small>两项均只统计重复采样的状态。即使思考档位不变，模型生成路径也可能改变，因此三档间的一次胜负未必能复现。</small>
+</section>
+<section id="records">
+<div class="spaced"><h2>逐题记录</h2><small id="count" role="status"></small></div>
+<p>每行是一轮三档对照。每格显示最终判分、后续费用和模型调用次数。最后一列仅展示独立验证题的预测。</p>
+<div class="filters">
+<select id="part" aria-label="数据来源"><option value="validation">独立验证</option><option value="train">新增训练</option><option value="pilot">原训练</option><option value="">全部数据</option></select>
+<select id="difference" aria-label="结果类型"><option value="">全部结果</option><option value="different">三档有分歧</option><option value="flip">同档重复有翻转</option><option value="same">三档结果相同</option></select>
+<select id="model" aria-label="选择模型"></select>
+<input id="query" type="search" aria-label="搜索题号" placeholder="搜索仓库、题号或记录编号">
+<button id="clear">重置</button>
+</div>
+<div class="table"><table><thead><tr><th>题目与数据来源</th><th>状态 / 轮次</th><th>低档</th><th>中档</th><th>高档</th><th>模型选择</th></tr></thead><tbody id="list"></tbody></table></div>
+</section>
+</main>
+<footer id="footer"></footer>
+<script type="application/json" id="archive">__ARCHIVE__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), archive=JSON.parse($("archive").textContent);
+const {info:I,diag:D,details:A}=archive, R=I.added.repeatability;
+const pct=n=>(n*100).toFixed(1)+"%", usd=n=>"$"+n.toFixed(5), sign=n=>n>0?"+":"";
+const names={low:"固定低档",medium:"固定中档",high:"固定高档",pilot_direct:"原版 · 成功率预测",expanded_direct:"扩容 · 成功率预测",pilot_paired:"原版 · 差值预测",expanded_paired:"扩容 · 差值预测"};
+const tiers={low:"低",medium:"中",high:"高"}, split={pilot:"原训练",train:"新增训练",validation:"独立验证"};
+function item(tag,txt,style){const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(style)n.className=style;return n}
+function box(k,n,s){const v=item("div");v.append(item("small",k),item("strong",n,"big"),item("small",s));$("metrics").append(v)}
+box("训练分支",I.train.branches,I.train.tasks+" 道题 · "+I.train.states+" 个状态");
+box("独立验证分支",I.validation.branches,I.validation.tasks+" 道题 · "+I.validation.states+" 个状态");
+box("新增三档有分歧的轮次",I.added.discordant+" / "+I.added.triples,"三档最终判分至少有一项不同");
+box("本轮生成估价","$"+D.estimates.toFixed(4),D.calls.toLocaleString("en-US")+" 次调用，含主轨迹");
+const repo=$("repository");
+for(const key of Object.keys(I.metrics.medium.repository))repo.add(new Option(key.split("__").pop(),key));
+function comparison(){
+ const get=k=>repo.value?I.metrics[k].repository[repo.value]:I.metrics[k];
+ const med=get("medium"), main=get("expanded_direct");
+ $("scope").textContent=med.tasks+" 道题，"+med.states+" 个不同状态，"+med.triples+" 轮三档对照。各行使用相同题目和状态。";
+ const body=$("stats");body.replaceChildren();
+ for(const [k,v] of Object.entries(names)){
+  const r=get(k),m=r.macro,t=item("tr",null,k==="expanded_direct"?"primary":"");
+  let rate=item("td");const bar=item("i");bar.style.width=(m.solved*90)+"px";rate.append(bar,document.createTextNode(pct(m.solved)));
+  t.append(item("td",v),rate,item("td",sign(m.delta)+(100*m.delta).toFixed(1)+" 个百分点"),item("td",usd(m.cost)),item("td",sign(m.relative_cost)+pct(m.relative_cost)),item("td",Object.keys(tiers).map(e=>r.decisions[e]||0).join(" / ")));
+  body.append(t)
+ }
+ const text="扩容后的成功率模型与固定中档相比，在 "+main.wins+" 轮中多解出题目，在 "+main.losses+" 轮中少解出题目。";
+ $("effect").textContent=text+(repo.value?"本仓库验证题很少，仅供逐题检查。":"按题重复抽样得到的成功率差异 95% 区间为 "+main.bootstrap.delta.map(pct).join(" 至 ")+"。样本较少，区间仅供参考。");
+}
+repo.onchange=comparison;comparison();
+$("timings").textContent="从已计算好的特征开始，本地决策耗时 P95 分别为 "+I.latency.direct.p95_ms.toFixed(3)+" ms 和 "+I.latency.paired.p95_ms.toFixed(3)+" ms。未计特征提取和网关开销。";
+$("noise").textContent=R.states+" 个状态分别跑了两轮。比较同一档位的两次结果时，"+R.comparisons+" 对里有 "+R.flipped+" 对的最终判分不同。";
+for(const [v,n] of [[R.same_effort_disagreement,"不换档，两轮之间结果不同"],[R.other_effort_disagreement,"同一轮，两个档位之间结果不同"]]){
+ const node=item("div");node.append(item("strong",pct(v)),item("h3",n));$("repeat").append(node)
+}
+const flips=new Set();
+for(const r of A)for(const s of A)if(s.task===r.task&&s.step===r.step&&s.repeat!==r.repeat&&r.arms.some((a,i)=>a.resolved!==s.arms[i].resolved))flips.add(r.point);
+for(const k in names)if(!(k in tiers))$("model").add(new Option(names[k],k));
+$("model").value="expanded_direct";
+function grid(){
+ const p=$("part").value,d=$("difference").value,m=$("model").value,q=$("query").value.trim().toLowerCase();
+ const visible=A.filter(r=>{
+  const changed=r.arms.some(a=>a.resolved!==r.arms[0].resolved);
+  return (!p||r.split===p)&&(!d||d==="different"&&changed||d==="same"&&!changed||d==="flip"&&flips.has(r.point))&&(r.task+" "+r.point).toLowerCase().includes(q)
+ });
+ $("count").textContent=new Set(visible.map(r=>r.task)).size+" 道题 · "+visible.length+" 轮";
+ const list=$("list");list.replaceChildren();
+ for(const r of visible){
+  const t=item("tr"),title=item("td",r.repo+" #"+r.task.split("-").pop()),s=item("td","第 "+r.step+" 步");
+  title.append(item("small",split[r.split]+" · "+r.point));s.append(item("small","第 "+r.repeat+" 轮"));t.append(title,s);
+  for(const a of r.arms){
+   const cell=item("td",a.resolved?"通过":"未通过",a.resolved?"ok":"bad");
+   cell.append(item("small",usd(a.cost)+" · "+a.calls+" 次"));
+   cell.title="执行顺序 "+a.order+"，补丁摘要 "+a.patch_sha256.slice(0,12);t.append(cell)
+  }
+  t.append(item("td",r.selected?tiers[r.selected[m]]+"档":"—"));list.append(t)
+ }
+ if(!visible.length){const t=item("tr"),cell=item("td","没有匹配的记录，请调整筛选条件。");cell.colSpan=6;t.append(cell);list.append(t)}
+}
+for(const id of ["query","part","difference","model"])$(id).addEventListener("input",grid);
+$("clear").onclick=()=>{$("part").value="validation";$("difference").value="";$("model").value="expanded_direct";$("query").value="";grid()};
+grid();
+$("footer").textContent="离线数据报告 · "+D.echoes+" / "+D.calls+" 次请求收到对应档位回报。主轨迹工具超时 "+D.anchor_tools.timeouts+" 次，分支工具超时 "+D.branch_tools.timeouts+" 次。全部有效分支均保留。";
+</script>
+</body></html>
