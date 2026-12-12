@@ -2,12 +2,25 @@
 
 这套代码用已有的单模型执行记录训练一个小型选档器。主模型保持 `gpt-6-luna`。选档器单独运行，未改动线上网关、规则或默认档位。
 
+## 直接用 Git 中的两版模型试一次
+
+在仓库根目录运行以下命令即可，无需联网或安装训练库。两个命令输入完全相同的 14 项历史特征。`checkpoint/P08.json` 是开发集中的示例。第一次应得到 `medium`，第二次应得到 `high`。这只能检查模型是否正确加载。实际评估值来自逐题或按仓库留出的模型。
+
+```powershell
+$cpDir = "training/effort_pilot/checkpoint"
+python -m training.effort_pilot.runtime --weights "$cpDir/router.json" --state "$cpDir/P08.json"
+python -m training.effort_pilot.contrast_runtime --base "$cpDir/router.json" --overlay "$cpDir/deltas.json" --state "$cpDir/P08.json"
+```
+
+主模型分别预测通过概率和剩余费用。第二版沿用主模型的费用预测，把质量目标改为同一状态下低档与高档各自相对中档的得分差。`delta_vs_medium` 为概率差的估计值，正值表示可能改善。该试验在发现主模型对全部留出点都选中档后增加。详见 [补充试验说明](contrast-plan.md) 和 [实测结果](RESULTS.md)。
+
 ## 先看什么
 
 - 本地结果目录为 `experiments/effort-train-20261212T1109Z`。直接打开其中的 `index.html` 即可切换验证方式、查看实测费用和留出预测。页面不请求外部资源。
 - `results/run_1/router.json` 是用全部开发分支重新拟合的模型。它和 `runtime.py` 可以离线使用。模型文件仅适合试验。
 - `results/run_1/decisions.csv` 给出未参与该折训练的题上选了哪一档。评估用这张表，不能拿重新拟合模型在训练集上的预测报告收益。
 - `results/run_1/comparison.csv` 记录逐题留出和按仓库留出的汇总。前者每次留出一整道题，后者将两个项目互换为训练集和验证集。
+- `results/paired_1/deltas.json` 搭配 `results/run_1/router.json` 即可执行补充模型。Git 中的 `checkpoint/deltas.json` 省去了多余空白，树参数相同。
 - `results/holdout_final` 另含 12 道题的固定中档预测误差。只有中档观测，无法用它证明动态策略优于固定中档。
 - `notes.txt` 保留最初的采样意图和费用限制。每个决策点三条分支，只有下一次有效动作的思考档位不同，后续全部回到中档。格式错误重试保持该步的档位。
 
@@ -69,6 +82,8 @@ $dst = "$run/results/reproduced"
 & $py -m training.effort_pilot.verify --root $run --folder reproduced
 & $py -m training.effort_pilot.plot --folder $dst --output "$run/figures_reproduced"
 ```
+
+要复现补充试验，保留已有的 `results/run_1`，执行 `& $py -m training.effort_pilot.contrast --root $run --out_dir "$run/results/reproduced_pair"`。它复用主模型留出折的费用预测，仍然不会调用大模型。
 
 只给冻结特征时，`portable` 计时从已有特征开始。额外指定 `--source` 和原始六题实验目录时，还会核对历史、重建特征，单独计量特征提取与选档总耗时。完整报告使用后一种计时，排除文件读取、网关排队、网络和推理服务等待。绘图使用系统中文字体，可用 `--font` 指定已安装的字体名。
 
