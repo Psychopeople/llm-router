@@ -77,10 +77,10 @@ footer{padding:0 0 35px;font-size:13px;color:var(--muted)}
 </section>
 <section id="records">
 <div class="spaced"><h2>逐题记录</h2><small id="count" role="status"></small></div>
-<p>每行是一轮三档对照。每格显示最终判分、后续费用和模型调用次数。最后一列仅展示独立验证题的预测。</p>
+<p>每行是一轮三档对照，显示最终判分、后续费用和调用次数。新增数据还标注分支中的工具超时次数。最后一列仅展示独立验证题的预测。</p>
 <div class="filters">
 <select id="part" aria-label="数据来源"><option value="validation">独立验证</option><option value="train">新增训练</option><option value="pilot">原训练</option><option value="">全部数据</option></select>
-<select id="difference" aria-label="结果类型"><option value="">全部结果</option><option value="different">三档有分歧</option><option value="flip">同档重复有翻转</option><option value="same">三档结果相同</option></select>
+<select id="difference" aria-label="结果类型"><option value="">全部结果</option><option value="different">三档有分歧</option><option value="flip">同档重复有翻转</option><option value="same">三档结果相同</option><option value="timeout">有工具超时</option><option value="empty">有空提交</option></select>
 <select id="model" aria-label="选择模型"></select>
 <input id="query" type="search" aria-label="搜索题号" placeholder="搜索仓库、题号或记录编号">
 <button id="clear">重置</button>
@@ -117,7 +117,7 @@ function comparison(){
   body.append(t)
  }
  const text="扩容后的成功率模型与固定中档相比，在 "+main.wins+" 轮中多解出题目，在 "+main.losses+" 轮中少解出题目。";
- $("effect").textContent=text+(repo.value?"本仓库验证题很少，仅供逐题检查。":"按题重复抽样得到的成功率差异 95% 区间为 "+main.bootstrap.delta.map(pct).join(" 至 ")+"。样本较少，区间仅供参考。");
+ $("effect").textContent=text+(repo.value?"本仓库验证题很少，仅供逐题检查。":"按题重复抽样得到的成功率差异 95% 区间为 "+main.bootstrap.delta.map(x=>(100*x).toFixed(1)).join(" 至 ")+" 个百分点。样本较少，区间仅供参考。");
 }
 repo.onchange=comparison;comparison();
 for(const [name,row] of Object.entries(D.by_repository)){
@@ -141,7 +141,7 @@ function grid(){
  const p=$("part").value,d=$("difference").value,m=$("model").value,q=$("query").value.trim().toLowerCase();
  const visible=A.filter(r=>{
   const changed=r.arms.some(a=>a.resolved!==r.arms[0].resolved);
-  return (!p||r.split===p)&&(!d||d==="different"&&changed||d==="same"&&!changed||d==="flip"&&flips.has(r.point))&&(r.task+" "+r.point).toLowerCase().includes(q)
+  return (!p||r.split===p)&&(!d||d==="different"&&changed||d==="same"&&!changed||d==="flip"&&flips.has(r.point)||d==="timeout"&&r.arms.some(a=>a.timeouts>0)||d==="empty"&&r.arms.some(a=>a.empty))&&(r.task+" "+r.point).toLowerCase().includes(q)
  });
  $("count").textContent=new Set(visible.map(r=>r.task)).size+" 道题 · "+visible.length+" 轮";
  const list=$("list");list.replaceChildren();
@@ -149,7 +149,8 @@ function grid(){
   const t=item("tr"),title=item("td",r.repo+" #"+r.task.split("-").pop()),s=item("td","第 "+r.step+" 步");
   title.append(item("small",split[r.split]+" · "+r.point));s.append(item("small","第 "+r.repeat+" 轮"));t.append(title,s);
   for(const a of r.arms){
-   const cell=item("td",a.resolved?"通过":"未通过",a.resolved?"ok":"bad");
+   const cell=item("td",a.empty?"空提交":a.resolved?"通过":"未通过",a.resolved?"ok":"bad");
+   if(a.timeouts>0)cell.append(item("span"," · 超时 "+a.timeouts+" 次","bad"));
    cell.append(item("small",usd(a.cost)+" · "+a.calls+" 次"));
    cell.title="执行顺序 "+a.order+"，补丁摘要 "+a.patch_sha256.slice(0,12);t.append(cell)
   }

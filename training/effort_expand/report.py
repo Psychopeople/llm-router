@@ -9,7 +9,20 @@ from training.effort_pilot.prepare import check, read, EFFORTS
 from .assessment import assess
 from .bench import verified_benchmark
 from .dataset import groups, legacy, load_split
-from .quality import quality
+from .quality import count_errors, quality
+
+
+def branch_diagnostics(root, rows, expected):
+    """Attach post-action timeouts for inspection only. Legacy data has no comparable measurements."""
+    result = {}
+    for split,job in sorted({(r["split"],r["episode"]) for r in rows}):
+        context = read(root/"dataset/diagnostics"/split/(job+".json"))
+        for key, info in context["arms"].items():
+            check(key not in result, "Duplicate branch timing")
+            result[key] = count_errors(info["exceptions"])["timeouts"]
+    check(set(result) == {r["point"]+"/"+r["effort"] for r in rows}
+          and sum(result.values()) == expected, "Missing branch diagnostic")
+    return result
 
 
 def report(root, folder, dest):
@@ -20,10 +33,13 @@ def report(root, folder, dest):
     train, _ = load_split(root,"train",primary_only=primary)
     validation, _ = load_split(root,"validation",primary_only=primary)
     preds = read(folder/"validation_predictions.json")
+    timeouts = branch_diagnostics(root,train+validation,diag["branch_tools"]["timeouts"])
     details = []
     for pid,g in groups(validation+train+legacy(root)).items():
         m = g["medium"]
-        arms = [{k:g[e][k] for k in ("resolved","cost","calls","order","patch_sha256")} for e in EFFORTS]
+        arms = [dict({k:g[e][k] for k in ("resolved","cost","calls","order","patch_sha256")},
+                     timeouts=timeouts.get(pid+"/"+e), empty=g[e]["grade"]["kind"] == "empty_submission")
+                for e in EFFORTS]
         part = "pilot" if m["stage"] == "pilot" else m["split"]
         record = dict(point=pid, task=m["task"], repo=m["repository"].split("__")[-1], split=part,
                       step=m["first_step"], repeat=m["repeat"], stage=m["stage"], level=m["stratum"], arms=arms)

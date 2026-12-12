@@ -37,3 +37,18 @@ def test_natural_end_and_snapshot_gap_are_distinct():
     with pytest.raises(ValueError):
         truncation(full,task,early)
     assert truncation(context,{"case":{"window":[6,9,12],"split":"train"}},[])["branches"] == 0
+
+
+def test_inspect_timeout_counts_without_adding_outcome_features(tmp_path):
+    from .report import branch_diagnostics
+    folder = tmp_path/"dataset/diagnostics/train"
+    folder.mkdir(parents=True)
+    events = [{"timeout_seconds":60}, {"timeout_seconds":None}]
+    write(folder/"G101.json",{"arms":{"G101A1/low":{"exceptions":events}}})
+    rows = [dict(split="train",episode="G101",point="G101A1",effort="low")]
+    assert branch_diagnostics(tmp_path,rows,1) == {"G101A1/low":1}
+    assert "timeouts" not in rows[0]
+    with pytest.raises(ValueError,match="diagnostic"):
+        branch_diagnostics(tmp_path,rows,2)
+    with pytest.raises(ValueError,match="diagnostic"):
+        branch_diagnostics(tmp_path,[dict(rows[0],effort="high")],1)
