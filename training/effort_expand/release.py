@@ -10,6 +10,7 @@ from .assessment import assess
 from .bench import verified_benchmark
 from .dataset import load_split
 from .quality import quality
+from .matrix import TABLE, load_matrix
 
 RESULT_FILES = ("training.json","refit_checks.json","router.json","deltas.json","task.json","repository.json",
                 "example_features.json","validation_predictions.json","decisions.csv","choice_reasons.csv","train.csv","validation.csv",
@@ -45,6 +46,9 @@ def members(root):
             for f in d.glob(pattern):
                 if not f.name.startswith("test_"):
                     result[f.relative_to(SOURCE).as_posix()] = f
+    load_matrix()
+    check(TABLE.read_bytes() == (root/"results/run_1/train.csv").read_bytes(), "Different Git training matrix")
+    result[TABLE.relative_to(SOURCE).as_posix()] = TABLE
     for f in ("router.json","deltas.json","example_features.json"):
         folder_path = SOURCE/"training/effort_expand/checkpoint"/f
         check(folder_path.is_file()

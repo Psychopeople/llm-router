@@ -131,14 +131,14 @@ def describe(rows):
 
 def table(path, records):
     with path.open("x",encoding="utf-8-sig",newline="") as f:
-        writer = csv.DictWriter(f, list(records[0]))
+        writer = csv.DictWriter(f, list(records[0]),lineterminator="\n")
         writer.writeheader()
         writer.writerows(records)
 
 
 def flat(rows):
     for r,w in zip(rows,weights(rows)):
-        out = {k:r[k] for k in ("split","task","repository","point","first_step","first_input","stage","stratum",
+        out = {k:r[k] for k in ("split","task","repository","point","first_step","first_input","snapshot","stage","stratum",
                                 "repeat","effort","order","resolved","cost","calls","retries","status","patch_sha256")}
         out.update(grade_kind=r["grade"]["kind"], weight=w, **r["features"], **r["tokens"])
         yield out

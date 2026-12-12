@@ -39,6 +39,16 @@ python -m training.effort_pilot.contrast_runtime --base "$cpDir/router.json" --o
 
 `choice_reasons.csv` 中的 `scope` 分别为 `task`、`repository` 或 `validation`。`measure` 标明预测通过率或相对中档的差值。`spread` 是三档预测值的极差。`eligible` 列出质量达标的候选，`cheapest_eligible` 为其中费用最低的一档。`saving_vs_medium` 是该档相较中档的预计节省比例。`reason` 记录最后选档依据。以上数字来自选档前的预测，实际表现另见 `decisions.csv`。
 
+## 直接用 Git 仓库重训
+
+[训练表](data/train.csv) 已随代码保存，包含 38 道题的 330 条训练分支，与离线包中 `run_1/train.csv` 逐字节相同。独立验证题只保存在实验目录和离线包里。安装[固定版本依赖](../effort_pilot/requirements.txt) 后，在仓库根目录执行以下命令，输出位置应为尚不存在的目录。
+
+```powershell
+python -m training.effort_expand.matrix --out_dir experiments/rebuilt-effort
+```
+
+该入口只使用仓库中的训练表，重算题内权重，重新拟合两个模型，并检查输出与已发布权重是否完全相同。交叉验证、官方判分凭据和逐次计量的核对方法见下节。
+
 ## 离线检查与重训
 
 在仓库根目录执行。使用离线包时可以从包的根目录执行同一组命令，将 `$root` 设为当前目录的绝对路径。验证脚本不需要网络、凭据或 Docker。
