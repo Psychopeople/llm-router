@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.calibration_agent import MeasuredAgent, make_model
+from scripts.effort_plan import ACTIVE, session_for
+from scripts.run_calibration import plan_for
 
 
 SUBMIT = "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt"
@@ -63,6 +65,26 @@ def valid(protocol, command):
 
 
 class PairedTest(unittest.TestCase):
+    def test_native_effort_arms_share_the_tool_contract_and_never_force_auto(self):
+        plan, _ = plan_for("fixture", mode="effort")
+        with tempfile.TemporaryDirectory() as tmp:
+            sessions = set()
+            for group in ACTIVE:
+                directory = Path(tmp) / group / "instance"
+                directory.mkdir(parents=True)
+                model = make_model(plan, directory, group, 12345)
+                self.assertEqual(model.session, session_for(plan, group, directory.name))
+                sessions.add(model.session)
+                with patch("litellm.completion", return_value=valid("native", "pwd")) as api:
+                    model.query([{"role": "user", "content": "test"}])
+                sent = api.call_args.kwargs
+                self.assertEqual(sent["model"], group)
+                self.assertEqual(sent["tool_choice"], "required")
+                self.assertFalse(sent["parallel_tool_calls"])
+                self.assertEqual(sent["extra_headers"]["X-Agent-Attempt"], "1")
+                self.assertNotIn("X-Force-Profile", sent["extra_headers"])
+            self.assertEqual(len(sessions), len(ACTIVE))
+
     def episode(self, protocol, replies):
         with tempfile.TemporaryDirectory() as tmp:
             plan = yaml.safe_load((ROOT / "config/calibration.yaml").read_text())

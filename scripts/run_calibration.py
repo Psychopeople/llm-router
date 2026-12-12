@@ -1,4 +1,4 @@
-"""Run a bounded, fixed-profile text vs tool comparison in the existing SWE-bench setup."""
+"""Plan and run either the original protocol calibration or a native-tool effort comparison."""
 
 import argparse
 import hashlib
@@ -16,11 +16,17 @@ sys.path.insert(0, str(ROOT))
 from app.config import load_config
 from app.schemas import ModelProfile
 from scripts import run_swebench_suite as suite
+from scripts.effort_plan import ACTIVE, RESERVED, effort_plan
 
 
 def options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", required=True)
+    parser.add_argument("--mode", choices=("protocol", "effort"), default="protocol")
+    parser.add_argument("--strategies", nargs="+", choices=(*ACTIVE, RESERVED),
+                        help="Effort mode only. auto-progress is reserved for offline planning.")
+    parser.add_argument("--repeats", type=int, default=1)
+    parser.add_argument("--cases", type=Path, help="Effort mode YAML mapping instance IDs to public pytest files")
     parser.add_argument("--stage", choices=("prepare", "generate", "verify", "eval", "report", "all"),
                         required=True, help="Only generate and all send real model requests")
     parser.add_argument("--swe-venv", type=Path, default=Path("~/swe-venv"))
@@ -31,12 +37,18 @@ def options(argv=None):
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,70}", args.run_id) or not 0 < args.port < 65536:
         parser.error("invalid run ID or port")
+    if args.mode == "protocol" and (args.strategies or args.cases or args.repeats != 1):
+        parser.error("protocol calibration has a fixed design, use --mode effort")
+    if RESERVED in (args.strategies or ()) and not args.dry_run:
+        parser.error("auto-progress has no strategy yet, use --dry-run for planning only")
     return args
 
 
-def plan_for(run_id):
+def plan_for(run_id, *, mode="protocol", strategies=ACTIVE, repeats=1, cases=None):
     plan = yaml.safe_load((ROOT / "config/calibration.yaml").read_text(encoding="utf-8"))
     deploy = load_config(Path(os.environ.get("ROUTER_CONFIG_PATH") or ROOT / "config/profiles.yaml"))
+    if mode == "effort":
+        return effort_plan(plan, deploy, run_id, strategies=strategies, repeats=repeats, cases=cases)
     profile = deploy.by_id[plan["profile"]]
     if (not profile.supports_tools or profile.upstream_model != plan["model"]
             or profile.extra_body.get("reasoning_effort") != "medium"):
@@ -81,16 +93,30 @@ def collect_predictions(root, plan):
 
 
 def run(args):
+    def current_plan():
+        cases = None
+        if args.cases:
+            cases = yaml.safe_load(args.cases.read_text(encoding="utf-8"))
+            if cases is None:
+                raise ValueError("Empty case file")
+        return plan_for(args.run_id, mode=args.mode, strategies=args.strategies or ACTIVE,
+                        repeats=args.repeats, cases=cases)
+
     root = args.output_root.expanduser().resolve() / args.run_id
     manifest = root / "manifest.json"
     stages = ["prepare", "generate", "verify", "eval", "report"] if args.stage == "all" else [args.stage]
     if args.dry_run:
-        plan, _ = plan_for(args.run_id)
-        print(json.dumps(dict(path=str(root), stages=stages, order=plan["order"],
-                              profile=plan["profile"]["id"], limits=plan["limits"]), indent=2))
+        plan, _ = current_plan()
+        preview = dict(path=str(root), stages=stages, order=plan["order"], limits=plan["limits"])
+        if args.mode == "effort":
+            preview.update(mode=args.mode, arms=plan["arms"], sessions=len(plan["order"]),
+                           reserved=[RESERVED], output_limit=plan["output_limit"])
+        else:
+            preview.update(profile=plan["profile"]["id"])
+        print(json.dumps(preview, indent=2))
         return
     if "prepare" in stages:
-        plan, _ = plan_for(args.run_id)
+        plan, _ = current_plan()
         root.mkdir(exist_ok=False, parents=True, mode=0o700)
         suite.write_json(manifest, plan)
         checks = [suite.swe_python(args.swe_venv), str(ROOT / "tests/check_calibration_agent.py")]
@@ -98,10 +124,10 @@ def run(args):
         worker(args, root, "prepare")
         (root / "preparation.complete").touch(exist_ok=False)
     plan = read(manifest)
-    if plan["run_id"] != args.run_id:
-        raise ValueError("Run ID differs from the manifest")
+    if plan["run_id"] != args.run_id or plan.get("mode", "protocol") != args.mode:
+        raise ValueError("Run ID or mode differs from the manifest")
     if "generate" in stages:
-        current, gateway_config = plan_for(args.run_id)
+        current, gateway_config = current_plan()
         if current != plan or not (root / "preparation.complete").is_file() or any(
                 not (root / "baseline" / iid / "visible.json").exists() for iid in plan["cases"]):
             raise ValueError("Incomplete preparation or changed configuration")

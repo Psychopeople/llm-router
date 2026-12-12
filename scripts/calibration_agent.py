@@ -25,8 +25,8 @@ from minisweagent.utils.serialize import recursive_merge
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app.schemas import ModelProfile
 from app.telemetry import AuditRecord
+from scripts.effort_plan import ABLATIONS, arm_for, session_for, worker_profile
 from scripts.run_swebench_suite import DATASETS, EVAL_DATASETS, write_json
 
 
@@ -86,7 +86,7 @@ class MeasuredModel:
                               "session": self.session, "outcome": "error"}
         headers = {"X-Session-Id": self.session, "X-Agent-Step": str(self.step),
                    "X-Agent-Attempt": str(self.attempt),
-                   "X-Router-Calibration-Id": key, "X-Router-Ablation": "no_masking,no_handoff,no_slow_path"}
+                   "X-Router-Calibration-Id": key, "X-Router-Ablation": ",".join(ABLATIONS)}
         started = time.monotonic()
         try:
             result = super().query(messages, extra_headers=headers, **kwargs)
@@ -163,10 +163,14 @@ def test_sessions(env):
 
 def check_environment(env, instance):
     command = """python - <<'PY'
-import json,os,sys,shutil,pytest,numpy,astropy
-print(json.dumps(dict(cwd=os.getcwd(),python=sys.executable,pytest_path=shutil.which("pytest"),
-    pytest=pytest.__version__,numpy=numpy.__version__,astropy=astropy.__version__)))
+import json,os,sys,shutil,pytest
+info = dict(cwd=os.getcwd(),python=sys.executable,pytest_path=shutil.which("pytest"),pytest=pytest.__version__)
+if CHECK_ASTROPY:
+    import numpy,astropy
+    info.update(numpy=numpy.__version__,astropy=astropy.__version__)
+print(json.dumps(info))
 PY"""
+    command = command.replace("CHECK_ASTROPY", str(instance["instance_id"].startswith("astropy__")))
     result = env.execute({"command": command})
     if result["returncode"] != 0:
         raise RuntimeError("testbed Python dependency check failed")
@@ -223,32 +227,34 @@ def visible_check(instance, test, directory, expected, patch=None):
             raise RuntimeError("No trustworthy baseline test execution")
         return actual
 
-def make_model(plan, directory, protocol, port):
+def make_model(plan, directory, group, port):
+    arm = arm_for(plan, group)
+    protocol = arm["protocol"]
     cfg = get_config_from_spec(ROOT / "config/miniswe_swebench.yaml")["model"]
     kwargs = dict(cfg["model_kwargs"], api_base=f"http://127.0.0.1:{port}/v1",
                   num_retries=0, timeout=150, max_completion_tokens=plan["output_limit"])
     if protocol == "native":
         kwargs.update(parallel_tool_calls=False, tool_choice="required")
-    profile = ModelProfile.model_validate(plan["profile"])
+    profile = worker_profile(plan, group)
     cls = ToolModel if protocol == "native" else TextModel
     return cls(profile=profile, output_dir=directory, protocol=protocol,
-               session=digest(f"{plan['run_id']}/{protocol}/{directory.name}")[:32],
-               model_name=profile.id, model_kwargs=kwargs,
+               session=session_for(plan, group, directory.name),
+               model_name=arm["model"], model_kwargs=kwargs,
                format_error_template="Invalid action. Submit one complete action.\n" + plan["action"][protocol],
                observation_template=get_config_from_spec("swebench_backticks.yaml")["model"]["observation_template"])
 
 
-def episode(plan, root, port, protocol, instance, expected):
+def episode(plan, root, port, group, instance, expected):
     iid = instance["instance_id"]
-    directory = root / protocol / iid
+    directory = root / group / iid
     directory.mkdir(parents=True, exist_ok=False)
-    model = make_model(plan, directory, protocol, port)
+    model = make_model(plan, directory, group, port)
     path = directory / f"{iid}.traj.json"
-    print("BEGIN", protocol, iid, flush=True)
+    print("BEGIN", group, iid, flush=True)
     started = time.monotonic()
     with workspace(instance, expected) as (env, actual):
         write_json(directory / "environment.json", actual)
-        agent = MeasuredAgent(model, env, system_template=plan["system"] + plan["action"][protocol],
+        agent = MeasuredAgent(model, env, system_template=plan["system"] + plan["action"][model.protocol],
                               instance_template=plan["task"], output_path=path, **plan["limits"])
         try:
             info = agent.run(instance["problem_statement"])
@@ -257,12 +263,12 @@ def episode(plan, root, port, protocol, instance, expected):
         finally:
             write_json(directory / "agent_tests.json", test_sessions(env))
         patch = info["submission"] or ""
-        result = {"instance_id": iid, "model_name_or_path": protocol, "model_patch": patch}
+        result = {"instance_id": iid, "model_name_or_path": group, "model_patch": patch}
         write_json(directory / "prediction.json", result)
         write_json(directory / "result.json", {"status": info["exit_status"], "session": model.session,
                    "model_calls": agent.n_calls, "cost": agent.cost, "duration_s": round(time.monotonic()-started, 3),
                    "patch_sha256": digest(patch), "patch_bytes": len(patch.encode())})
-    print("END", protocol, iid, info["exit_status"], len(patch), flush=True)
+    print("END", group, iid, info["exit_status"], len(patch), flush=True)
 
 
 def select(plan):
@@ -287,15 +293,15 @@ def run(root, port, phase):
             print("BASELINE", iid, get_swebench_docker_image_name(instance), flush=True)
             visible_check(instance, plan["cases"][iid], directory, None)
         return
-    for protocol, iid in plan["order"]:
+    for group, iid in plan["order"]:
         baseline = json.loads((root / "baseline" / iid / "visible.json").read_text(encoding="utf-8"))
-        directory = root / protocol / iid
+        directory = root / group / iid
         if phase == "generate":
-            episode(plan, root, port, protocol, instances[iid], baseline["environment"])
+            episode(plan, root, port, group, instances[iid], baseline["environment"])
         elif phase == "verify":
             patch = json.loads((directory / "prediction.json").read_text(encoding="utf-8"))["model_patch"]
             if patch.strip():
-                print("VERIFY", protocol, iid, flush=True)
+                print("VERIFY", group, iid, flush=True)
                 visible_check(instances[iid], plan["cases"][iid], directory, baseline["environment"], patch)
 
 
