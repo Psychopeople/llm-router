@@ -9,6 +9,7 @@ from training.effort_pilot.prepare import check, fingerprint, read, write
 from training.effort_pilot.restore import cmd
 from .extension import for_job
 from .ledger import audit
+from .interrupt import sealed
 from .preflight import disk, inspect_image, ready
 from .score import export
 
@@ -34,11 +35,16 @@ def retire(root, name):
     tag, identity = case["image"], meta["image"]
     validate_owned(tag, identity, (root/"logs/preexisting.txt").read_text(), read(folder/"pull.json"))
     job = root/"jobs"/name
-    data = read(root/"dataset"/case["split"]/(name+".json"))
-    generation = read(job/"generated.json")
-    check(audit(job) == generation and data == export(job, read(job/"points.json"), generation)
-          and data["digest"] == fingerprint(data["samples"]) and case == generation["case"],
-          "Missing verified output")
+    if (job/"interruption.json").exists():
+        data = sealed(job)
+        check(data["case"] == case and not (root/"dataset"/case["split"]/(name+".json")).exists(),
+              "An interrupted job cannot have a training export")
+    else:
+        data = read(root/"dataset"/case["split"]/(name+".json"))
+        generation = read(job/"generated.json")
+        check(audit(job) == generation and data == export(job, read(job/"points.json"), generation)
+              and data["digest"] == fingerprint(data["samples"]) and case == generation["case"],
+              "Missing verified output")
     check(not cmd("ps", "-aq", "--filter", "ancestor="+identity) and inspect_image(tag) == identity,
           "In-use or changed image")
     before = disk(root)

@@ -10,6 +10,7 @@ from training.effort_pilot.prepare import EFFORTS, check, fingerprint, read, sha
 from training.effort_pilot.runtime import FEATURES
 from .design import OLD, assignment, plan_at, point_key
 from .extension import extension_at, for_job
+from .interrupt import verify as verify_interruption
 
 
 def state_key(row):
@@ -101,6 +102,8 @@ def check_job(payload, plan, split):
     check(case == assignment(plan["cases"][name], case["slot"]) and case["split"] == split
           and gen["plan"] == fingerprint(plan) and payload["digest"] == fingerprint(rows)
           and gen["branches"] == len(rows), "Wrong split or altered job")
+    for event in gen.get("interruptions",[]):
+        verify_interruption(event,plan,case)
     check(gen["total"]["calls"] == gen["anchor"]["calls"]+sum(r["calls"] for r in rows)
           and abs(gen["total"]["usd"]-gen["anchor"]["usd"]-sum(r["cost"] for r in rows)) < 1e-9,
           "Missing anchor cost or continuation")

@@ -37,13 +37,17 @@ def truncation(context, gen, samples):
 def quality(root, *, primary_only=False):
     diagnostics, shortened = [], []
     used = {r["request"] for s in legacy(root) for r in s["receipts"]}
-    calls, echoes, anchors = [], [], []
+    calls, echoes, anchors, interrupted = [], [], [], []
     sessions = Counter()
     by_repo = defaultdict(list)
     anchor_problems, tool_problems, affected, trials = [], [], set(), []
     for part in ("train","validation"):
         data, ledger = load_split(root,part,primary_only=primary_only)
         for name, gen in sorted(ledger.items()):
+            for event in gen.get("interruptions",[]):
+                calls.extend(event["receipts"])
+                anchors.extend(a for a in event["receipts"] if a["arm"] == "trunk")
+                interrupted.append(event)
             context = read(root/"dataset/diagnostics"/part/(name+".json"))
             check(context["job"] == name and context["digest"] == read(root/"dataset"/part/(name+".json"))["digest"],
                   "Different diagnostic input")
@@ -85,7 +89,13 @@ def quality(root, *, primary_only=False):
             timeout_branches=sum(any(e["timeout_seconds"] is not None for e in d["exceptions"]) for d in details),
             median_branch_seconds=median(d["seconds"] for d in details),
             **count_errors([e for d in details for e in d["exceptions"]]))
-    return dict(digest=fingerprint(diagnostics), calls=len(calls), estimates=sum(a["estimate"] for a in calls),
+    missing = [a for a in calls if a["estimate"] is None]
+    check(len(missing) == len(interrupted) and all(a["status"] == 400 for a in missing),
+          "Unexpected gap in generation metering")
+    return dict(digest=fingerprint(diagnostics+interrupted),calls=len(calls),
+                estimates=sum(a["estimate"] for a in calls if a["estimate"] is not None),
+                unmetered=len(missing),interrupted_tasks=len(interrupted),
+                interrupted_calls=sum(e["total"]["calls"] for e in interrupted),
                 by_repository=tool_summary,
                 shortened=shortened, allocated_tasks=len(diagnostics),
                 model_counts=dict(Counter(str(a["reported_model"]) for a in calls)),
@@ -104,7 +114,8 @@ if __name__ == "__main__":
     plan = read(args.out_dir/"training.json")["plan"]
     summary = quality(args.root,primary_only="extension" not in plan)
     ledger = read(args.out_dir/"final_info.json")["ledger"]["total"]
-    check(summary["calls"] == ledger["calls"] and abs(summary["estimates"]-ledger["usd"]) < 1e-8,
+    check(summary["calls"] == ledger["calls"] and abs(summary["estimates"]-ledger["usd"]) < 1e-8
+          and summary["unmetered"] == read(args.out_dir/"final_info.json")["ledger"]["unmetered"],
           "Disagreement between generation and diagnostic ledgers")
     file = args.out_dir/"quality.json"
     if args.verify:

@@ -10,6 +10,7 @@ from training.effort_pilot.export import assemble_points, recost
 from training.effort_pilot.prepare import check, fingerprint, read, rows, write
 from .design import CALL_LIMIT, COST_LIMIT, RESERVE, assignment
 from .extension import for_job
+from .interrupt import sealed
 
 
 def attempts(job):
@@ -26,7 +27,7 @@ def consumed(records):
 
 def guard(job, previous):
     now = consumed(attempts(job))
-    check(previous["calls"] + now["calls"] < CALL_LIMIT and previous["usd"] + now["usd"] < COST_LIMIT - RESERVE,
+    check(previous["calls"] + now["calls"] < CALL_LIMIT and previous["usd"] + now["usd"] + previous.get("withheld_usd",0.) < COST_LIMIT - RESERVE,
           "Campaign spending threshold reached")
     check(shutil.disk_usage(job.parent).free >= 1450*1024**2, "Low disk space")
 
@@ -37,13 +38,21 @@ def earlier(root, current, case):
     for other in sorted((root/"jobs").glob("G*")):
         if other == current:
             continue
+        if (other/"interruption.json").is_file():
+            event = sealed(other)
+            previous["withheld_usd"] = previous.get("withheld_usd",0.) + event["withheld_usd"]
+            for k,v in event["total"].items():
+                previous[k] += v
+            if event["case"]["serial"] == case["serial"]:
+                check(case["planned"] == "reserve", "Reuse of interrupted slot")
+            continue
         settled = read(other/"generated.json")
         key = settled["case"]["serial"]
         check(key not in seen and other.name == settled["case"]["job"], "Duplicate or renamed campaign slot")
         seen.add(key)
         totals = consumed(attempts(other))
         check(totals == settled["total"], "Changed past metering")
-        for k in previous:
+        for k in ("calls","usd"):
             previous[k] += totals[k]
     return previous
 
@@ -86,7 +95,7 @@ def audit(job):
           and abs(consumed(trunk)["usd"] + sum(r["cost"] for r in sample) - total["usd"]) < 1e-9,
           "Unbound continuation requests")
     previous = launch["prior"]
-    check(total["usd"]+previous["usd"] <= COST_LIMIT and total["calls"]+previous["calls"] <= CALL_LIMIT,
+    check(total["usd"]+previous["usd"]+previous.get("withheld_usd",0.) <= COST_LIMIT and total["calls"]+previous["calls"] <= CALL_LIMIT,
           "Exceeded campaign ceiling")
     for stage in ("early", "later"):
         peers = [s for s in sample if cohort[s["point"]]["stage"] == stage]
@@ -94,7 +103,14 @@ def audit(job):
             check(len(peers) == 3*(1+(stage == case["repeat"])) and
                   len({(r["first_input"], r["snapshot"], fingerprint(r["features"])) for r in peers}) == 1,
                   "Incomplete or mismatched repeated states")
+    events = []
+    if case["planned"] == "reserve":
+        for path in sorted((root/"jobs").glob("G*/interruption.json")):
+            event = sealed(path.parent)
+            if event["case"]["serial"] == case["serial"]:
+                events.append(event)
     return dict(case=case, plan=fingerprint(plan), cohort=fingerprint(cohort), branches=len(sample),
+                **({"interruptions":events} if events else {}),
                 audited=fingerprint(sample), anchor=consumed(trunk), total=total,
                 state_count=len({r["snapshot"] for r in sample}),
                 cumulative={k:total[k]+previous[k] for k in total})

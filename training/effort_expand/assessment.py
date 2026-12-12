@@ -89,23 +89,34 @@ def frozen_models(root, folder):
 
 def accounting(ledger, extra=None):
     unique = {g["case"]["serial"] for g in ledger.values()}
+    events = [event for g in ledger.values() for event in g.get("interruptions",[])]
+    check(len({e["case"]["job"] for e in events}) == len(events)
+          and all(e["case"]["job"] not in ledger for e in events), "Duplicate interrupted task")
+    all_records = [*ledger.values(),*events]
     expected = set(range(32))
     if extra is not None:
         n = extra["active_per_repository"]
         expected.update(base+k for base in (32,40) for k in range(n))
-        main = [g for g in ledger.values() if g["case"]["serial"] < 32]
-        check(main and all(abs(sum(r["total"][k] for r in main)-extra["prior"][k]) < 1e-9
+        main = [g for g in all_records if g["case"]["serial"] < 32]
+        withheld = sum(g.get("withheld_usd",0.) for g in main)
+        check(main and withheld == extra["prior"].get("withheld_usd",0.)
+              and all(abs(sum(r["total"][k] for r in main)-extra["prior"][k]) < 1e-9
                            for k in ("calls","usd")), "Unexpected extension baseline")
     check(unique == expected and len(ledger) == len(expected), "Missing or duplicated campaign slot")
-    records = sorted(ledger.values(), key=lambda g:g["cumulative"]["calls"])
+    records = sorted(all_records, key=lambda g:g["cumulative"]["calls"])
     running = dict(calls=0, usd=0.)
     for g in records:
         for k in running:
             running[k] += g["total"][k]
             check(abs(running[k]-g["cumulative"][k]) < 1e-9, "Nonconsecutive generation ledger")
-    check(running["calls"] <= CALL_LIMIT and running["usd"] <= COST_LIMIT, "Exceeded budget")
+    reserved = sum(g["withheld_usd"] for g in events)
+    check(running["calls"] <= CALL_LIMIT and running["usd"]+reserved <= COST_LIMIT, "Exceeded budget")
+    interruptions = [dict(job=e["case"]["job"],replacement=job,slot=e["case"]["slot"],total=e["total"],
+                          reason=e["kind"],unpaired=e["finished_unpaired"])
+                     for job,g in ledger.items() for e in g.get("interruptions",[])]
     return dict(total=running, anchor={k:sum(g["anchor"][k] for g in records) for k in running},
-                incomplete=[g["case"]["job"] for g in records if g["branches"] != 9])
+                incomplete=[g["case"]["job"] for g in records if g.get("branches",9) != 9],
+                interruptions=interruptions,unmetered=len(events),withheld_usd=reserved)
 
 
 def describe(rows):

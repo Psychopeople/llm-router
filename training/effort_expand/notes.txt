@@ -29,3 +29,9 @@ Use held-out positions 3 and 6 within the active prefix. No rerunning valid fail
 Keep the original 32-task experiment separately. Freeze both fits before examining any validation decisions.
 This is a later development addition. Domain and window change together, so avoid attributing any
 contrast solely to the step number. No threshold or model tuning on validation.
+
+Infrastructure incident at G307 before the first triple closed and before any official grades on this issue.
+An HTTP 400 ended an arm on its ninth call. There were two completed unpaired arms, no matched triples and
+no label. Do not retry this request. Preserve all 40 attempts. Include all 39 known costs, mark one missing
+rather than zero, and withhold another USD 0.10 from the remaining budget. Retain the fixed training slot 7
+and take G309, the first xarray reserve. A completed matched triple or an official grade vetoes this exclusion.

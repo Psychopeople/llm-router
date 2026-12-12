@@ -64,7 +64,7 @@ footer{padding:0 0 35px;font-size:13px;color:var(--muted)}
 <details><summary>如何解读两种模型和验证结果</summary>
 <p>成功率模型分别预测三档的通过概率和后续费用。差值模型预测低档、高档相对中档的通过率变化，沿用对应版本的费用预测。两版使用同一套 14 项决策前特征。</p>
 <p>只有一次动作使用指定思考强度。这里只观察这一步对后续解题成功率和费用的影响，无法直接推断整段轨迹都交给选档器后的表现。不同缓存会话键也不能保证服务端缓存完全隔离。</p>
-<p id="timings"></p></details>
+<p id="timings"></p><p id="interrupted"></p></details>
 <details><summary>按仓库查看工具超时</summary>
 <p>下表合并本轮新增的训练与验证分支。运行时间包括模型调用和工具执行。智能体遇到超时后可以继续尝试，因此超时不直接决定判分。</p>
 <div class="table"><table><thead><tr><th>仓库</th><th>分支</th><th>至少一次超时的分支</th><th>超时总次数</th><th>分支耗时中位数</th></tr></thead><tbody id="health"></tbody></table></div>
@@ -102,7 +102,7 @@ function box(k,n,s){const v=item("div");v.append(item("small",k),item("strong",n
 box("训练分支",I.train.branches,I.train.tasks+" 道题 · "+I.train.states+" 个状态");
 box("独立验证分支",I.validation.branches,I.validation.tasks+" 道题 · "+I.validation.states+" 个状态");
 box("新增三档有分歧的轮次",I.added.discordant+" / "+I.added.triples,"三档最终判分至少有一项不同");
-box("本轮生成估价","$"+D.estimates.toFixed(4),D.calls.toLocaleString("en-US")+" 次调用，含主轨迹");
+box("已计量生成估价","$"+D.estimates.toFixed(4),(D.calls-D.unmetered).toLocaleString("en-US")+" / "+D.calls.toLocaleString("en-US")+" 次有用量，含主轨迹");
 const repo=$("repository");
 for(const key of Object.keys(I.metrics.medium.repository))repo.add(new Option(key.split("__").pop(),key));
 function comparison(){
@@ -129,6 +129,8 @@ const B=archive.bench;
 $("timings").textContent="已备好特征时，成功率模型和差值模型的 CPU 决策耗时 P95 分别为 "+I.latency.direct.p95_ms.toFixed(3)+" ms 和 "+I.latency.paired.p95_ms.toFixed(3)+" ms。"+
 (B?"在采集服务器的 "+B.states+" 个新状态上，每个测量 "+B.rounds+" 次。包含从内存历史提取特征时，两种模型的 P95 分别为 "+B.timings.direct.p95_ms.toFixed(3)+" ms 和 "+B.timings.paired.p95_ms.toFixed(3)+" ms。":"")+
 "这些测量均不含网络、网关和大模型响应时间。";
+$("interrupted").textContent=I.ledger.interruptions.map(e=>e.job+" 请求中断，保留 "+e.total.calls+" 次调用记录，该题没有完整的三档对照。按候补顺序，"+e.replacement+" 接替原来的第 "+e.slot+" 个名额。").join("")+
+(D.unmetered?"有 "+D.unmetered+" 次拒绝请求缺少用量，实际费用未知。上方估价只含回报了用量的请求。":"");
 $("noise").textContent=R.states+" 个状态分别跑了两轮。比较同一档位的两次结果时，"+R.comparisons+" 对里有 "+R.flipped+" 对的最终判分不同。";
 for(const [v,n] of [[R.same_effort_disagreement,"不换档，两轮之间结果不同"],[R.other_effort_disagreement,"同一轮，两个档位之间结果不同"]]){
  const node=item("div");node.append(item("strong",pct(v)),item("h3",n));$("repeat").append(node)
@@ -161,6 +163,6 @@ function grid(){
 for(const id of ["query","part","difference","model"])$(id).addEventListener("input",grid);
 $("clear").onclick=()=>{$("part").value="validation";$("difference").value="";$("model").value="expanded_direct";$("query").value="";grid()};
 grid();
-$("footer").textContent="离线数据报告 · "+D.echoes+" / "+D.calls+" 次请求收到对应档位回报。主轨迹工具超时 "+D.anchor_tools.timeouts+" 次，分支工具超时 "+D.branch_tools.timeouts+" 次。全部有效分支均保留。";
+$("footer").textContent="离线数据报告 · "+D.echoes+" / "+D.calls+" 次请求收到对应档位回报。主轨迹工具超时 "+D.anchor_tools.timeouts+" 次，分支工具超时 "+D.branch_tools.timeouts+" 次。保留全部有效的三档对照。";
 </script>
 </body></html>

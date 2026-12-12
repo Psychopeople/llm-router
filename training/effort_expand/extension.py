@@ -24,7 +24,8 @@ WINDOW = [6,9,12]
 
 def capacity(total):
     """Allow up to 150 requests and $0.09 in planning headroom per new task. Runtime caps stay global."""
-    calls, usd = total["calls"], total["usd"]
+    calls, usd = total["calls"], total["usd"] + total.get("withheld_usd",0.)
+    check(total.get("withheld_usd",0.) >= 0, "Negative interruption reserve")
     check(type(calls) is int and 0 <= calls <= CALL_LIMIT and 0 <= usd <= COST_LIMIT, "Unknown prior usage")
     for n in (6,4):
         if CALL_LIMIT-calls >= 2*n*150 and COST_LIMIT-RESERVE-usd >= 2*n*.09:
@@ -70,8 +71,13 @@ def activate(root):
     reports = [read(p) for p in (root/"jobs").glob("G*/generated.json")]
     check(len(reports) == 32 and {r["case"]["serial"] for r in reports} == set(range(32))
           and all(r["plan"] == fingerprint(plan) for r in reports), "Complete the primary cohort first")
-    total = max(reports,key=lambda r:r["cumulative"]["calls"])["cumulative"]
-    check(all(abs(sum(r["total"][k] for r in reports)-total[k]) < 1e-9 for k in ("calls","usd")),
+    interruptions = [e for r in reports for e in r.get("interruptions",[])]
+    sealed = [read(f) for f in sorted((root/"jobs").glob("G*/interruption.json"))]
+    check(sorted(map(fingerprint,interruptions)) == sorted(map(fingerprint,sealed)), "Unallocated interruption")
+    total = dict(max(reports,key=lambda r:r["cumulative"]["calls"])["cumulative"])
+    if interruptions:
+        total["withheld_usd"] = sum(e["withheld_usd"] for e in interruptions)
+    check(all(abs(sum(r["total"][k] for r in reports+interruptions)-total[k]) < 1e-9 for k in ("calls","usd")),
           "Mismatched primary ledger")
     print("PRIMARY",total,"EXTRA SLOTS PER REPO",capacity(total),flush=True)
     if capacity(total):
