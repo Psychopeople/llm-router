@@ -12,6 +12,7 @@ from .design import plan_at
 from .ledger import audit
 from .live import validate_capture
 from .preflight import ready
+from .review import nested_pytest
 
 
 def export(job, cohort, generation):
@@ -43,7 +44,7 @@ def score(root, name):
     if out.exists():
         check(read(out) == export(job, cohort, generation), "Export drift")
         return
-    grade_points(job, cohort, list(cohort))
+    grade_points(job, cohort, list(cohort), review_ambiguous=nested_pytest)
     payload = export(job, cohort, generation)
     write(out, payload)
     print("EXPORTED", name, "arms", len(payload["samples"]), "distinct patches",

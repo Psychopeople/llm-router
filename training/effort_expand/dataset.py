@@ -49,6 +49,15 @@ def grade_of(r):
         check(all(set(d) == {"success", "failure"} and sum(d.values()) > 0
                   and all(type(v) is int and v >= 0 for v in d.values()) for d in counts)
               and bool(r["resolved"]) == all(not d["failure"] for d in counts), "Inconsistent official grade")
+    if "review" in grade:
+        v = grade["review"]
+        check(grade["kind"] == "official" and not grade["resolved"]
+              and r["task"].startswith("pytest-dev__pytest-")
+              and v["kind"] == "nested_pytest_collection" and v["reason"] == "no_tests_collected"
+              and v["child_warnings"] > 0 and v["outer_collected"] >= sum(sum(d.values()) for d in counts)
+              and v["outer_failed"] == sum(d["failure"] for d in counts) > 0
+              and all(re.fullmatch("[a-f0-9]{64}",v[k]) for k in ("log_sha256","output_sha256")),
+              "Unverified nested pytest review")
     return grade
 
 
