@@ -14,8 +14,27 @@ def count_errors(bad):
     return dict(exceptions=len(bad), timeouts=sum(e["timeout_seconds"] is not None for e in bad))
 
 
+def truncation(context, gen, samples):
+    """Distinguish early task completion from dropped or incomplete interventions."""
+    end = context["end"]
+    observed = sorted({r["stage"] for r in samples})
+    check(end["status"] in ("Captured","Submitted","TimeExceeded","LimitsExceeded","RepeatedFormatError")
+          and (end["status"] == "Captured") == (observed == ["early","later"]),
+          "Stopped episode and captured states disagree")
+    if end["status"] == "Captured":
+        check(len(samples) == 9 and end["steps"] == max(r["first_step"] for r in samples)-1,
+              "Incomplete captured episode")
+        return None
+    start, _, cutoff = gen["case"].get("window",(2,4,7))
+    if end["status"] == "Submitted":
+        check(end["steps"] <= cutoff and ((end["steps"] > start) == bool(samples)),
+              "Missing available decision before submission")
+    return dict(job=context["job"], split=gen["case"]["split"], end=end["status"], steps=end["steps"],
+                stages=observed, branches=len(samples))
+
+
 def quality(root, *, primary_only=False):
-    diagnostics = []
+    diagnostics, shortened = [], []
     used = {r["request"] for s in legacy(root) for r in s["receipts"]}
     calls, echoes, anchors = [], [], []
     sessions = Counter()
@@ -39,6 +58,8 @@ def quality(root, *, primary_only=False):
             anchor_problems.extend(context["exceptions"])
             sessions[context["end"]["status"]] += 1
             samples = [r for r in data if r["episode"] == name]
+            if detail := truncation(context,gen,samples):
+                shortened.append(detail)
             check({r["point"]+"/"+r["effort"] for r in samples} == context["arms"].keys(), "Arm count differs")
             for row in samples:
                 key = row["point"]+"/"+row["effort"]
@@ -55,6 +76,7 @@ def quality(root, *, primary_only=False):
         used.add(a["request"])
         echoes.append(a["reported_effort"] == a["target"])
     return dict(digest=fingerprint(diagnostics), calls=len(calls), estimates=sum(a["estimate"] for a in calls),
+                shortened=shortened, allocated_tasks=len(diagnostics),
                 model_counts=dict(Counter(str(a["reported_model"]) for a in calls)),
                 echoes=sum(echoes), attempts=dict(Counter(a["target"] for a in calls)),
                 anchors=len(anchors), episode_status=dict(sessions), anchor_tools=count_errors(anchor_problems),

@@ -20,3 +20,20 @@ def test_tool_observations_keep_only_structured_evidence(tmp_path):
     target.write_text(json.dumps(dict(action,calibration_id="other"))+"\n")
     with pytest.raises(ValueError):
         failures(tmp_path)
+
+
+def test_natural_end_and_snapshot_gap_are_distinct():
+    from .quality import truncation
+    task = {"case":{"split":"validation"}}
+    context = {"job":"G206","end":{"status":"Submitted","steps":5}}
+    early = [dict(stage="early",first_step=3)]*3
+    assert truncation(context,task,early)["branches"] == 3
+    with pytest.raises(ValueError):
+        truncation(context,task,[])
+    with pytest.raises(ValueError):
+        truncation(context,task,early+[dict(stage="later",first_step=5)]*3)
+    full = dict(context,end=dict(status="Captured",steps=4))
+    assert truncation(full,task,early+[dict(stage="later",first_step=5)]*6) is None
+    with pytest.raises(ValueError):
+        truncation(full,task,early)
+    assert truncation(context,{"case":{"window":[6,9,12],"split":"train"}},[])["branches"] == 0
