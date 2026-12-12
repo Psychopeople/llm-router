@@ -8,10 +8,13 @@ import pytest
 
 import conftest
 from app.plugins.heuristic import HeuristicClassifier
+from app.progress import ProgressDelta
 from app.schemas import DecisionResult
 from scripts import calibration_report as report
 from scripts import run_calibration as runner
 from scripts.effort_plan import ACTIVE, ABLATIONS, RESERVED, session_for
+from scripts.progress_recorder import ProgressRecorder
+from scripts.progress_tracker import observation_facts
 from scripts.run_swebench_suite import write_json
 
 
@@ -36,7 +39,8 @@ async def fake_run(root, gateway, monkeypatch, strategies=(*ACTIVE, RESERVED)):
     write_json(root / "manifest.json", plan)
     baseline = root / "baseline" / IID
     baseline.mkdir(parents=True)
-    write_json(baseline / "visible.json", {"environment": {"id": "known"}})
+    environment = {"id": "known", "head": "original"}
+    write_json(baseline / "visible.json", {"environment": environment})
     gateway.config = config
     for p in gateway.config["profiles"]:
         p.update(api_key_env="", base_url="http://upstream.local/v1")
@@ -61,12 +65,17 @@ async def fake_run(root, gateway, monkeypatch, strategies=(*ACTIVE, RESERVED)):
             tag = plan["arms"][group]["model"]
             directory = root / group / IID
             directory.mkdir(parents=True)
+            recorder = ProgressRecorder(directory, session, environment, plan["limits"], [],
+                                        lambda offset: dict(cursor=0, sessions=[], workspace={
+                                            "head": "original", "version": sha("clean"), "paths": []}))
             attempts, actions, messages = [], [], [system, user]
             for step, attempt, command in [(1, 1, None), (1, 2, "rg name"), (2, 1, "submit")]:
                 key = sha(f"{session}/{step}/{attempt}")[:32]
                 headers = {"X-Session-Id": session, "X-Router-Calibration-Id": key,
                            "X-Agent-Step": str(step), "X-Agent-Attempt": str(attempt),
                            "X-Router-Ablation": ",".join(ABLATIONS)}
+                if recorder.last:
+                    headers["X-Router-Progress"] = ProgressDelta.for_request(recorder.last, key).model_dump_json()
                 reply = await client.post("/v1/chat/completions", headers=headers, json={
                     "model": tag, "messages": [system, user], "tools": [
                         {"type": "function", "function": {"name": "bash", "parameters": {"type": "object"}}}],
@@ -74,21 +83,30 @@ async def fake_run(root, gateway, monkeypatch, strategies=(*ACTIVE, RESERVED)):
                 assert reply.status_code == 200
                 response = reply.json()
                 extra = dict(calibration_id=key, response=response, cost=.0000189)
+                event = None
+                observed = None
                 if command:
                     extra.update(actions=[{"command": command}])
                     event = dict(calibration_id=key, command_sha256=sha(command), exit_code=127 if step == 1 else 0,
                                  action_ms=9, returned_as="tool", submitted=step == 2)
                     if step == 2:
                         event.update(patch_sha256=sha(""), empty=True)
+                    else:
+                        observed = dict(raw_output="rg: command not found", returncode=127)
+                        event.update(observation_facts(command, observed))
                     actions.append(event)
                 else:
                     extra.update(interrupt_type="FormatError")
                 messages.append({"extra": extra})
+                if observed:
+                    messages.append({"role": "tool", "extra": observed})
                 attempts.append(dict(calibration_id=key, step=step, attempt=attempt, session=session,
                                      outcome="action" if command else "format_error", estimate=.0000189,
                                      model=plan["model"], usage=response["usage"], elapsed_s=.03))
+                recorder.record(attempts[-1], event)
             stats = {"api_calls": 3, "instance_cost": .0000567}
-            write_json(directory / "environment.json", {"id": "known"})
+            write_json(directory / "environment.json", environment)
+            write_json(directory / "agent_tests.json", recorder.tests)
             write_json(directory / "result.json", {"model_calls": 3, "cost": .0000567, "session": session,
                        "patch_sha256": sha(""), "status": "Submitted", "patch_bytes": 0, "duration_s": 1})
             write_json(directory / f"{IID}.traj.json", {"messages": messages, "info": {
@@ -121,6 +139,8 @@ async def test_three_fixed_and_two_automatic_paths_join_once_and_preserve_empty_
         if group in ("low", "medium", "high"):
             assert {row["profile"] for row in (retry, action, submit)} == {group}
         assert action["action_ms"] == "9" and float(action["context_ms"]) >= 0
+        assert action["kind"] == "environment_error" and float(action["capture_ms"]) >= 0
+        assert submit["progress_from"] == action["calibration_id"] and submit["progress_status"] == "accepted"
         # Offline grades are entirely absent until this point.
         write_json(tmp_path / group / IID / "agent_tests.json", [])
         write_json(tmp_path / group / "evaluation.json", {"submitted_ids": [IID], "empty_patch_ids": [IID]})
@@ -137,7 +157,8 @@ async def test_corrupt_ledger_rejected_before_writing_outputs(tmp_path, gateway,
     rows = gateway.records()
     for change in ({"attempt_index": 3}, {"profile": "medium"}, {"recommended_profile": "low"},
                    {"decision_path": "forced"}, {"target_effort": "low"}, {"session_id": "wrong"},
-                   {"step_index": 0}, {"masking_triggered": True}, {"estimated_cost_usd": 0}, {"ablations": []}):
+                   {"step_index": 0}, {"masking_triggered": True}, {"estimated_cost_usd": 0}, {"ablations": []},
+                   {"progress_status": "accepted"}, {"progress_digest": sha("wrong")}):
         write_lines(gateway.log, [dict(rows[0], **change), *rows[1:]])
         with pytest.raises(ValueError):
             report.build(tmp_path, ledger_only=True)

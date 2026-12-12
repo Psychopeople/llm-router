@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.calibration_agent import MeasuredAgent, make_model
 from scripts.effort_plan import ACTIVE, session_for
 from scripts.progress_recorder import ProgressRecorder
+from scripts.replay_progress import replay
 from scripts.run_calibration import plan_for
 from scripts.workspace_evidence import fingerprint
 
@@ -82,7 +83,8 @@ class PairedTest(unittest.TestCase):
 
             model.recorder = ProgressRecorder(directory, model.session, {"head": "head"}, plan["limits"], [], capture)
             agent = MeasuredAgent(model, shell, system_template=plan["system"]+plan["action"]["native"],
-                                  instance_template=plan["task"], **plan["limits"])
+                                  instance_template=plan["task"], output_path=directory / f"{directory.name}.traj.json",
+                                  **plan["limits"])
             replies = [fake_response("no action"), valid("native", "pwd"), valid("native", SUBMIT)]
             with patch("litellm.completion", side_effect=replies) as api:
                 result = agent.run("mock")
@@ -104,6 +106,10 @@ class PairedTest(unittest.TestCase):
                 self.assertEqual(delta["next_id"], events[index]["calibration_id"])
                 self.assertNotIn("paths", delta)
                 self.assertNotIn("checks", delta)
+            (directory / "environment.json").write_text(json.dumps({"head": "head"}))
+            (directory / "result.json").write_text(json.dumps({"session": model.session}))
+            (directory / "agent_tests.json").write_text(json.dumps(model.recorder.tests))
+            self.assertEqual(replay(directory, plan), events)
 
     def test_native_effort_arms_share_the_tool_contract_and_never_force_auto(self):
         plan, _ = plan_for("fixture", mode="effort")

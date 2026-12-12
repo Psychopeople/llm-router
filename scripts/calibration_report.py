@@ -8,9 +8,11 @@ import json
 from math import ceil, isclose
 from pathlib import Path
 
+from app.progress import ProgressDelta
 from app.schemas import ModelProfile
 from app.telemetry import AuditRecord
 from scripts.effort_plan import ABLATIONS, AUTO, EFFORTS, RESERVED, arm_for, session_for
+from scripts.replay_progress import replay
 from scripts.run_swebench_suite import write_json
 
 
@@ -124,6 +126,7 @@ def reconcile(root, plan, group, iid, pending):
         raise ValueError(f"Patch, environment or status mismatch for {group}/{iid}")
     attempts = lines(directory / "attempts.jsonl")
     actions = indexed(lines(directory / "actions.jsonl")) if (directory / "actions.jsonl").exists() else {}
+    progress = replay(directory, plan, attempts=attempts, actions=actions, trajectory=traj) if effort else []
     extras = indexed([m["extra"] for m in traj["messages"] if m.get("extra", {}).get("calibration_id")])
     if len(attempts) != result["model_calls"] or result["model_calls"] != traj["info"]["model_stats"]["api_calls"]:
         raise ValueError("Missing model attempts")
@@ -131,7 +134,7 @@ def reconcile(root, plan, group, iid, pending):
     step = attempt = 1
     keys = ("prompt_tokens", "uncached_tokens", "cached_tokens", "cache_write_tokens",
             "cache_write_12h_tokens", "completion_tokens", "reasoning_tokens")
-    for a in attempts:
+    for index, a in enumerate(attempts):
         key = a["calibration_id"]
         r = pending.pop(key, None)
         if not r or r["step_index"] != step or a["step"] != step or a["attempt"] != attempt:
@@ -171,11 +174,22 @@ def reconcile(root, plan, group, iid, pending):
                          **{k: r[k] for k in (*keys, "status_code", "profile", "target_effort", "estimated_cost_usd",
                                               "decision_ms", "session_wait_ms", "pre_send_ms", "total_ms")}))
         if effort:
+            observed = progress[index]
+            if r["status_code"] == 200:
+                expected_delta = ProgressDelta.for_request(progress[index - 1], key) if index else None
+                if (r.get("progress_status") != ("accepted" if index else "initial")
+                        or r.get("progress_from") != (expected_delta.calibration_id if index else None)
+                        or r.get("progress_digest") != (expected_delta.digest() if index else None)):
+                    raise ValueError(f"Unmatched gateway progress at {key}")
             rows[-1].update(group=group, strategy=arm["strategy"], repeat=arm["repeat"], session=a["session"],
                             action_ms=(action or {}).get("action_ms"), request_s=a["elapsed_s"],
+                            **{k: observed[k] for k in ("kind", "phase", "version", "revision", "changed",
+                               "progress", "steps_without_progress", "tested_version", "covered",
+                               "tests", "targets", "capture_ms")},
                             **{k: r.get(k) for k in ("prev_profile", "recommended_profile", "recommendation_reason",
                                "decision_path", "reason", "switch_triggered", "switch_blocked_by",
-                               "cooldown_remaining", "context_ms", "request_build_ms")})
+                               "cooldown_remaining", "context_ms", "request_build_ms", "progress_ms",
+                               "progress_from", "progress_status")})
     expected = sum(r["estimated_cost_usd"] or 0 for r in rows if r["outcome"] != "error")
     if (extras or actions or not amount_matches(expected, result["cost"])
             or not amount_matches(expected, traj["info"]["model_stats"]["instance_cost"])):
@@ -412,9 +426,11 @@ def build(root: Path, *, ledger_only=False):
         groups[name] = summarize(selected)
         if effort:
             groups[name].update(profiles=dict(Counter(r["profile"] for r in selected if r["profile"])),
+                                events=dict(Counter(r["kind"] for r in selected)),
                                 switches=sum(r["switch_triggered"] for r in selected),
                                 **{k + "_p95": percentile(selected, k) for k in
-                                   ("session_wait_ms", "context_ms", "request_build_ms", "action_ms")})
+                                   ("session_wait_ms", "context_ms", "request_build_ms", "action_ms",
+                                    "capture_ms", "progress_ms")})
     if not ledger:
         raise ValueError("Empty request ledger")
     with (root / "ledger.csv").open("w", encoding="utf-8-sig", newline="") as stream:
