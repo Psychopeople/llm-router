@@ -1,0 +1,16 @@
+{
+  "budget_used_fraction": 0.042847649999999904,
+  "edits": 1,
+  "file_count": 1,
+  "last_step_test": 1,
+  "log_covered": 3.4657359028,
+  "log_previous_tokens": 9.5418718517,
+  "previous_cache_fraction": 0.9685416822709909,
+  "recent_errors": 1,
+  "recent_observations": 0,
+  "repeated_in_last_four": 0,
+  "steps_left": 18,
+  "steps_since_edit": 0,
+  "test_failed": 1,
+  "test_passed": 0
+}
