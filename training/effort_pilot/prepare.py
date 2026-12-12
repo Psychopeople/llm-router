@@ -161,6 +161,6 @@ if __name__ == "__main__":
     ap.add_argument("--data", type=Path, required=True)
     args = ap.parse_args()
     cohort = build(args.source, args.data)
-    write(args.data / "cohort.json", cohort)
+    write(args.data / "frozen.json", cohort)
     print("Validated", len(cohort), "states in", len({p["instance_id"] for p in cohort.values()}),
           "tasks, digest", fingerprint(cohort))
