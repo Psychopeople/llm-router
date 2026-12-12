@@ -33,13 +33,17 @@ def ensure_image(root, case, pull):
             raise RuntimeError("Image pull failed: " + proc.stderr.strip()[-230:])
     identity = inspect_image(name)
     check(identity and disk(root) >= 1600, "No image or insufficient margin")
+    if previous is None:
+        receipt = root/"checks"/case["job"]/"pull.json"
+        write(receipt, dict(name=name, identity=identity))
     return identity
 
 
 def preflight(root, case, pull):
     from scripts.calibration_agent import select, workspace, docker, test_sessions, get_swebench_docker_image_name
     folder = root / "checks" / case["job"]
-    folder.mkdir(exist_ok=False, parents=True)
+    folder.mkdir(exist_ok=True, parents=True)
+    check(not any(folder.iterdir()), "Preserve and review the previous preflight first")
     image = ensure_image(root, case, pull)
     iid = case["iid"]
     instance = select(dict(cases=[iid]))[iid]
