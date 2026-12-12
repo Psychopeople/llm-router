@@ -16,15 +16,18 @@ sys.path.insert(0, str(ROOT))
 from app.config import load_config
 from app.schemas import ModelProfile
 from scripts import run_swebench_suite as suite
-from scripts.effort_plan import ACTIVE, RESERVED, effort_plan
+from scripts.effort_plan import DEFAULT_STRATEGIES, PROGRESS, effort_plan
 
 
 def options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--mode", choices=("protocol", "effort"), default="protocol")
-    parser.add_argument("--strategies", nargs="+", choices=(*ACTIVE, RESERVED),
-                        help="Effort mode only. auto-progress is reserved for offline planning.")
+    parser.add_argument("--strategies", nargs="+", choices=(*DEFAULT_STRATEGIES, PROGRESS),
+                        help="Effort mode only. Select auto-progress explicitly to run the new routing policy.")
+    parser.add_argument("--progress-shadow", action="store_true",
+                        help="Record independent progress decisions without changing the chosen strategies")
+    parser.add_argument("--progress-conflicts", action="store_true", help="Opt in to direct assertion conflicts (H3)")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--cases", type=Path, help="Effort mode YAML mapping instance IDs to public pytest files")
     parser.add_argument("--public-targets", type=Path,
@@ -39,18 +42,19 @@ def options(argv=None):
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,70}", args.run_id) or not 0 < args.port < 65536:
         parser.error("invalid run ID or port")
-    if args.mode == "protocol" and (args.strategies or args.cases or args.public_targets or args.repeats != 1):
+    if args.mode == "protocol" and (args.strategies or args.cases or args.public_targets or args.repeats != 1
+                                    or args.progress_shadow or args.progress_conflicts):
         parser.error("protocol calibration has a fixed design, use --mode effort")
-    if RESERVED in (args.strategies or ()) and not args.dry_run:
-        parser.error("auto-progress has no strategy yet, use --dry-run for planning only")
     return args
 
 
-def plan_for(run_id, *, mode="protocol", strategies=ACTIVE, repeats=1, cases=None, targets=None):
+def plan_for(run_id, *, mode="protocol", strategies=DEFAULT_STRATEGIES, repeats=1, cases=None, targets=None,
+             shadow=False, conflicts=False):
     plan = yaml.safe_load((ROOT / "config/calibration.yaml").read_text(encoding="utf-8"))
     deploy = load_config(Path(os.environ.get("ROUTER_CONFIG_PATH") or ROOT / "config/profiles.yaml"))
     if mode == "effort":
-        return effort_plan(plan, deploy, run_id, strategies=strategies, repeats=repeats, cases=cases, targets=targets)
+        return effort_plan(plan, deploy, run_id, strategies=strategies, repeats=repeats, cases=cases, targets=targets,
+                           shadow=shadow, conflicts=conflicts)
     profile = deploy.by_id[plan["profile"]]
     if (not profile.supports_tools or profile.upstream_model != plan["model"]
             or profile.extra_body.get("reasoning_effort") != "medium"):
@@ -106,8 +110,9 @@ def run(args):
             cases = yaml.safe_load(args.cases.read_text(encoding="utf-8"))
             if cases is None:
                 raise ValueError("Empty case file")
-        return plan_for(args.run_id, mode=args.mode, strategies=args.strategies or ACTIVE,
-                        repeats=args.repeats, cases=cases, targets=targets)
+        return plan_for(args.run_id, mode=args.mode, strategies=args.strategies or DEFAULT_STRATEGIES,
+                        repeats=args.repeats, cases=cases, targets=targets, shadow=args.progress_shadow,
+                        conflicts=args.progress_conflicts)
 
     root = args.output_root.expanduser().resolve() / args.run_id
     manifest = root / "manifest.json"
@@ -117,7 +122,7 @@ def run(args):
         preview = dict(path=str(root), stages=stages, order=plan["order"], limits=plan["limits"])
         if args.mode == "effort":
             preview.update(mode=args.mode, arms=plan["arms"], sessions=len(plan["order"]),
-                           reserved=[RESERVED], output_limit=plan["output_limit"])
+                           progress_policy=plan["progress_policy"], output_limit=plan["output_limit"])
         else:
             preview.update(profile=plan["profile"]["id"])
         print(json.dumps(preview, indent=2))

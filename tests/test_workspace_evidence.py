@@ -52,6 +52,60 @@ def test_snapshot_tracks_staged_edits_untracked_contents_and_deleted_files(repo,
     assert evidence.snapshot(repo)["version"] is None
 
 
+def test_enabled_probe_links_failed_public_execution_and_only_direct_exception_comparisons(repo, tmp_path):
+    impl = repo / "impl.py"
+    impl.write_text("def target():\n    return 0\ndef other():\n    return 1\n"
+                    "def message():\n    raise ValueError('old')\n")
+    (repo / "test_example.py").write_text(
+        "import pytest, impl\n"
+        "def test_target():\n    assert impl.target() > 0\n"
+        "def test_contract():\n    with pytest.raises(ValueError) as exc:\n"
+        "        impl.message()\n    assert exc.value.args[0] == 'old'\n"
+        "def test_irrelevant():\n    with pytest.raises(ValueError) as exc:\n"
+        "        impl.message()\n    assert 'unrelated' == 'old'\n"
+        "def test_coincidental():\n    with pytest.raises(ValueError) as exc:\n"
+        "        impl.message()\n    assert 'new' == 'old'\n"
+        "def test_same_object_other_assert():\n    with pytest.raises(ValueError) as exc:\n"
+        "        impl.message()\n    other = exc.value.args[0]\n    assert other == 'old'\n"
+    )
+    git(repo, "add", ".")
+    git(repo, "commit", "-m", "baseline with failing target")
+    target = "test_example.py::test_target"
+    events = tmp_path / "events"
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=str(SCRIPTS),
+               PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTEST_PLUGINS="calibration_probe",
+               ROUTER_SESSION="d" * 32, ROUTER_STEP="2", ROUTER_ATTEMPT_ID="a" * 32, ROUTER_ATTEMPT="1",
+               ROUTER_ENVIRONMENT_ID="0" * 64, ROUTER_TEST_LOG=str(events), ROUTER_REPO=str(repo),
+               ROUTER_REPAIR_TARGETS=evidence.fingerprint(target)[:32], ROUTER_PROBE_CONFLICTS="1")
+    env.pop("PYTEST_ADDOPTS", None)
+
+    def run():
+        result = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "test_example.py"],
+                                cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+        assert result.returncode == 1, result.stdout + result.stderr
+        return json.loads(events.read_text().splitlines()[-1])
+
+    baseline = impl.read_text()
+    impl.write_text(baseline.replace("return 1", "return 42"))
+    assert not run().get("repair_links")
+    impl.write_text(baseline.replace("return 0", "return -1").replace("'old'", "'new'"))
+    observed = run()
+    contract = "test_example.py::test_contract"
+    assert set(observed.get("repair_links", {})) == {target, contract}
+    assert observed["assertion_conflicts"] == [contract]
+    assert "unrelated" not in json.dumps(observed)
+    impl.write_text(impl.read_text().replace("return 1", "return 10"))
+    assert run()["repair_links"] == observed["repair_links"]
+    tests = repo / "test_example.py"
+    trusted = tests.read_text()
+    tests.write_text(trusted.replace("== 'old'", "== 'rewritten'"))
+    changed = run()
+    assert not changed["repair_links"] and not changed["assertion_conflicts"]
+    tests.write_text(trusted)
+    env["ROUTER_PROBE_CONFLICTS"] = "0"
+    assert set(run()["repair_links"]) == {target}
+
+
 def test_probe_links_real_pytest_to_the_code_that_ran_and_binds_selection(repo, tmp_path):
     events = tmp_path / "events"
     events.touch()

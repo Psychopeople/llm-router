@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 
 from .progress import ProgressDelta
+from .policy.progress import EffortMemory
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +31,8 @@ class SessionState:
     last_attempt_id: str | None = None
     last_attempt_index: int | None = None
     progress: ProgressDelta | None = None
+    progress_memory: EffortMemory = EffortMemory()
+    shadow_memory: EffortMemory = EffortMemory()
 
     def without_effort_history(self) -> "SessionState":
         """离开可重放的显式历史时，清除旧模型的档位和索引。"""
@@ -45,6 +48,7 @@ class SessionState:
         self, *, step_index: int, profile_id: str, consecutive_errors: int,
         tool_signature: str | None, estimated_prompt_tokens: int, cooldown_remaining: int | None = None,
         cache_group: str | None = None, masked_until_index: int = 0,
+        progress_memory: EffortMemory | None = None, shadow_memory: EffortMemory | None = None,
     ) -> "SessionState":
         signatures = self.recent_tool_signatures
         if tool_signature is not None:
@@ -54,6 +58,8 @@ class SessionState:
             consecutive_errors=consecutive_errors, recent_tool_signatures=signatures,
             estimated_prefix_tokens=estimated_prompt_tokens,
             masked_until_index=max(self.masked_until_index, masked_until_index),
+            progress_memory=progress_memory or EffortMemory(used=self.progress_memory.used),
+            shadow_memory=shadow_memory or EffortMemory(used=self.shadow_memory.used),
             cooldown_remaining=self.cooldown_remaining if cooldown_remaining is None else cooldown_remaining,
         )
 

@@ -22,6 +22,7 @@ class AuditRecord:
     progress_status: str | None = None
     progress_from: str | None = None
     progress_digest: str | None = None
+    progress_policy: dict | None = None
     progress_ms: float | None = None
     stream: bool = False
     http_status_code: int | None = None

@@ -7,7 +7,7 @@ import yaml
 
 from app.config import RouterConfig
 from scripts import run_calibration as runner
-from scripts.effort_plan import ACTIVE, RESERVED, arm_for, session_for, worker_profile
+from scripts.effort_plan import DEFAULT_STRATEGIES, PROGRESS, arm_for, session_for, worker_profile
 
 
 def test_dry_run_only_and_isolation_of_arms_repeats_and_trials(tmp_path, monkeypatch, capsys):
@@ -17,24 +17,41 @@ def test_dry_run_only_and_isolation_of_arms_repeats_and_trials(tmp_path, monkeyp
     monkeypatch.setattr(subprocess, "run", no_process)
     args = runner.options(["--run-id", "local", "--mode", "effort", "--repeats", "2",
                            "--output-root", str(tmp_path), "--stage", "all", "--dry-run",
-                           "--strategies", *ACTIVE, RESERVED])
+                           "--strategies", *DEFAULT_STRATEGIES, PROGRESS])
     runner.run(args)
     data = json.loads(capsys.readouterr().out)
-    plan, gateway = runner.plan_for("local", mode="effort", repeats=2, strategies=(*ACTIVE, RESERVED))
+    plan, gateway = runner.plan_for("local", mode="effort", repeats=2, strategies=(*DEFAULT_STRATEGIES, PROGRESS))
     assert data["order"] == plan["order"]
     assert sorted(map(tuple, data["order"])) == sorted(product(plan["groups"], plan["instance_ids"]))
     assert data["sessions"] == len({session_for(plan, *p) for p in plan["order"]}) == 20
     assert all(arm["protocol"] == "native" for arm in data["arms"].values())
     assert [arm_for(plan, group)["repeat"] for group in plan["groups"]] == [1] * 5 + [2] * 5
-    assert {arm_for(plan, group)["strategy"] for group in plan["groups"]} == {*ACTIVE, RESERVED}
-    assert data["reserved"] == [RESERVED] and not list(tmp_path.iterdir())
+    assert {arm_for(plan, group)["strategy"] for group in plan["groups"]} == {*DEFAULT_STRATEGIES, PROGRESS}
+    assert data["arms"][PROGRESS]["model"] == PROGRESS and not list(tmp_path.iterdir())
+    assert gateway["progress_routing"] and not gateway["progress_conflicts"]
     assert not gateway["slow_judge"]["enabled"]
     assert all(not item["enabled"] for item in gateway["context_engineering"].values())
-    with pytest.raises(ValueError, match="runtime policy"):
-        worker_profile(plan, RESERVED)
+    assert worker_profile(plan, PROGRESS).id == "medium"
+    args = runner.options(["--run-id", "local", "--mode", "effort", "--stage", "generate",
+                           "--strategies", PROGRESS])
+    assert args.strategies == [PROGRESS]
+
+
+def test_progress_controls_are_opt_in_and_frozen_in_the_manifest(capsys):
+    ordinary, config = runner.plan_for("local", mode="effort")
+    assert not config["progress_routing"] and not config["progress_shadow"]
+    flags = ["--progress-shadow", "--progress-conflicts"]
+    args = runner.options(["--run-id", "local", "--mode", "effort", "--stage", "all", "--dry-run", *flags])
+    runner.run(args)
+    assert json.loads(capsys.readouterr().out)["progress_policy"] == dict(active=False, shadow=True, conflicts=True)
+    shadow, config = runner.plan_for("local", mode="effort", shadow=True, conflicts=True)
+    assert config["progress_shadow"] and config["progress_conflicts"]
+    assert shadow["config_sha256"] != ordinary["config_sha256"]
+    assert shadow["order"] == ordinary["order"]
     with pytest.raises(SystemExit):
-        runner.options(["--run-id", "local", "--mode", "effort", "--stage", "generate",
-                        "--strategies", RESERVED])
+        runner.options(["--run-id", "local", "--stage", "all", *flags])
+    with pytest.raises(ValueError, match="conflict"):
+        runner.plan_for("local", mode="effort", conflicts=True)
 
 
 def test_uniform_metering_and_opaque_deployment_fingerprint(tmp_path, monkeypatch):
@@ -48,7 +65,7 @@ def test_uniform_metering_and_opaque_deployment_fingerprint(tmp_path, monkeypatc
     plan, gateway = runner.plan_for("local", mode="effort")
     manifest = json.dumps(plan)
     assert not any(value in manifest for value in ("example.invalid", "PRIVATE_ENV", "private-setting"))
-    assert plan["groups"] == list(ACTIVE)
+    assert plan["groups"] == list(DEFAULT_STRATEGIES)
     config = RouterConfig.model_validate(gateway)
     for name in plan["groups"]:
         profile = worker_profile(plan, name)

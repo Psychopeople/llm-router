@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, JsonValue, field_validator
 
+from .policy.progress import EffortMemory
 from .state import SessionState
 
 
@@ -99,6 +100,8 @@ class RoutingContext:
 
 
 class DecisionResult(BaseModel):
+    progress_memory: EffortMemory | None = Field(default=None, exclude=True)
+    shadow_memory: EffortMemory | None = Field(default=None, exclude=True)
     chosen_profile: str
     ablations: list[str] = Field(default_factory=list)
     confidence: float

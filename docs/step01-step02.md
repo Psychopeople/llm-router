@@ -13,7 +13,7 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m scripts.run_calibration --mode effort --run-id preview --stage all --dry-run --repeats 2 --strategies low medium high auto-router auto-progress
 ```
 
-默认题目沿用校准清单中的两道开发题，方便检查入口。第一条预览列出 8 条轨迹，第二条列出 20 条。后一条包含预留的 `auto-progress`，它只支持预览和单元测试注入。真实运行会拒绝这个名称，直至后续步骤实现对应策略。
+默认题目沿用校准清单中的两道开发题，方便检查入口。第一条预览列出 8 条轨迹，第二条列出 20 条。后一条显式选择了 [Step 03 的进展策略](step03.md)。只想观察新建议时，给原四组加 `--progress-shadow` 即可。去掉 `--dry-run` 后，生成阶段会按选中的组别请求模型。
 
 Linux 主机上若已安装项目虚拟环境和独立的 SWE 环境，可以检查真实的客户端序列化、回环 HTTP 网关和分项计费。下列脚本使用临时目录、模拟命令和内存中的上游响应，不加载题库或启动容器。
 
@@ -21,7 +21,7 @@ Linux 主机上若已安装项目虚拟环境和独立的 SWE 环境，可以检
 .venv/bin/python tests/check_effort_pipeline.py --swe-venv ~/swe-venv
 ```
 
-预期每个会话都有一次格式错误、一次纠正和一次提交。四组共有 12 条请求记录、4 次被拒绝的动作、8 次已关联的进展更新。费用由模拟计数生成，不能据此推断实际模型费用或性能。
+预期每个会话都有一次格式错误、一次纠正和一次提交。Step 03 的集成检查包含五组，共有 35 条请求记录、5 次被拒绝的动作、30 次已关联的进展更新。费用由模拟计数生成，不能据此推断实际模型费用或性能。
 
 ## Step 01　统一入口和账本
 

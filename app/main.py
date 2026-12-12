@@ -67,12 +67,15 @@ def calibration_id(request: Request) -> str | None:
     return value if len(value) == 32 and all(c in "0123456789abcdef" for c in value) else None
 
 
+def attempt_index(request: Request, key: str | None) -> int | None:
+    value = request.headers.get("x-agent-attempt", "")
+    return int(value) if key and len(value) <= 10 and value.isascii() and value.isdigit() else None
+
+
 def start_audit(request: Request, **fields) -> AuditRecord:
     key = calibration_id(request)
-    value = request.headers.get("x-agent-attempt", "")
-    attempt = int(value) if key and len(value) <= 10 and value.isascii() and value.isdigit() else None
     return AuditRecord(started=request.state.started, calibration_id=key, step_index=step_index(request),
-                       attempt_index=attempt or None, **fields)
+                       attempt_index=attempt_index(request, key) or None, **fields)
 
 
 def create_app(
@@ -130,7 +133,10 @@ def create_app(
 
     @app.get("/v1/models")
     async def models():
-        ids = ("auto-router", *app.state.engine.config.by_id)
+        config = app.state.engine.config
+        ids = ("auto-router", *config.by_id)
+        if config.progress_routing:
+            ids = (*ids, "auto-progress")
         rows = [
             {"id": name, "object": "model", "created": 0, "owned_by": "agent-router"}
             for name in ids
@@ -175,6 +181,7 @@ def create_app(
             details = decision.switch_penalty_details
             audit.recommended_profile = details["recommended_profile"]
             audit.recommendation_reason = details["recommendation_reason"]
+            audit.progress_policy = signals.get("progress_policy")
             audit.switch_blocked_by = details["blocked_by"]
             audit.cooldown_remaining = details["cooldown_remaining"]
             audit.ablations = tuple(decision.ablations)
@@ -198,7 +205,15 @@ def create_app(
         try:
             body, session, base_url, incremental = routing_input(body, request)
             previous = app.state.sessions.peek(session)
-            if previous.progress is not None:
+            config = app.state.engine.config
+            if config.progress_routing or config.progress_shadow:
+                key = calibration_id(request)
+                _, delta = receive_progress(
+                    request.headers.get("x-router-progress"), previous, session=session, key=key,
+                    step=step_index(request), attempt=attempt_index(request, key),
+                )
+                previous = replace(previous, progress=delta)
+            elif previous.progress is not None:
                 previous = replace(previous, progress=None)
             decision, context = await route(
                 app.state.engine, body, previous, request.headers, dry_run=True, upstream_base_url=base_url,
@@ -322,6 +337,7 @@ def create_app(
             # 增量 input 的位置属于本次追加内容，沿用之前的完整历史边界。
             masked_until_index=previous.masked_until_index if incremental else context.masked_until_index,
             cooldown_remaining=decision.switch_penalty_details["next_cooldown_remaining"],
+            progress_memory=decision.progress_memory, shadow_memory=decision.shadow_memory,
         )
 
         def commit(response_id: str | None) -> None:

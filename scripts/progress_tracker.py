@@ -10,6 +10,28 @@ def is_digest(value):
     return isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value) is not None
 
 
+def repair_evidence(checks, runs):
+    """Use only verified call failures tied to code exercised in this run."""
+    repairs, conflicts = set(), set()
+    for check, run in zip(checks, runs):
+        links = run.get("repair_links")
+        if not isinstance(links, dict):
+            continue
+        direct = run.get("assertion_conflicts")
+        for node in check["failed"]:
+            scope = links.get(node)
+            if not is_digest(scope):
+                continue
+            # Scope identifies changed code actually executed by this test.
+            # A re-read or an unrelated workspace change must not renew it.
+            key = fingerprint([check["environment"], check["selection"], node, scope])[:32]
+            if node in check.get("target_repairs", ()):
+                repairs.add(key)
+            if isinstance(direct, list) and node in direct:
+                conflicts.add(key)
+    return {k: sorted(v)[:6] for k, v in (("repairs", repairs), ("conflicts", conflicts)) if v}
+
+
 def action_issue(command, output, code, exception=False):
     """Classify only observed tool failures. Never read a user/model claim as a test result."""
     if exception:
@@ -132,10 +154,17 @@ class ProgressTracker:
         signatures = run.get("failure_ids")
         signatures = signatures if isinstance(signatures, dict) else {}
         signatures = {n: signatures[n] for n in failures if is_digest(signatures.get(n))}
+        links = run.get("repair_links")
+        links = {n: links[n] for n in failures & self.targets
+                 if isinstance(links, dict) and is_digest(links.get(n))}
         repeated = None
+        targeted = []
         if previous and previous[0] != self.version:
             repeated = sorted(n for n, sig in signatures.items() if previous[1].get(n) == sig)
-        self._last[group] = (self.version, signatures)
+            # An unrelated edit changes the tree but not the implementation
+            # exercised by this test. Preserve Step 02's broader observation.
+            targeted = [n for n in repeated if n in links and links[n] != previous[2].get(n)]
+        self._last[group] = (self.version, signatures, links)
         if self.version == self.original:
             # Conflicting results on unchanged code cannot establish a reliable baseline.
             if self._baseline.setdefault(group, observed) != observed:
@@ -164,7 +193,8 @@ class ProgressTracker:
         return dict(selection=selection, environment=env, passed=len(passes), failed=sorted(failures),
                     skipped=len(observed) - len(failures) - len(passes), new_coverage=new_coverage,
                     first_reproductions=sorted(reproduced), existing_failures=existing,
-                    new_failures=new_failures, fixed=fixed, same_failure_after_edit=repeated)
+                    new_failures=new_failures, fixed=fixed, same_failure_after_edit=repeated,
+                    **({"target_repairs": targeted} if targeted else {}))
 
     def _status(self, nodes):
         values = {self._coverage.get(node) for node in nodes}
@@ -255,7 +285,7 @@ class ProgressTracker:
                 progress = "unchanged"
             self._idle = self._idle + 1 if progress == "unchanged" else 0
 
-        return dict(session=self.session, calibration_id=key, step=step, attempt=retry, outcome=outcome,
+        row = dict(session=self.session, calibration_id=key, step=step, attempt=retry, outcome=outcome,
                     environment_id=self.environment_id, previous_version=previous, version=self.version,
                     revision=self.revision, changed=changed, paths=(workspace or {}).get("paths"),
                     exit_code=(action or {}).get("exit_code"), phase=phase, kind=kind, progress=progress,
@@ -263,3 +293,18 @@ class ProgressTracker:
                     targets=self._status(self.targets), covered=len(self._coverage),
                     tested_version=self.version if self._coverage else None, checks=checks,
                     remaining=budget)
+        if (checks and self.original and self.version != self.original and row["tests"] == "failed"
+                and kind in ("test_failure", "new_regression", "repeated_failure")):
+            links = repair_evidence(checks, sessions)
+            if links:
+                row["evidence"] = links
+        # Only an executor that constrains its next action can issue this
+        # one-request contract. Never derive it from a command or tool output.
+        contract = (action or {}).get("completion_contract")
+        if (isinstance(contract, dict) and self.original and self.version and self.version != self.original
+                and contract.get("version") == self.version and contract.get("mechanical_only") is True
+                and contract.get("requirements_verified") is True and not action.get("issue")
+                and row["exit_code"] == 0 and kind in ("tests_passed", "observation")
+                and row["tests"] == row["targets"] == "passed"):
+            row["evidence"] = dict(requirements_verified=True, mechanical_only=True)
+        return row

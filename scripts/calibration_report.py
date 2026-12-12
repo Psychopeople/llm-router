@@ -2,6 +2,7 @@
 
 from collections import Counter
 import csv
+from dataclasses import replace
 from decimal import Decimal
 import hashlib
 import json
@@ -9,9 +10,11 @@ from math import ceil, isclose
 from pathlib import Path
 
 from app.progress import ProgressDelta
-from app.schemas import ModelProfile
+from app.policy.engine import RoutingEngine
+from app.schemas import CanonicalRequest, ModelProfile, RoutingContext
+from app.state import SessionState
 from app.telemetry import AuditRecord
-from scripts.effort_plan import ABLATIONS, AUTO, EFFORTS, RESERVED, arm_for, session_for
+from scripts.effort_plan import ABLATIONS, AUTO, EFFORTS, PROGRESS, arm_for, replay_config, session_for
 from scripts.replay_progress import replay
 from scripts.run_swebench_suite import write_json
 
@@ -94,7 +97,7 @@ def checked_profile(plan, group, a, row):
             valid &= (row.get("ablations") == list(ABLATIONS) and row["session_id"] == a["session"]
                       and row.get("recommended_profile") in EFFORTS and name == row["target_effort"]
                       and row["switch_triggered"] == (row.get("prev_profile") not in (None, name)))
-        if strategy in (AUTO, RESERVED):
+        if strategy in (AUTO, PROGRESS):
             path = "fast_rule" if strategy == AUTO else "progress_rule"
             valid &= row["decision_path"] == path
             if row.get("switch_blocked_by"):
@@ -107,6 +110,32 @@ def checked_profile(plan, group, a, row):
         if not valid:
             raise ValueError(f"Control condition changed at {a['calibration_id']}")
     return profile
+
+
+def verify_policy(engine, state, delta, row, *, shadow):
+    """Recompute a recommendation from the preceding action and replay the frozen switch gate."""
+    observed = row.get("progress_policy")
+    error = (observed or {}).get("active_error")
+    size = (observed or {}).get("estimated_prompt_tokens")
+    if type(error) is not bool or type(size) is not int or size < 0:
+        raise ValueError("Missing progress policy gate inputs")
+    state = replace(state, progress=delta)
+    ctx = RoutingContext(CanonicalRequest(messages=[{"role": "user", "content": ""}]), engine.config.profiles,
+                         state=state, signals=dict(failure=error, tool_loop=False, consecutive_errors=0,
+                                                   estimated_prompt_tokens=size))
+    result = engine.progress_decision(ctx, frozenset(ABLATIONS), shadow=shadow)
+    details = result.switch_penalty_details
+    active_matches = shadow or (row["recommended_profile"] == details["recommended_profile"]
+                      and row["profile"] == result.chosen_profile and row.get("prev_profile") == state.prev_profile_id
+                      and row["recommendation_reason"] == details["recommendation_reason"]
+                      and row["switch_blocked_by"] == details["blocked_by"]
+                      and row["cooldown_remaining"] == details["cooldown_remaining"])
+    if observed != result.signals["progress_policy"] or not active_matches:
+        raise ValueError("Unexpected progress policy output")
+    return state.advance(step_index=row["step_index"], profile_id=result.chosen_profile,
+                         consecutive_errors=0, tool_signature=None, estimated_prompt_tokens=size,
+                         cooldown_remaining=details["next_cooldown_remaining"],
+                         progress_memory=result.progress_memory, shadow_memory=result.shadow_memory)
 
 
 def reconcile(root, plan, group, iid, pending):
@@ -127,6 +156,10 @@ def reconcile(root, plan, group, iid, pending):
     attempts = lines(directory / "attempts.jsonl")
     actions = indexed(lines(directory / "actions.jsonl")) if (directory / "actions.jsonl").exists() else {}
     progress = replay(directory, plan, attempts=attempts, actions=actions, trajectory=traj) if effort else []
+    options = plan.get("progress_policy", {})
+    shadow = arm["strategy"] != PROGRESS
+    engine = RoutingEngine(replay_config(plan), None) if options.get("shadow" if shadow else "active") else None
+    policy_state = SessionState()
     extras = indexed([m["extra"] for m in traj["messages"] if m.get("extra", {}).get("calibration_id")])
     if len(attempts) != result["model_calls"] or result["model_calls"] != traj["info"]["model_stats"]["api_calls"]:
         raise ValueError("Missing model attempts")
@@ -177,10 +210,20 @@ def reconcile(root, plan, group, iid, pending):
             observed = progress[index]
             if r["status_code"] == 200:
                 expected_delta = ProgressDelta.for_request(progress[index - 1], key) if index else None
+                if expected_delta and not options:
+                    expected_delta = expected_delta.model_copy(update={"evidence": None})
                 if (r.get("progress_status") != ("accepted" if index else "initial")
                         or r.get("progress_from") != (expected_delta.calibration_id if index else None)
                         or r.get("progress_digest") != (expected_delta.digest() if index else None)):
                     raise ValueError(f"Unmatched gateway progress at {key}")
+                if engine:
+                    policy_state = verify_policy(engine, policy_state, expected_delta, r, shadow=shadow)
+                elif r.get("progress_policy"):
+                    raise ValueError("Unexpected progress policy in a control group")
+            attributes = r.get("progress_policy") or {}
+            rows[-1].update({"effort_" + k: attributes.get(k) for k in
+                             ("mode", "rule", "recommended", "profile", "blocked_by", "cooldown", "used",
+                              "pending", "stall_observed")})
             rows[-1].update(group=group, strategy=arm["strategy"], repeat=arm["repeat"], session=a["session"],
                             action_ms=(action or {}).get("action_ms"), request_s=a["elapsed_s"],
                             **{k: observed[k] for k in ("kind", "phase", "version", "revision", "changed",
@@ -378,6 +421,22 @@ def render_effort(plan, tasks, groups):
         counts = " / ".join(str(g["profiles"].get(k, 0)) for k in EFFORTS)
         output.append(f"| {name} | {g['requests']} | {g['priced']} | {g['retries']} | {counts} | "
                       f"{g['switches']} | {money(g['cost'])} | {g['policy_p95']} | {g['pre_send_p95']} |")
+    if any(g.get("effort_rules") for g in groups.values()):
+        output += ["", "## 按进展选档", "", "各档按低、中、高排列。影子记录只模拟选档，不计入实际请求或费用。", "",
+                   "| 组别 | 模式 | 推荐 | 经切换规则后 | 阻止切换 | 停滞观察 | 命中规则 |",
+                   "|---|---|---|---|---|---:|---|"]
+        def counts(data):
+            return " / ".join(str(data.get(k, 0)) for k in EFFORTS)
+
+        def details(data):
+            return "、".join(f"`{k}` × {v}" for k, v in sorted(data.items())) or "无"
+
+        for name, g in groups.items():
+            if not g["effort_rules"]:
+                continue
+            mode = "实际选档" if arm_for(plan, name)["strategy"] == PROGRESS else "影子记录"
+            output.append(f"| {name} | {mode} | {counts(g['effort_recommended'])} | {counts(g['effort_profiles'])} | "
+                          f"{details(g['effort_blocks'])} | {g['effort_stalls']} | {details(g['effort_rules'])} |")
     output += ["", "| 题号 | 组别 | 结束状态 | 官方判分 | 估价 |", "|---|---|---|---|---:|"]
     for t in tasks:
         output.append(f"| {t['instance_id']} | {t['label']} | {t['status']} | {t['official']['status']} | "
@@ -426,6 +485,13 @@ def build(root: Path, *, ledger_only=False):
         groups[name] = summarize(selected)
         if effort:
             groups[name].update(profiles=dict(Counter(r["profile"] for r in selected if r["profile"])),
+                                effort_rules=dict(Counter(r["effort_rule"] for r in selected if r["effort_rule"])),
+                                effort_recommended=dict(Counter(r["effort_recommended"] for r in selected
+                                                                if r["effort_recommended"])),
+                                effort_blocks=dict(Counter(r["effort_blocked_by"] for r in selected
+                                                           if r["effort_blocked_by"])),
+                                effort_profiles=dict(Counter(r["effort_profile"] for r in selected if r["effort_profile"])),
+                                effort_stalls=sum(bool(r["effort_stall_observed"]) for r in selected),
                                 events=dict(Counter(r["kind"] for r in selected)),
                                 switches=sum(r["switch_triggered"] for r in selected),
                                 **{k + "_p95": percentile(selected, k) for k in

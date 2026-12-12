@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.calibration_agent import MeasuredAgent, make_model
-from scripts.effort_plan import ACTIVE, session_for
+from scripts.effort_plan import DEFAULT_STRATEGIES, PROGRESS, session_for
 from scripts.progress_recorder import ProgressRecorder
 from scripts.replay_progress import replay
 from scripts.run_calibration import plan_for
@@ -123,10 +123,11 @@ class PairedTest(unittest.TestCase):
             self.assertEqual(replay(directory, plan), events)
 
     def test_native_effort_arms_share_the_tool_contract_and_never_force_auto(self):
-        plan, _ = plan_for("fixture", mode="effort")
+        strategies = (*DEFAULT_STRATEGIES, PROGRESS)
+        plan, _ = plan_for("fixture", mode="effort", strategies=strategies)
         with tempfile.TemporaryDirectory() as tmp:
             sessions = set()
-            for group in ACTIVE:
+            for group in strategies:
                 directory = Path(tmp) / group / "instance"
                 directory.mkdir(parents=True)
                 model = make_model(plan, directory, group, 12345)
@@ -140,7 +141,7 @@ class PairedTest(unittest.TestCase):
                 self.assertFalse(sent["parallel_tool_calls"])
                 self.assertEqual(sent["extra_headers"]["X-Agent-Attempt"], "1")
                 self.assertNotIn("X-Force-Profile", sent["extra_headers"])
-            self.assertEqual(len(sessions), len(ACTIVE))
+            self.assertEqual(len(sessions), len(strategies))
 
     def episode(self, protocol, replies):
         with tempfile.TemporaryDirectory() as tmp:

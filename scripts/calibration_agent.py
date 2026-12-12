@@ -196,6 +196,13 @@ def observe_workspace(env, actual, model, plan):
         return json.loads(result.stdout)
 
     targets = plan.get("public_targets", {}).get(model.directory.name, ())
+    options = plan.get("progress_policy", {})
+    if options.get("active") or options.get("shadow"):
+        # Identical probe settings for every arm, including the fixed controls.
+        hook = (ROOT / "scripts/repair_probe.py").read_text(encoding="utf-8")
+        docker(env, "sh", "-c", 'cat > "$1"', "sh", log.rsplit("/", 1)[0] + "/repair_probe.py", stdin=hook)
+        env.config.env.update(ROUTER_REPAIR_TARGETS=",".join(fingerprint(n)[:32] for n in targets),
+                              ROUTER_PROBE_CONFLICTS="1" if options.get("conflicts") else "0")
     return ProgressRecorder(model.directory, model.session, actual, plan["limits"], targets, capture)
 
 

@@ -16,13 +16,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts import run_calibration as runner
-from scripts.effort_plan import ACTIVE
+from scripts.effort_plan import DEFAULT_STRATEGIES, PROGRESS, session_for
 from scripts.run_swebench_suite import swe_python, write_json
 
 
 IID = "fixture__repo-1"
 ENV = {"head": "mock_head", "python": "mock_python", "cwd": "/testbed"}
 SUBMIT = "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt"
+STRATEGIES = (*DEFAULT_STRATEGIES, PROGRESS)
+COMMANDS = ["python -m pytest; pwd", "edit; python -m pytest; pwd", "python -m pytest; pwd # recheck",
+            "git diff", "git status", SUBMIT]
 
 
 def worker(root, port):
@@ -39,12 +42,25 @@ def worker(root, port):
     def workspace(*args):
         shell = Shell()
         yield shell, ENV
-        assert shell.executed == ["pwd", SUBMIT], shell.executed
+        assert shell.executed == COMMANDS, shell.executed
 
     def observer(env, actual, model, config):
         def snapshot(cursor):
-            state = {"head": ENV["head"], "paths": [], "version": fingerprint("fixture")}
-            return {"workspace": state, "cursor": 0, "sessions": []}
+            n = len(env.executed)
+            state = {"head": ENV["head"], "paths": ["fixture.py"] if n >= 2 else [],
+                     "version": fingerprint(n >= 2)}
+            tests = []
+            if 1 <= n <= 3:
+                tests.append(dict(calibration_id=model.current["calibration_id"], step=str(n),
+                                  attempt=str(model.current["attempt"]), session=model.session,
+                                  cwd=ENV["cwd"], python=ENV["python"], environment_id=fingerprint(ENV),
+                                  environment_version=fingerprint("py"), environment_end=fingerprint("py"),
+                                  version_start=state["version"], version_end=state["version"],
+                                  selection_version=fingerprint("case"), selected=1, executed=1, collection_errors=[],
+                                  duplicate_phase=False, exit_code=int(n > 1), outcomes={
+                                      "test_example.py::test_a": dict(setup="passed", teardown="passed",
+                                                                     call="passed" if n == 1 else "failed")}))
+            return {"workspace": state, "cursor": cursor + len(tests), "sessions": tests}
 
         return ProgressRecorder(model.directory, model.session, actual, config["limits"], [], snapshot)
 
@@ -61,9 +77,11 @@ async def run(root, swe_venv):
 
     from app.main import create_app
     from scripts.calibration_report import build, lines
+    from scripts.replay_effort import compare
 
     with patch.dict(os.environ, ROUTER_CONFIG_PATH=str(ROOT / "config/profiles.yaml")):
-        plan, config = runner.plan_for("fixture", mode="effort", cases={IID: "tests/test_example.py"})
+        plan, config = runner.plan_for("fixture", mode="effort", cases={IID: "tests/test_example.py"},
+                                       strategies=STRATEGIES, shadow=True, conflicts=True)
     for p in config["profiles"]:
         p.update(api_key_env="", base_url="http://offline.invalid/v1")
     write_json(root / "manifest.json", plan)
@@ -73,6 +91,7 @@ async def run(root, swe_venv):
     path = root / "gateway.yaml"
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
     calls = Counter()
+    sent = []
 
     def offline(request):
         assert request.url.host == "offline.invalid"
@@ -81,12 +100,15 @@ async def run(root, swe_venv):
         assert body["model"] == plan["model"] and body["max_output_tokens"] == plan["output_limit"]
         assert body["tool_choice"] == "required" and body["tools"][0]["name"] == "bash"
         key = body["prompt_cache_key"]
+        changes = [item["reasoning"]["effort"] for item in body["input"]
+                   if item.get("type") == "configuration_update"]
+        sent.append((key, changes[-1] if changes else body["reasoning"]["effort"]))
         calls[key] += 1
         turn = calls[key]
         if turn == 1:
             item = {"type": "message", "content": [{"type": "output_text", "text": "missing action"}]}
         else:
-            command = {2: "pwd", 3: SUBMIT}[turn]
+            command = COMMANDS[turn - 2]
             item = {"type": "function_call", "call_id": f"call_{turn}", "name": "bash",
                     "arguments": json.dumps({"command": command})}
         usage = {"input_tokens": 100, "input_tokens_details": {
@@ -123,14 +145,29 @@ async def run(root, swe_venv):
         finally:
             server.should_exit = True
             await task
-    assert len(calls) == len(ACTIVE) and set(calls.values()) == {3}
+    assert len(calls) == len(STRATEGIES) and set(calls.values()) == {7}
     runner.collect_predictions(root, plan)
     print(build(root, ledger_only=True))
     for item in runner.read(root / "ledger_summary.json")["groups"].values():
-        assert item["requests"] == item["priced"] == 3 and item["formats"] == item["retries"] == 1
-        assert abs(item["cost"] - .0000567) < 1e-12
-    assert Counter(row["progress_status"] for row in lines(log)) == {"initial": 4, "accepted": 8}
-    print("OK: 4 isolated sessions, 4 rejected actions, 8 linked updates, no external upstream")
+        assert item["requests"] == item["priced"] == 7 and item["formats"] == item["retries"] == 1
+        assert abs(item["cost"] - .0001323) < 1e-12
+        assert item["effort_rules"]["H2_regression"] == item["effort_rules"]["M_already_handled"] == 1
+    records = lines(log)
+    assert Counter(row["progress_status"] for row in records) == {"initial": 5, "accepted": 30}
+    assert sent == [(r["session_id"], r["target_effort"]) for r in records]
+    active = [effort for key, effort in sent if key == session_for(plan, PROGRESS, IID)]
+    assert active == ["medium"] * 3 + ["high"] * 3 + ["medium"], active
+    for group in STRATEGIES:
+        rows = [r["progress_policy"] for r in records if r["session_id"] == session_for(plan, group, IID)]
+        assert [r["profile"] for r in rows] == active
+        assert rows[4]["blocked_by"] == rows[5]["blocked_by"] == "cooldown"
+        replayed, stats = await compare(root, group)
+        assert stats["requests"] == 7 and [r["new_profile"] for r in replayed] == active
+        assert [r["new_reason"] for r in replayed] == [r["rule"] for r in rows]
+        assert [r["new_blocked_by"] for r in replayed] == [r["blocked_by"] for r in rows]
+        if group == "auto-router":
+            assert all(r["actual"] == r["old_profile"] for r in replayed)
+    print("OK: 5 isolated sessions, 5 rejected actions, 30 linked updates, verified wire efforts, no external upstream")
 
 
 if __name__ == "__main__":

@@ -13,6 +13,21 @@ from .schemas import BaseURL, ModelProfile, chat_url
 
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
+EFFORTS = ("low", "medium", "high")
+
+
+def validate_effort_profiles(profiles: tuple[ModelProfile, ...]) -> None:
+    """The effort experiment and standalone progress gateway require the same controls."""
+    ordered = sorted(profiles, key=lambda p: p.tier)
+    if (tuple(p.id for p in ordered) != EFFORTS or len({p.tier for p in ordered}) != len(EFFORTS)
+            or len({(p.upstream_model, p.base_url, p.upstream_api, p.api_key_env, p.cache_group,
+                     p.use_configuration_update) for p in ordered}) != 1
+            or any(not p.supports_tools or p.extra_body.get("reasoning_effort") != p.id for p in ordered)):
+        raise ValueError("Expected one tool-capable deployment with ordered low, medium and high efforts")
+    common = [{k: v for k, v in p.extra_body.items() if k != "reasoning_effort"} for p in ordered]
+    reasoning = common[0].get("reasoning", {})
+    if any(c != common[0] for c in common[1:]) or not isinstance(reasoning, dict) or "effort" in reasoning:
+        raise ValueError("Extra model options must be identical and cannot override the effort")
 
 
 class _Settings(BaseModel):
@@ -97,6 +112,9 @@ class RouterConfig(BaseModel):
     policy: PolicyConfig = Field(default_factory=PolicyConfig)
     usage_prices: UsagePrices | None = None
     collect_progress: bool = Field(default=False, strict=True)
+    progress_routing: bool = Field(default=False, strict=True)
+    progress_shadow: bool = Field(default=False, strict=True)
+    progress_conflicts: bool = Field(default=False, strict=True)
     context_engineering: ContextEngineeringConfig = Field(default_factory=ContextEngineeringConfig)
     profiles: tuple[ModelProfile, ...] = Field(min_length=1)
 
@@ -116,6 +134,12 @@ class RouterConfig(BaseModel):
     def unique_ids(self) -> "RouterConfig":
         if len(self.by_id) != len(self.profiles):
             raise ValueError("duplicate profile IDs")
+        if self.progress_conflicts and not (self.progress_routing or self.progress_shadow):
+            raise ValueError("Conflict detection requires an active or shadow progress policy")
+        if self.progress_routing or self.progress_shadow:
+            if not self.collect_progress:
+                raise ValueError("Progress routing requires collect_progress")
+            validate_effort_profiles(self.profiles)
         return self
 
     @cached_property

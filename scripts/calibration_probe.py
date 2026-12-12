@@ -27,10 +27,14 @@ def pytest_sessionstart(session):
     _evidence.clear()
     if os.environ.get("ROUTER_ENVIRONMENT_ID") and os.environ.get("ROUTER_ATTEMPT_ID"):
         from workspace_evidence import snapshot
+        workspace = snapshot(os.environ["ROUTER_REPO"])
         _evidence.update(calibration_id=os.environ["ROUTER_ATTEMPT_ID"], session=os.environ.get("ROUTER_SESSION"),
                          attempt=os.environ.get("ROUTER_ATTEMPT"), environment_id=os.environ["ROUTER_ENVIRONMENT_ID"],
-                         environment_version=_environment(), version_start=snapshot(os.environ["ROUTER_REPO"])["version"],
+                         environment_version=_environment(), version_start=workspace["version"],
                          failure_ids={}, duplicate_phase=False)
+        if os.environ.get("ROUTER_REPAIR_TARGETS") or os.environ.get("ROUTER_PROBE_CONFLICTS") == "1":
+            from repair_probe import attach
+            attach(session, _evidence, workspace)
 
 
 def pytest_deselected(items):

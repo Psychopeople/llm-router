@@ -17,6 +17,17 @@ Index = Annotated[int, Field(ge=1, le=10**9)]
 Status = Literal["unknown", "passed", "failed", "partial"]
 
 
+class EffortEvidence(BaseModel):
+    """Opaque, per-test evidence for a single executor update. No raw paths or diagnostics."""
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+
+    repairs: tuple[Opaque, ...] = Field(default=(), max_length=6)
+    regressions: tuple[Opaque, ...] = Field(default=(), max_length=6)
+    conflicts: tuple[Opaque, ...] = Field(default=(), max_length=6)
+    requirements_verified: bool = False
+    mechanical_only: bool = False
+
+
 class ProgressDelta(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
 
@@ -41,6 +52,7 @@ class ProgressDelta(BaseModel):
     covered: Count
     new_failures: Count | None
     fixed: Count | None
+    evidence: EffortEvidence | None = None
 
     @model_validator(mode="after")
     def consistent(self):
@@ -72,11 +84,24 @@ class ProgressDelta(BaseModel):
                 return None
             return len(known)
 
-        fields = cls.model_fields.keys() - {"next_id", "new_failures", "fixed"}
-        return cls(**{k: row[k] for k in fields}, next_id=key, new_failures=count("new_failures"), fixed=count("fixed"))
+        evidence = dict(row.get("evidence") or {})
+        if row["kind"] == "new_regression" and count("new_failures"):
+            # A regression remains the same problem across unrelated changes or reruns.
+            evidence["regressions"] = sorted({
+                hashlib.sha256((check["environment"] + check["selection"] + node).encode()).hexdigest()[:32]
+                for check in row["checks"] for node in check.get("new_failures") or ()
+            })[:6]
+        for name in ("repairs", "regressions", "conflicts"):
+            if name in evidence:
+                evidence[name] = tuple(evidence[name])
+        fields = cls.model_fields.keys() - {"next_id", "new_failures", "fixed", "evidence"}
+        return cls(**{k: row[k] for k in fields}, next_id=key, new_failures=count("new_failures"),
+                   fixed=count("fixed"), evidence=EffortEvidence(**evidence) if evidence else None)
 
     def digest(self) -> str:
-        return hashlib.sha256(self.model_dump_json().encode("ascii")).hexdigest()
+        # Preserve the digest of existing Step 02 packets that had no optional evidence.
+        raw = self.model_dump_json(exclude={"evidence"} if self.evidence is None else None)
+        return hashlib.sha256(raw.encode("ascii")).hexdigest()
 
 
 def receive_progress(raw: str | None, previous: "SessionState", *, session: str, key: str | None,

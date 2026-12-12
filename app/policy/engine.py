@@ -1,6 +1,7 @@
 """Select a profile from a single configuration snapshot."""
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from time import perf_counter
 
 from ..config import RouterConfig
@@ -10,6 +11,7 @@ from ..plugins.heuristic import HeuristicClassifier
 from ..plugins.slow_judge import SlowJudgeClassifier
 from ..schemas import CanonicalRequest, DecisionResult, RoutingContext
 from ..state import SessionState
+from .progress import recommend
 
 
 MODEL_ABLATIONS = frozenset({"no_handoff", "no_cache_penalty", "no_masking", "no_slow_path"})
@@ -48,7 +50,10 @@ class RoutingEngine:
         for plugin in self.plugins:
             plugin.extract(ctx)
 
-        if forced is not None or model != "auto-router":
+        use_progress = model == "auto-progress" and self.config.progress_routing and forced is None
+        if use_progress:
+            result = self.progress_decision(ctx, flags, shadow=False)
+        elif forced is not None or model != "auto-router":
             target = forced if forced is not None else model
             if target not in self.config.by_id:
                 raise ValueError("Unknown forced profile" if forced is not None else "Unknown model")
@@ -80,9 +85,44 @@ class RoutingEngine:
                         result.decision_path = "fallback_slow_error"
                     else:
                         result = judged
-        self._govern(ctx, result, flags)
+        if not use_progress:
+            self._govern(ctx, result, flags)
+            if self.config.progress_shadow and forced is None:
+                shadow = self.progress_decision(ctx, flags, shadow=True)
+                result.shadow_memory = shadow.shadow_memory
+                result.signals["progress_policy"] = shadow.signals["progress_policy"]
         result.ablations = sorted(flags)
         result.decision_ms = (perf_counter() - started) * 1000
+        return result
+
+    def progress_decision(self, ctx: RoutingContext, flags: frozenset[str], *, shadow: bool) -> DecisionResult:
+        state = ctx.state
+        memory = state.shadow_memory if shadow else state.progress_memory
+        if shadow:
+            # Simulate the candidate's cooldown independently of the action actually sent.
+            prior = self.config.by_id.get(memory.previous)
+            state = replace(state, prev_profile_id=memory.previous, cooldown_remaining=memory.cooldown,
+                            prev_cache_group=prior.cache_group if prior else None)
+            ctx = replace(ctx, state=state, signals=ctx.signals.copy())
+        proposal = recommend(state.progress, memory, conflicts=self.config.progress_conflicts)
+        result = DecisionResult(chosen_profile=proposal.profile, confidence=1, decision_path="progress_rule",
+                                signals=ctx.signals, reason=proposal.reason)
+        self._govern(ctx, result, flags)
+        gate = result.switch_penalty_details
+        updated = proposal.after(result.chosen_profile, gate["next_cooldown_remaining"])
+        if shadow:
+            result.shadow_memory = updated
+        else:
+            result.progress_memory = updated
+        delta = state.progress
+        result.signals["progress_policy"] = dict(
+            mode="shadow" if shadow else "active", rule=proposal.reason, recommended=proposal.profile,
+            profile=result.chosen_profile, blocked_by=gate["blocked_by"], cooldown=gate["cooldown_remaining"],
+            active_error=bool(ctx.signals["failure"] or ctx.signals["tool_loop"]),
+            estimated_prompt_tokens=ctx.signals["estimated_prompt_tokens"],
+            stall_observed=bool(delta and delta.progress == "unchanged" and delta.steps_without_progress >= 3),
+            pending=len(updated.pending), used=len(updated.used),
+        )
         return result
 
     def _govern(self, ctx: RoutingContext, result: DecisionResult, flags: frozenset[str]) -> None:

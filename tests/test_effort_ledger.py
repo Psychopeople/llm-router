@@ -7,12 +7,10 @@ import json
 import pytest
 
 import conftest
-from app.plugins.heuristic import HeuristicClassifier
 from app.progress import ProgressDelta
-from app.schemas import DecisionResult
 from scripts import calibration_report as report
 from scripts import run_calibration as runner
-from scripts.effort_plan import ACTIVE, ABLATIONS, RESERVED, session_for
+from scripts.effort_plan import DEFAULT_STRATEGIES, ABLATIONS, PROGRESS, session_for
 from scripts.progress_recorder import ProgressRecorder
 from scripts.progress_tracker import observation_facts
 from scripts.run_swebench_suite import write_json
@@ -32,8 +30,9 @@ def sha(s):
     return hashlib.sha256(s.encode()).hexdigest()
 
 
-async def fake_run(root, gateway, monkeypatch, strategies=(*ACTIVE, RESERVED)):
-    plan, config = runner.plan_for(root.name, mode="effort", strategies=strategies, cases={IID: "test_x.py"})
+async def fake_run(root, gateway, monkeypatch, strategies=(*DEFAULT_STRATEGIES, PROGRESS)):
+    plan, config = runner.plan_for(root.name, mode="effort", strategies=strategies, cases={IID: "test_x.py"},
+                                   shadow=True)
     user = {"role": "user", "content": "Fix this bug"}
     system = {"role": "system", "content": "One native action"}
     write_json(root / "manifest.json", plan)
@@ -49,16 +48,6 @@ async def fake_run(root, gateway, monkeypatch, strategies=(*ACTIVE, RESERVED)):
     monkeypatch.setitem(conftest.NATIVE_RESPONSE, "usage", USAGE)
     monkeypatch.setitem(conftest.NATIVE_RESPONSE, "model", plan["model"])
 
-    # Test harness only. No online alias or new decision rule is registered.
-    original = HeuristicClassifier.classify
-
-    def injected(classifier, ctx):
-        if ctx.headers["x-session-id"] == session_for(plan, RESERVED, IID):
-            return DecisionResult(chosen_profile="medium", decision_path="progress_rule", signals=ctx.signals,
-                                  reason="offline fixture", confidence=1.0)
-        return original(classifier, ctx)
-
-    monkeypatch.setattr(HeuristicClassifier, "classify", injected)
     async with gateway.run() as client:
         for group in plan["groups"]:
             session = session_for(plan, group, IID)
@@ -141,20 +130,35 @@ async def test_three_fixed_and_two_automatic_paths_join_once_and_preserve_empty_
         assert action["action_ms"] == "9" and float(action["context_ms"]) >= 0
         assert action["kind"] == "environment_error" and float(action["capture_ms"]) >= 0
         assert submit["progress_from"] == action["calibration_id"] and submit["progress_status"] == "accepted"
+        assert submit["effort_mode"] == ("active" if group == PROGRESS else "shadow")
+        assert submit["effort_rule"] == "M_environment_error"
+        assert action["effort_rule"] == "retry_same_effort"
+        assert all(r["effort_profile"] == r["effort_recommended"] == "medium" for r in (retry, action, submit))
         # Offline grades are entirely absent until this point.
         write_json(tmp_path / group / IID / "agent_tests.json", [])
         write_json(tmp_path / group / "evaluation.json", {"submitted_ids": [IID], "empty_patch_ids": [IID]})
-    assert report.build(tmp_path).count("空补丁") == 5
+    rendered = report.build(tmp_path)
+    assert rendered.count("空补丁") == 5
+    assert "| auto-progress | 实际选档 |" in rendered and rendered.count("| 影子记录 |") == 4
+    assert rendered.count("M_environment_error") == 5
     summary = report.read(tmp_path / "summary.json")
     for g in summary["groups"].values():
         assert g["retries"] == g["formats"] == 1
         assert g["cost"] == pytest.approx(.0000567)
         assert g["priced"] == g["requests"] == 3
+        assert g["effort_recommended"] == g["effort_profiles"] == {"medium": 3}
+        assert g["effort_blocks"] == {}
 
 
 async def test_corrupt_ledger_rejected_before_writing_outputs(tmp_path, gateway, monkeypatch):
     plan = await fake_run(tmp_path, gateway, monkeypatch, strategies=("high", "auto-router"))
     rows = gateway.records()
+    for change in ({"rule": "H2_regression"}, {"recommended": "low"}, {"profile": "low"}, {"mode": "active"},
+                   {"used": 13}, {"stall_observed": True}):
+        altered = dict(rows[0], progress_policy=dict(rows[0]["progress_policy"], **change))
+        write_lines(gateway.log, [altered, *rows[1:]])
+        with pytest.raises(ValueError, match="progress policy"):
+            report.build(tmp_path, ledger_only=True)
     for change in ({"attempt_index": 3}, {"profile": "medium"}, {"recommended_profile": "low"},
                    {"decision_path": "forced"}, {"target_effort": "low"}, {"session_id": "wrong"},
                    {"step_index": 0}, {"masking_triggered": True}, {"estimated_cost_usd": 0}, {"ablations": []},
@@ -173,7 +177,7 @@ async def test_corrupt_ledger_rejected_before_writing_outputs(tmp_path, gateway,
     with pytest.raises(ValueError, match="duplicated"):
         report.build(tmp_path, ledger_only=True)
     write_lines(path, actions)
-    plan["arms"]["auto-router"]["strategy"] = RESERVED
+    plan["arms"]["auto-router"]["strategy"] = PROGRESS
     write_json(tmp_path / "manifest.json", plan)
     with pytest.raises(ValueError, match="Control condition"):
         report.build(tmp_path, ledger_only=True)
