@@ -93,22 +93,35 @@ class ProgressTracker:
             return workspace["version"]
         return None
 
-    def _check(self, attempt, run):
+    def _validate(self, attempt, run):
         if (run.get("calibration_id") != attempt["calibration_id"] or run.get("session") != self.session
                 or run.get("step") != str(attempt["step"]) or run.get("attempt") != str(attempt["attempt"])):
-            return {"invalid": "unmatched_attempt"}
+            return "unmatched_attempt"
         if (not self.version or run.get("version_start") != self.version or run.get("version_end") != self.version):
-            return {"invalid": "stale_or_unknown_version"}
+            return "stale_or_unknown_version"
         env = run.get("environment_version")
         selection = run.get("selection_version")
         if (not is_digest(env) or run.get("environment_end") != env
                 or run.get("environment_id") != self.environment_id
                 or any(run.get(k) != self.environment.get(k) for k in ("python", "cwd"))):
-            return {"invalid": "different_environment"}
+            return "different_environment"
         observed = _results(run)
         if not is_digest(selection) or not observed:
-            return {"invalid": "incomplete_tests"}
+            return "incomplete_tests"
+        return observed
 
+    def _checks(self, attempt, runs):
+        # Validate a compound shell action before mutating any baseline or
+        # carrying conclusions into the next action.
+        verified = [self._validate(attempt, run) for run in runs]
+        if any(isinstance(v, str) for v in verified):
+            return [{"invalid": v if isinstance(v, str) else "mixed_validity"} for v in verified]
+        if len({run["environment_version"] for run in runs}) > 1:
+            return [{"invalid": "mixed_environments"} for _ in runs]
+        return [self._compare(run, observed) for run, observed in zip(runs, verified)]
+
+    def _compare(self, run, observed):
+        env, selection = run["environment_version"], run["selection_version"]
         if self._tested_env != env:
             self._coverage.clear()
             self._tested_env = env
@@ -197,7 +210,7 @@ class ProgressTracker:
             elif issue in ("tool_error", "environment_error"):
                 checks = [{"invalid": "execution_interrupted"}] if sessions else []
             else:
-                checks = [self._check(attempt, run) for run in sessions]
+                checks = self._checks(attempt, sessions)
             if issue in ("tool_error", "environment_error") or any("invalid" in c for c in checks):
                 # The relative order of a stale, interrupted or unbound test cannot prove a pass.
                 self._coverage.clear()
@@ -237,8 +250,8 @@ class ProgressTracker:
             self._blocked = kind in ("environment_error", "tool_error")
             if changed or fresh or recovered or (self._coverage and any(c.get("new_coverage") for c in checks)):
                 progress = "observed"
-            elif self.version and (checks or is_digest(observation)) and phase in ("verification", "exploration") \
-                    and kind != "unverified_tests":
+            elif (self.version and (checks or is_digest(observation)) and phase in ("verification", "exploration")
+                  and kind != "unverified_tests"):
                 progress = "unchanged"
             self._idle = self._idle + 1 if progress == "unchanged" else 0
 

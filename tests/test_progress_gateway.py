@@ -7,7 +7,7 @@ from app.plugins.harness_signals import HarnessSignals
 from app.progress import MAX_HEADER, ProgressDelta, receive_progress
 from app.state import SessionState
 from scripts.progress_tracker import ProgressTracker
-from test_progress_tracker import ENV, SESSION, TARGET, ref, tree, update
+from test_progress_tracker import ENV, OTHER, SESSION, TARGET, pytest_run, ref, tree, update
 
 
 def receive(raw, state, current):
@@ -33,6 +33,36 @@ def delta_pair():
     first = ProgressDelta.for_request(update(tracker), ref(2)["calibration_id"])
     second = ProgressDelta.for_request(update(tracker, 2, 1), ref(3)["calibration_id"])
     return first, second
+
+
+def test_multiple_test_invocations_count_only_confirmed_regressions():
+    tracker = ProgressTracker(SESSION, ENV, tree(0), targets=[TARGET])
+    update(tracker)
+    a = ref(2)
+    edited = tree(1)
+    runs = [pytest_run(a, edited["version"], results={TARGET: "failed", OTHER: "failed"}),
+            pytest_run(a, edited["version"], results={"test_x.py::test_x": "passed"})]
+    row = tracker.observe(a, action=dict(calibration_id=a["calibration_id"], exit_code=0), workspace=edited,
+                          sessions=runs)
+    assert row["kind"] == "new_regression" and row["checks"][1]["new_failures"] is None
+    delta = ProgressDelta.for_request(row, ref(3)["calibration_id"])
+    assert delta.new_failures == 1 and delta.fixed is None and delta.tests == "failed"
+
+
+@pytest.mark.parametrize("changes", [{"version_end": "old"}, {"environment_version": "d" * 64,
+                                                            "environment_end": "d" * 64}])
+def test_inconsistent_batch_does_not_seed_the_next_baseline(changes):
+    tracker = ProgressTracker(SESSION, ENV, tree(0), targets=[TARGET])
+    a = ref()
+    initial = tree(0)
+    runs = [pytest_run(a, initial["version"]), pytest_run(a, initial["version"], **changes)]
+    row = tracker.observe(a, action=dict(calibration_id=a["calibration_id"], exit_code=0), workspace=initial,
+                          sessions=runs)
+    assert row["kind"] == "unverified_tests"
+    assert row["tested_version"] is None and row["tests"] == "unknown"
+    later = update(tracker, 2, 1, results={TARGET: "passed", OTHER: "failed"})
+    assert later["checks"][0]["new_failures"] is None
+    assert later["kind"] == "test_failure"
 
 
 def test_digest_is_bounded_even_with_many_private_tests_and_retries():

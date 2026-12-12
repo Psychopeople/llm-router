@@ -49,6 +49,10 @@ class ProgressDelta(BaseModel):
                 raise ValueError("Stale test evidence")
         elif self.tested_version is not None or self.tests != "unknown" or self.targets != "unknown":
             raise ValueError("No verified observations")
+        if not self.covered and (self.new_failures is not None or self.fixed is not None
+                                 or self.kind in ("tests_passed", "new_regression", "first_reproduction",
+                                                  "repeated_failure", "test_failure")):
+            raise ValueError("Unverified test conclusion")
         if self.kind == "format_error" and self.previous_version != self.version:
             raise ValueError("A rejected command cannot edit the workspace")
         if self.kind == "new_regression" and not self.new_failures:
@@ -59,10 +63,14 @@ class ProgressDelta(BaseModel):
     def for_request(cls, row, key):
         def count(name):
             checks = row["checks"]
-            if (not row["tested_version"] or not checks
-                    or any(check.get(name) is None for check in checks)):
+            if not row["tested_version"] or not checks or row["tests"] == "unknown":
                 return None
-            return len({node for check in checks for node in check[name]})
+            # Count only confirmed, distinct changes. An incomparable selection
+            # cannot erase a known regression, nor justify reporting zero.
+            known = {node for check in checks for node in check.get(name) or ()}
+            if not known and any(check.get(name) is None for check in checks):
+                return None
+            return len(known)
 
         fields = cls.model_fields.keys() - {"next_id", "new_failures", "fixed"}
         return cls(**{k: row[k] for k in fields}, next_id=key, new_failures=count("new_failures"), fixed=count("fixed"))

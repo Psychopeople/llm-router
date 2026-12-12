@@ -88,8 +88,12 @@ class MeasuredModel:
                    "X-Agent-Attempt": str(self.attempt),
                    "X-Router-Calibration-Id": key, "X-Router-Ablation": ",".join(ABLATIONS)}
         if self.recorder is not None and self.recorder.last is not None:
-            delta = ProgressDelta.for_request(self.recorder.last, key)
-            headers["X-Router-Progress"] = delta.model_dump_json()
+            try:
+                delta = ProgressDelta.for_request(self.recorder.last, key)
+                headers["X-Router-Progress"] = delta.model_dump_json()
+            except (KeyError, TypeError, ValueError):
+                # An unusable observation is a trace gap, not a reason to retry a model action.
+                row["progress_unavailable"] = True
         started = time.monotonic()
         try:
             result = super().query(messages, extra_headers=headers, **kwargs)

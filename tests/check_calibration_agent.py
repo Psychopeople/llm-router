@@ -68,6 +68,17 @@ def valid(protocol, command):
 
 
 class PairedTest(unittest.TestCase):
+    def test_bad_optional_progress_never_retries_or_prevents_a_request(self):
+        plan, _ = plan_for("local", mode="effort")
+        with tempfile.TemporaryDirectory() as tmp:
+            model = make_model(plan, Path(tmp), "low", 12345)
+            model.recorder = type("Observer", (), {"last": {"checks": []}})()
+            with patch("litellm.completion", return_value=valid("native", "pwd")) as api:
+                model.query([{"role": "user", "content": "test"}])
+            self.assertEqual(api.call_count, 1)
+            self.assertNotIn("X-Router-Progress", api.call_args.kwargs["extra_headers"])
+            self.assertTrue(model.current["progress_unavailable"])
+
     def test_effort_progress_records_retries_without_executing_a_second_action(self):
         plan, _ = plan_for("local", mode="effort")
         with tempfile.TemporaryDirectory() as tmp:

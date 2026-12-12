@@ -248,8 +248,9 @@ def create_app(
                     audit.progress_digest = delta.digest()
                 # Preserve the usual success-only session commit. Missing or invalid
                 # facts clear the old evidence without changing the routing policy.
-                previous = replace(previous, progress=delta, last_attempt_id=audit.calibration_id,
-                                   last_attempt_index=audit.attempt_index)
+                linked = status in ("initial", "accepted")
+                previous = replace(previous, progress=delta, last_attempt_id=audit.calibration_id if linked else None,
+                                   last_attempt_index=audit.attempt_index if linked else None)
                 audit.progress_ms = (perf_counter() - progress_started) * 1000
             elif previous.last_attempt_id is not None or previous.progress is not None:
                 previous = replace(previous, progress=None, last_attempt_id=None, last_attempt_index=None)
