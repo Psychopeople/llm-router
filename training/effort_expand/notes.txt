@@ -35,3 +35,10 @@ An HTTP 400 ended an arm on its ninth call. There were two completed unpaired ar
 no label. Do not retry this request. Preserve all 40 attempts. Include all 39 known costs, mark one missing
 rather than zero, and withhold another USD 0.10 from the remaining budget. Retain the fixed training slot 7
 and take G309, the first xarray reserve. A completed matched triple or an official grade vetoes this exclusion.
+
+The identical exclusion criterion also applied at G408 before the first triple closed. No grades or complete
+triples existed. Preserve all 46 calls including one unmetered HTTP 400, add USD 0.10 headroom and use
+the first Sphinx reserve G409 in the same training slot. Never reissue the failed requests.
+A separate official G407 run produced a patch report, then the harness lost a container during final
+inventory. Preserve that report and repeat only that evaluation using the same candidate. Require the two
+official reports and prediction documents to match before accepting the aggregate result.
