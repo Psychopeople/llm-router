@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from math import ceil
+from math import ceil, isfinite
 from pathlib import Path
 from time import perf_counter_ns
 
@@ -46,6 +46,22 @@ def latency(fn, samples, rounds):
             values.append((perf_counter_ns()-start)/1e6)
     values.sort()
     return dict(n=len(values), **{f"p{p}_ms":values[ceil(p*len(values)/100)-1] for p in (50,95,99)})
+
+
+def verified_benchmark(report, checkpoints, samples):
+    """Support an offline check without distributing the underlying agent transcripts."""
+    ids = sorted({r["point"] for r in samples if r["repeat"] == 1 and r["stage"] != "pilot"})
+    rounds = report["rounds"]
+    check(report["checkpoints"] == checkpoints and report["clock"] == "perf_counter_ns",
+          "Wrong latency model or clock")
+    check(ids and report["points"] == ids and report["states"] == len(ids) and type(rounds) is int and rounds > 0,
+          "Different timing population")
+    check(set(report["timings"]) == {"features","direct","paired"}, "Missing latency measurement")
+    for data in report["timings"].values():
+        values = [data[k] for k in ("p50_ms","p95_ms","p99_ms")]
+        check(data["n"] == rounds*len(ids) and values == sorted(values)
+              and all(isfinite(x) and x >= 0 for x in values), "Invalid timing statistics")
+    return report
 
 
 def run(root, directory, rounds):

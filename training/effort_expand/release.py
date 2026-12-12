@@ -7,6 +7,8 @@ import zipfile
 
 from training.effort_pilot.prepare import check, read, sha
 from .assessment import assess
+from .bench import verified_benchmark
+from .dataset import load_split
 from .quality import quality
 
 RESULT_FILES = ("training.json","refit_checks.json","router.json","deltas.json","task.json","repository.json",
@@ -18,7 +20,7 @@ SOURCE = Path(__file__).resolve().parents[2]
 def members(root):
     folder = root/"results/run_1"
     extra = "extension" in read(folder/"training.json")["plan"]
-    names = ["index.html", "dataset/plan.json","dataset/pilot.json", "versions.txt"]
+    names = ["index.html", "dataset/plan.json","dataset/pilot.json", "versions.txt","results/bench.json"]
     if extra:
         names += ["dataset/extension.json"]
     for part in ("train","validation"):
@@ -30,6 +32,9 @@ def members(root):
         d = root/"results"/run
         report = assess(root,d,verify=True)
         check(quality(root,primary_only="cohorts" not in report) == read(d/"quality.json"), "Audit mismatch")
+        if run == "run_1":
+            samples = [r for split in ("train","validation") for r in load_split(root,split)[0]]
+            verified_benchmark(read(root/"results/bench.json"), report["new_checkpoints"], samples)
         names.extend("results/"+run+"/"+f for f in RESULT_FILES)
         names.extend("results/"+run+"/weights/"+k+"_"+str(s)+".cbm" for k in ("cost","quality") for s in (17,29,43))
     result = {f:root/f for f in names}

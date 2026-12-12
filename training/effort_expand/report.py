@@ -7,6 +7,7 @@ from pathlib import Path
 
 from training.effort_pilot.prepare import check, read, EFFORTS
 from .assessment import assess
+from .bench import verified_benchmark
 from .dataset import groups, legacy, load_split
 from .quality import quality
 
@@ -30,6 +31,11 @@ def report(root, folder, dest):
             record["selected"] = {k:v[pid]["suggestion"] for k,v in preds.items()}
         details.append(record)
     payload = dict(info=info, diag=diag, details=details)
+    bench = root/"results/bench.json"
+    if bench.is_file():
+        data = read(bench)
+        if data["checkpoints"] == info["new_checkpoints"]:
+            payload["bench"] = verified_benchmark(data,info["new_checkpoints"],train+validation)
     raw = json.dumps(payload, ensure_ascii=False,allow_nan=False,separators=(",",":"))
     html = Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")
     check(html.count("__ARCHIVE__") == 1, "Missing payload slot")

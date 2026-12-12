@@ -125,7 +125,10 @@ for(const [name,row] of Object.entries(D.by_repository)){
  for(const v of [name.split("__").pop(),row.branches,row.timeout_branches,row.timeouts,row.median_branch_seconds.toFixed(1)+" 秒"])tr.append(item("td",v));
  $("health").append(tr);
 }
-$("timings").textContent="从已计算好的特征开始，本地决策耗时 P95 分别为 "+I.latency.direct.p95_ms.toFixed(3)+" ms 和 "+I.latency.paired.p95_ms.toFixed(3)+" ms。未计特征提取和网关开销。";
+const B=archive.bench;
+$("timings").textContent="已备好特征时，成功率模型和差值模型的 CPU 决策耗时 P95 分别为 "+I.latency.direct.p95_ms.toFixed(3)+" ms 和 "+I.latency.paired.p95_ms.toFixed(3)+" ms。"+
+(B?"在采集服务器的 "+B.states+" 个新状态上，每个测量 "+B.rounds+" 次。包含从内存历史提取特征时，两种模型的 P95 分别为 "+B.timings.direct.p95_ms.toFixed(3)+" ms 和 "+B.timings.paired.p95_ms.toFixed(3)+" ms。":"")+
+"这些测量均不含网络、网关和大模型响应时间。";
 $("noise").textContent=R.states+" 个状态分别跑了两轮。比较同一档位的两次结果时，"+R.comparisons+" 对里有 "+R.flipped+" 对的最终判分不同。";
 for(const [v,n] of [[R.same_effort_disagreement,"不换档，两轮之间结果不同"],[R.other_effort_disagreement,"同一轮，两个档位之间结果不同"]]){
  const node=item("div");node.append(item("strong",pct(v)),item("h3",n));$("repeat").append(node)
