@@ -13,10 +13,11 @@ from .quality import quality
 
 def report(root, folder, dest):
     info = assess(root, folder, True)
-    diag = quality(root)
+    primary = "cohorts" not in info
+    diag = quality(root,primary_only=primary)
     check(diag == read(folder/"quality.json"), "Diagnostic drift")
-    train, _ = load_split(root,"train")
-    validation, _ = load_split(root,"validation")
+    train, _ = load_split(root,"train",primary_only=primary)
+    validation, _ = load_split(root,"validation",primary_only=primary)
     preds = read(folder/"validation_predictions.json")
     details = []
     for pid,g in groups(validation+train+legacy(root)).items():

@@ -9,6 +9,7 @@ from training.effort_pilot.export import recost, TOKENS
 from training.effort_pilot.prepare import EFFORTS, check, fingerprint, read, sha
 from training.effort_pilot.runtime import FEATURES
 from .design import OLD, assignment, plan_at, point_key
+from .extension import extension_at, for_job
 
 
 def state_key(row):
@@ -110,13 +111,14 @@ def check_job(payload, plan, split):
     gs = groups(rows)
     check(set(gs) == set(expected), "Missing paired repeat")
     bindings = {}
+    start, minimum, cutoff = case.get("window",(2,4,7))
     for r in rows:
         stage, rep = expected[r["point"]]
         order = case["order"][stage][rep-1]
         check((r["stage"], r["repeat"]) == (stage, rep) and r["task"] == case["iid"]
               and r["repository"] == case["repository"] and r["split"] == split and r["episode"] == name
               and r["serial"] == case["serial"] and r["order"] == order.index(r["effort"])+1
-              and (r["first_step"] == 3 if stage == "early" else 5 <= r["first_step"] <= 8),
+              and (r["first_step"] == start+1 if stage == "early" else minimum < r["first_step"] <= cutoff+1),
               "Wrong issue, intervention order or timing")
         key = (r["snapshot"], r["first_input"], r["prefix"], r["input_digest"], fingerprint(r["features"]))
         check(bindings.setdefault(stage, key) == key, "Unmatched repeats")
@@ -134,15 +136,20 @@ def legacy(root):
     return [dict(r, stage="pilot", repeat=1, episode="pilot", split="train") for r in data["samples"]]
 
 
-def load_split(root, split):
+def load_split(root, split, *, primary_only=False):
     """Open exactly one preassigned split. Training has no dependency on any validation files."""
     check(split in ("train", "validation"), "Unknown split")
-    plan = plan_at(root)
-    expected = {assignment(c, c["position"])["serial"] for c in plan["cases"].values() if c["planned"] == split}
+    plans = [plan_at(root)]
+    if not primary_only and (root/"dataset/extension.json").exists():
+        plans.append(extension_at(root))
+    expected = {assignment(c, c["position"])["serial"] for plan in plans
+                for c in plan["cases"].values() if c["planned"] == split}
     seen, rows, receipts = set(), [], {}
     for path in sorted((root/"dataset"/split).glob("G*.json")):
+        if primary_only and path.stem.startswith(("G5","G6")):
+            continue
         data = read(path)
-        serial = check_job(data, plan, split)
+        serial = check_job(data, for_job(root,path.stem), split)
         check(path.stem == data["job"] and serial not in seen, "Duplicate allocation")
         seen.add(serial)
         receipts[path.stem] = data["generation"]

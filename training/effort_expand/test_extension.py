@@ -53,3 +53,28 @@ def test_later_window_does_not_replace_primary():
     assert choose([h]*8+[dict(h,tests="failed")],True,window) == ("later","failed_check")
     assert choose([h]*11,True,window) is None
     assert choose([h]*12,True,window) == ("later","extended_search")
+
+
+def test_primary_files_independent_of_addition(tmp_path):
+    from .dataset import load_split
+    root = tmp_path/"dataset"
+    (root/"train").mkdir(parents=True)
+    write(root/"plan.json",build())
+    (root/"train/G501.json").write_text("must never be parsed by primary training")
+    with pytest.raises(ValueError,match="Incomplete split"):
+        load_split(tmp_path,"train",primary_only=True)
+
+
+def test_ledger_crosses_campaign_boundary():
+    from .assessment import accounting
+    ledger = {}
+    for i in [*range(32),*range(32,38),*range(40,46)]:
+        n = len(ledger)+1
+        ledger[str(i)] = dict(case=dict(serial=i,job=str(i)),total=dict(calls=70,usd=.01),
+                              anchor=dict(calls=2,usd=.001),cumulative=dict(calls=70*n,usd=n*.01),branches=9)
+    ext = build_extension(dict(calls=2240,usd=.32))
+    assert accounting(ledger,ext)["total"]["calls"] == 44*70
+    with pytest.raises(ValueError):
+        accounting(ledger)
+    with pytest.raises(ValueError):
+        accounting(ledger, build_extension(dict(calls=2239,usd=.32)))

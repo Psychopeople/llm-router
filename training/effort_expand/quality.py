@@ -14,14 +14,14 @@ def count_errors(bad):
     return dict(exceptions=len(bad), timeouts=sum(e["timeout_seconds"] is not None for e in bad))
 
 
-def quality(root):
+def quality(root, *, primary_only=False):
     diagnostics = []
     used = {r["request"] for s in legacy(root) for r in s["receipts"]}
     calls, echoes, anchors = [], [], []
     sessions = Counter()
     anchor_problems, tool_problems, affected, trials = [], [], set(), []
     for part in ("train","validation"):
-        data, ledger = load_split(root,part)
+        data, ledger = load_split(root,part,primary_only=primary_only)
         for name, gen in sorted(ledger.items()):
             context = read(root/"dataset/diagnostics"/part/(name+".json"))
             check(context["job"] == name and context["digest"] == read(root/"dataset"/part/(name+".json"))["digest"],
@@ -68,7 +68,8 @@ if __name__ == "__main__":
     p.add_argument("--out_dir", type=Path, required=True)
     p.add_argument("--verify", action="store_true")
     args = p.parse_args()
-    summary = quality(args.root)
+    plan = read(args.out_dir/"training.json")["plan"]
+    summary = quality(args.root,primary_only="extension" not in plan)
     ledger = read(args.out_dir/"final_info.json")["ledger"]["total"]
     check(summary["calls"] == ledger["calls"] and abs(summary["estimates"]-ledger["usd"]) < 1e-8,
           "Disagreement between generation and diagnostic ledgers")

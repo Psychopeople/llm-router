@@ -12,6 +12,7 @@ from training.effort_pilot.runtime import Router, decide
 
 from .dataset import check_rows, groups, legacy, load_split, weights
 from .design import CALL_LIMIT, COST_LIMIT, plan_at
+from .extension import extension_at
 from .metrics import evaluate, repeatability
 
 
@@ -55,11 +56,15 @@ def check_folds(rows, folder, by, report):
 def frozen_models(root, folder):
     """Verify frozen training lineage *before* looking up validation data."""
     report = read(folder/"training.json")
-    new, train_gen = load_split(root,"train")
+    primary = "extension" not in report["plan"]
+    new, train_gen = load_split(root,"train",primary_only=primary)
+    plan = dict(design=fingerprint(plan_at(root)),jobs=fingerprint(train_gen))
+    if not primary:
+        plan["extension"] = fingerprint(extension_at(root))
     rows = legacy(root)+new
     check(report["training"] == check_rows(rows) and report["samples_digest"] == fingerprint(rows)
           and report["tasks"] == sorted({r["task"] for r in rows})
-          and report["plan"] == dict(design=fingerprint(plan_at(root)),jobs=fingerprint(train_gen))
+          and report["plan"] == plan
           and report["repeatability"] == repeatability(rows), "Training input or fitting population differs")
     for name in ("router.json","deltas.json","task.json","repository.json","refit_checks.json"):
         check(report["artifacts"][name] == sha((folder/name).read_bytes()), "Frozen weights or logs changed")
@@ -82,9 +87,16 @@ def frozen_models(root, folder):
     return rows, train_gen, report, models
 
 
-def accounting(ledger):
+def accounting(ledger, extra=None):
     unique = {g["case"]["serial"] for g in ledger.values()}
-    check(unique == set(range(32)) and len(ledger) == 32, "Missing or duplicated campaign slot")
+    expected = set(range(32))
+    if extra is not None:
+        n = extra["active_per_repository"]
+        expected.update(base+k for base in (32,40) for k in range(n))
+        main = [g for g in ledger.values() if g["case"]["serial"] < 32]
+        check(main and all(abs(sum(r["total"][k] for r in main)-extra["prior"][k]) < 1e-9
+                           for k in ("calls","usd")), "Unexpected extension baseline")
+    check(unique == expected and len(ledger) == len(expected), "Missing or duplicated campaign slot")
     records = sorted(ledger.values(), key=lambda g:g["cumulative"]["calls"])
     running = dict(calls=0, usd=0.)
     for g in records:
@@ -136,19 +148,27 @@ def decisions(rows, predictions):
 
 def assess(root, folder, verify=False):
     train, train_gen, report, models = frozen_models(root,folder)
-    val, val_gen = load_split(root,"validation")
+    extra = extension_at(root) if "extension" in report["plan"] else None
+    val, val_gen = load_split(root,"validation",primary_only=extra is None)
     check(set(report["tasks"]).isdisjoint(r["task"] for r in val), "Train/validation issue leakage")
     check_rows(train+val)
     predictions = score_method(models, val)
     metrics = evaluate(val,predictions,intervals=True)
     added = [r for r in train if r["episode"] != "pilot"]+val
     outcome = dict(added=describe(added), train=describe(train), validation=describe(val), all=describe(train+val),
-                   ledger=accounting({**train_gen, **val_gen}), validation_digest=fingerprint(val),
+                   ledger=accounting({**train_gen, **val_gen},extra), validation_digest=fingerprint(val),
                    training_digest=report["samples_digest"], metrics=metrics,
                    legacy_checkpoints={n:sha((PILOT/n).read_bytes()) for n in ("router.json","deltas.json")},
                    new_checkpoints={n:report["artifacts"][n] for n in ("router.json","deltas.json")},
                    latency=report["latency"], primary="expanded_direct", development_only=True,
                    paired_bootstrap_unit="task", paired_bootstrap_draws=5000)
+    if extra is not None:
+        outcome["cohorts"] = {}
+        for name, later in (("original", False),("additional",True)):
+            side = [r for r in val if (r["serial"]>=32) == later]
+            ids = {r["point"] for r in side}
+            sub = {m:{i:v[i] for i in ids} for m,v in predictions.items()}
+            outcome["cohorts"][name] = dict(data=describe(side),metrics=evaluate(side,sub,intervals=True) if side else {})
     files = {"decisions.csv":list(decisions(val,predictions)), "train.csv":list(flat(train)),
              "validation.csv":list(flat(val))}
     if verify:

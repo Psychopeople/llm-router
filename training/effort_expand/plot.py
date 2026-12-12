@@ -10,7 +10,8 @@ from training.effort_pilot.prepare import read, table, check, EFFORTS
 MODELS = dict(low="固定低档", medium="固定中档", high="固定高档", pilot_direct="原版 · 成功率预测",
               expanded_direct="扩容 · 成功率预测", pilot_paired="原版 · 差值预测", expanded_paired="扩容 · 差值预测")
 REPOS = {"pytest-dev__pytest":"pytest", "sympy__sympy":"SymPy", "pydata__xarray":"xarray",
-         "sphinx-doc__sphinx":"Sphinx", "astropy__astropy":"Astropy"}
+         "sphinx-doc__sphinx":"Sphinx", "astropy__astropy":"Astropy",
+         "scikit-learn__scikit-learn":"scikit-learn", "matplotlib__matplotlib":"Matplotlib"}
 FILL = "#EEF6F7"
 
 
@@ -25,7 +26,9 @@ def population(folder):
     data = read(folder/"final_info.json")
     rows = table(folder/"train.csv")+table(folder/"validation.csv")
     check(len(rows) == data["all"]["branches"], "Wrong population")
-    fig, ax = canvas(7.25)
+    names = [k for k in REPOS if any(r["repository"] == k for r in rows)]
+    gap = .48*(len(names)-5)
+    fig, ax = canvas(7.25+gap)
     added = data["added"]
     train, holdout = data["train"], data["validation"]
     title(ax, 1, f"新增 {added['tasks']} 道题，共得到 {added['branches']} 条实测分支",
@@ -34,7 +37,8 @@ def population(folder):
     label(ax, 0, 1.75, "来源仓库", 10, MUTED, bold=True)
     for x, text in ((21,"原训练题"),(32,"新增训练题"),(44,"验证题"),(54,"决策状态"),(68,"分支记录"),(90,"三档结果不同 / 总轮数")):
         label(ax,x,1.75,text,10,MUTED,"center",True)
-    for i, (key, name) in enumerate(REPOS.items()):
+    for i,key in enumerate(names):
+        name = REPOS[key]
         part = [r for r in rows if r["repository"] == key]
         task_counts = [len({r["task"] for r in part if r["split"] == split and (r["stage"]=="pilot")==old})
                        for split, old in (("train",True),("train",False),("validation",False))]
@@ -50,18 +54,18 @@ def population(folder):
         area(ax, 78, y-.058, 11, .116, PALE)
         area(ax, 78, y-.058, 11*distinct/len(rounds), .116, TEAL)
         label(ax, 99, y, f"{distinct} / {len(rounds)}", 10.8, TEAL, "right", True)
-    area(ax, 0, 4.46, 100, .016, PALE)
+    area(ax, 0, 4.46+gap, 100, .016, PALE)
     rpt = added["repeatability"]
-    label(ax, 0, 4.83, f"同一状态重复两轮时，解题结果有多稳定？", 13.2, bold=True)
+    label(ax, 0, 4.83+gap, f"同一状态重复两轮时，解题结果有多稳定？", 13.2, bold=True)
     for x, n, caption, color in ((0,rpt["same_effort_disagreement"],"同档跨轮，结果不同",TEAL),
                                  (35,rpt["other_effort_disagreement"],"同轮跨档，结果不同",ORANGE),
                                  (70,added["discordant"]/added["triples"],"新增轮次中，三档结果有分歧",BLUE)):
-        label(ax, x, 5.34, f"{n:.1%}", 18, color, bold=True)
-        label(ax, x, 5.76, caption, 10.6, INK)
-    area(ax, 0, 6.10, 100, .015, PALE)
-    label(ax, 0, 6.40, f"前两项仅比较重复采样的 {rpt['states']} 个状态。同档跨轮比较 {rpt['comparisons']} 对，"
+        label(ax, x, 5.34+gap, f"{n:.1%}", 18, color, bold=True)
+        label(ax, x, 5.76+gap, caption, 10.6, INK)
+    area(ax, 0, 6.10+gap, 100, .015, PALE)
+    label(ax, 0, 6.40+gap, f"前两项仅比较重复采样的 {rpt['states']} 个状态。同档跨轮比较 {rpt['comparisons']} 对，"
           f"同轮跨档比较 {2*rpt['comparisons']} 对。", 10.4, MUTED)
-    label(ax, 0, 6.80, "一轮包含同一状态下的低、中、高三条分支。重复轮次共享同一输入，不能当作新的独立题目。", 10.4, MUTED)
+    label(ax, 0, 6.80+gap, "一轮包含同一状态下的低、中、高三条分支。重复轮次共享同一输入，不能当作新的独立题目。", 10.4, MUTED)
     return fig
 
 

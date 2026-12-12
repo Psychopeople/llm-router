@@ -20,6 +20,7 @@ from training.effort_pilot.runtime import Router, FEATURES, LEVELS, decide
 
 from .dataset import check_rows, groups, legacy, load_split, weights
 from .design import plan_at
+from .extension import extension_at
 from .metrics import evaluate, repeatability
 
 
@@ -134,16 +135,20 @@ def refit(folder, rows, manifest):
     return report
 
 
-def train(root, folder):
-    new, ledger = load_split(root,"train")
+def train(root, folder, *, primary_only=False):
+    new, ledger = load_split(root,"train",primary_only=primary_only)
     pilot = legacy(root)
     check({r["task"] for r in pilot}.isdisjoint(r["task"] for r in new), "Pilot overlap")
-    return refit(folder,pilot+new,dict(design=fingerprint(plan_at(root)), jobs=fingerprint(ledger)))
+    manifest = dict(design=fingerprint(plan_at(root)), jobs=fingerprint(ledger))
+    if not primary_only and (root/"dataset/extension.json").exists():
+        manifest["extension"] = fingerprint(extension_at(root))
+    return refit(folder,pilot+new,manifest)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--root", type=Path, required=True)
     ap.add_argument("--out_dir", type=Path, required=True)
+    ap.add_argument("--primary-only", action="store_true", help="Fit only the original 32-issue campaign and pilot")
     args = ap.parse_args()
-    train(args.root.resolve(),args.out_dir.resolve())
+    train(args.root.resolve(),args.out_dir.resolve(),primary_only=args.primary_only)
