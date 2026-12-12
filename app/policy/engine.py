@@ -91,6 +91,7 @@ class RoutingEngine:
         policy = self.config.policy
         prev = self.config.by_id.get(state.prev_profile_id)
         target = self.config.by_id[result.chosen_profile]
+        recommendation_reason = result.reason
         direction = "initial"
         if prev is not None:
             if target.tier > prev.tier:
@@ -164,4 +165,5 @@ class RoutingEngine:
             "cooldown_remaining": state.cooldown_remaining, "next_cooldown_remaining": remaining,
             "blocked_by": blocked, "bypassed_by": bypass, "cache_policy_ablated": "no_cache_penalty" in flags,
             "recommended_profile": target.id, "final_profile": result.chosen_profile,
+            "recommendation_reason": recommendation_reason,
         }

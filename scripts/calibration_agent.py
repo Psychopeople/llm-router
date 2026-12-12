@@ -85,6 +85,7 @@ class MeasuredModel:
         row = self.current = {"calibration_id": key, "step": self.step, "attempt": self.attempt,
                               "session": self.session, "outcome": "error"}
         headers = {"X-Session-Id": self.session, "X-Agent-Step": str(self.step),
+                   "X-Agent-Attempt": str(self.attempt),
                    "X-Router-Calibration-Id": key, "X-Router-Ablation": "no_masking,no_handoff,no_slow_path"}
         started = time.monotonic()
         try:

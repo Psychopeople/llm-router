@@ -65,6 +65,14 @@ def calibration_id(request: Request) -> str | None:
     return value if len(value) == 32 and all(c in "0123456789abcdef" for c in value) else None
 
 
+def start_audit(request: Request, **fields) -> AuditRecord:
+    key = calibration_id(request)
+    value = request.headers.get("x-agent-attempt", "")
+    attempt = int(value) if key and len(value) <= 10 and value.isascii() and value.isdigit() else None
+    return AuditRecord(started=request.state.started, calibration_id=key, step_index=step_index(request),
+                       attempt_index=attempt or None, **fields)
+
+
 def create_app(
     config_path: Path | None = None,
     log_path: Path | None = None,
@@ -106,8 +114,7 @@ def create_app(
         ):
             return await http_exception_handler(request, exc)
         if request.url.path in (CHAT, RESPONSES):
-            audit = AuditRecord(started=request.state.started, reason="Invalid model request",
-                                calibration_id=calibration_id(request), step_index=step_index(request))
+            audit = start_audit(request, reason="Invalid model request")
             if isinstance(exc, RequestValidationError) and isinstance(exc.body, dict):
                 model = exc.body.get("model", "auto-router")
                 if isinstance(model, str):
@@ -145,9 +152,10 @@ def create_app(
     async def route(
         engine: RoutingEngine, body: CanonicalRequest, previous: SessionState,
         headers: Mapping[str, str], *, dry_run: bool = False, upstream_base_url: str | None = None,
-        incremental: bool = False,
+        incremental: bool = False, audit: AuditRecord | None = None,
     ) -> tuple[DecisionResult, ProcessedContext]:
         decision = await engine.decide(body, previous, headers, dry_run=dry_run, upstream_base_url=upstream_base_url)
+        context_started = perf_counter()
         prior = engine.config.by_id.get(previous.prev_profile_id)
         chosen = engine.config.by_id[decision.chosen_profile]
         signals = decision.signals
@@ -160,6 +168,16 @@ def create_app(
             masked_until_index=0 if incremental else previous.masked_until_index,
             cache_group_changed=previous_group is not None and chosen.cache_group != previous_group,
         )
+        if audit is not None:
+            audit.context_ms = (perf_counter() - context_started) * 1000
+            details = decision.switch_penalty_details
+            audit.recommended_profile = details["recommended_profile"]
+            audit.recommendation_reason = details["recommendation_reason"]
+            audit.switch_blocked_by = details["blocked_by"]
+            audit.cooldown_remaining = details["cooldown_remaining"]
+            audit.ablations = tuple(decision.ablations)
+            audit.decision_path = decision.decision_path
+            audit.decision_ms = decision.decision_ms
         return decision, context
 
     def routing_input(
@@ -205,10 +223,7 @@ def create_app(
         # Keep the same validated pool and pricing through any concurrent reload.
         engine = app.state.engine
         config = engine.config
-        audit = AuditRecord(
-            started=request.state.started, stream=wire.stream, step_index=step_index(request),
-            experiment_tag=wire.model, calibration_id=calibration_id(request),
-        )
+        audit = start_audit(request, stream=wire.stream, experiment_tag=wire.model)
         try:
             native = isinstance(wire, ResponsesRequest)
             body, session, base_url, incremental = routing_input(wire, request)
@@ -218,8 +233,9 @@ def create_app(
             previous = await request.state.lifetime.enter_async_context(sessions.turn(session))
             audit.session_wait_ms = (perf_counter() - wait_started) * 1000
             decision, context = await route(
-                engine, body, previous, request.headers, upstream_base_url=base_url, incremental=incremental,
+                engine, body, previous, request.headers, upstream_base_url=base_url, incremental=incremental, audit=audit,
             )
+            build_started = perf_counter()
             signals = decision.signals
             profile = config.by_id[decision.chosen_profile]
             if native:
@@ -244,6 +260,7 @@ def create_app(
                 app.state.upstream, profile, payload, responses=upstream_responses,
                 include_usage=config.include_stream_usage, stream=body.stream,
             )
+            audit.request_build_ms = (perf_counter() - build_started) * 1000
             audit.prev_profile = previous.prev_profile_id
             audit.step_index = signals["step_index"]
             if not isinstance(prepared, Response):
@@ -262,8 +279,6 @@ def create_app(
 
         audit.profile = profile.id
         audit.upstream_model = profile.upstream_model
-        audit.decision_path = decision.decision_path
-        audit.decision_ms = decision.decision_ms
         audit.reason = decision.reason
         headers = {
             "X-Routed-Profile": profile.id,
