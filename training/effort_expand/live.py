@@ -17,6 +17,7 @@ from training.effort_pilot.restore import branch_env, isolated, snapshot, state
 from .design import choose, plan_at, point_key
 from .ledger import earlier, guard, settle
 from .preflight import ready
+from .probe_env import workspace, after_clone
 
 
 def prefixes(case, stage):
@@ -151,6 +152,7 @@ def run_points(job, batch, port, case, spec, instance, env, actual, cohort, budg
                 write(target/"evidence.json", evidence)
                 for first in order:
                     with branch_env(env, image, actual, proof["anchor"]) as branch:
+                        after_clone(branch, actual)
                         seen.add(run_arm(job, batch, port, pid, point, spec, msgs, instance,
                                          branch, first, evidence, guard=budget))
                     check(len(seen) == 1, "Unequal request bodies for identical states")
@@ -159,7 +161,7 @@ def run_points(job, batch, port, case, spec, instance, env, actual, cohort, budg
 
 
 def worker(root, name, port):
-    from scripts.calibration_agent import select, workspace
+    from scripts.calibration_agent import select
     job = root/"jobs"/name
     batch = job/"batches"/name
     meta = ready(root, name)
@@ -171,7 +173,7 @@ def worker(root, name, port):
     instance = select(spec)[iid]
     check(sha(instance["problem_statement"].encode()) == meta["issue_digest"], "Issue drift")
     budget = partial(guard, previous=launch["prior"])
-    with workspace(instance, meta["environment"]) as (env, actual):
+    with workspace(root, instance, meta["environment"], meta["image"]) as (env, actual):
         isolated(env, actual["image"])
         points = capture(job, batch, port, case, spec, instance, env, actual, budget)
         run_points(job, batch, port, case, spec, instance, env, actual, points, budget)

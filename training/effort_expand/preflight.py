@@ -10,6 +10,7 @@ import subprocess
 from training.effort_pilot.prepare import check, read, write, sha
 from training.effort_pilot.restore import isolated
 from .design import plan_at, assignment
+from .probe_env import workspace
 
 
 def disk(root):
@@ -40,15 +41,17 @@ def ensure_image(root, case, pull):
 
 
 def preflight(root, case, pull):
-    from scripts.calibration_agent import select, workspace, docker, test_sessions, get_swebench_docker_image_name
+    from scripts.calibration_agent import select, docker, test_sessions, get_swebench_docker_image_name
     folder = root / "checks" / case["job"]
     folder.mkdir(exist_ok=True, parents=True)
-    check(not any(folder.iterdir()), "Preserve and review the previous preflight first")
+    check({p.name for p in folder.iterdir()} <= {"pull.json"}, "Preserve and review the previous preflight first")
     image = ensure_image(root, case, pull)
+    if (folder/"pull.json").exists():
+        check(read(folder/"pull.json") == dict(name=case["image"], identity=image), "Different downloaded image")
     iid = case["iid"]
     instance = select(dict(cases=[iid]))[iid]
     check(get_swebench_docker_image_name(instance).removeprefix("docker.io/") == case["image"], "Wrong runner image")
-    with workspace(instance, None) as (env, actual):
+    with workspace(root, instance, None, image) as (env, actual):
         isolated(env, image)
         for f in case["public_files"]:
             if docker(env, "git", "ls-files", "--", f).stdout.strip() == f:
