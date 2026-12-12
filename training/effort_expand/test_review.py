@@ -49,3 +49,15 @@ def test_do_not_convert_other_errors(tmp_path,src,dst):
 def test_exceptions_are_scoped(tmp_path,parts):
     with pytest.raises(ValueError):
         review(tmp_path,**parts)
+
+
+def test_outer_traceback_required_for_truncated_node_ids(tmp_path):
+    case = OUTPUT.replace(" - AssertionError: assert 1 == 2","")
+    trace = "_____ test_bad _____\nE    AssertionError: assert 1 == 2\n/testbed/testing/test_one.py:98: AssertionError\n"
+    good = case.replace("---- Captured stdout call",trace+"---- Captured stdout call")
+    assert review(tmp_path,good)["outer_failed"] == 1
+    for wrong in (case, good.replace("_____ test_bad", "_____ test_ok"),
+                  good.replace("test_one.py:98", "test_two.py:98"),
+                  case.replace("rootdir: /tmp",trace+"rootdir: /tmp")):
+        with pytest.raises(ValueError):
+            review(tmp_path,wrong)

@@ -6,13 +6,31 @@ import re
 from training.effort_pilot.prepare import check, sha
 
 
+def assertion_shown(node, message, outer):
+    if message:
+        return "AssertionError" in message or message.startswith("assert ")
+    # Pytest drops the entire suffix for long node IDs. Bind the original outer traceback,
+    # stopping before captured stdout so nested self-test assertions cannot satisfy this check.
+    path, _, test = node.partition("::")
+    test = test.split("::")[-1]
+    if not path.startswith("testing/") or not test:
+        return False
+    lines = outer.split("Captured stdout",1)[0]
+    header = re.search(r"^_+ "+re.escape(test)+r" _+$",lines,re.M)
+    if not header:
+        return False
+    block = re.split(r"^_+ .+ _+$",lines[header.end():],maxsplit=1,flags=re.M)[0]
+    return bool(re.search(r"^E\s+AssertionError:",block,re.M)
+                and re.search(r"^(?:/testbed/)?"+re.escape(path)+r":\d+: AssertionError$",block,re.M))
+
+
 def nested_pytest(directory, summary, report, iid):
     """Keep the actual official negative label. Never resolve missing outcomes or other warnings."""
     check(iid.startswith("pytest-dev__pytest-") and summary["failure_reasons"] == {iid:"no_tests_collected"}
           and not report["resolved"] and not report["infra_failure"], "Not a pytest self-test warning")
     test = (directory/"test_output.txt").read_bytes()
     run = (directory/"run_instance.log").read_bytes()
-    text = test.decode(errors="replace")
+    text = test.decode(errors="replace").replace("\r\n","\n")
     warning = re.compile(r"no tests ran|collected 0 items")
     sessions = list(re.finditer(r"^=+ test session starts =+", text, re.M))
     summaries = list(re.finditer(r"^=+ short test summary info =+", text, re.M))
@@ -36,7 +54,7 @@ def nested_pytest(directory, summary, report, iid):
     stats = report["tests_status"]
     official = set(stats["FAIL_TO_PASS"]["failure"]+stats["PASS_TO_PASS"]["failure"])
     check(official and {n for n,_ in failed} == official and len(failed) == int(counts[1].split()[0])
-          and all("AssertionError" in message or message.startswith("assert ") for _, message in failed)
+          and all(assertion_shown(n,message,outer) for n,message in failed)
           and all(re.search(r"^PASSED "+re.escape(n)+r"(?:\s|$)",final,re.M)
                   for name in ("FAIL_TO_PASS","PASS_TO_PASS") for n in stats[name]["success"]),
           "Missing individual official test evidence")
