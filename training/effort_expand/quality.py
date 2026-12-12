@@ -1,0 +1,80 @@
+"""Verify the deidentified anchor receipts separately from intervention labels and scoring."""
+from __future__ import annotations
+
+from collections import Counter
+from pathlib import Path
+import argparse
+
+from training.effort_pilot.prepare import check, fingerprint, read, write
+from training.effort_pilot.export import recost
+from .dataset import load_split, legacy
+
+
+def count_errors(bad):
+    return dict(exceptions=len(bad), timeouts=sum(e["timeout_seconds"] is not None for e in bad))
+
+
+def quality(root):
+    diagnostics = []
+    used = {r["request"] for s in legacy(root) for r in s["receipts"]}
+    calls, echoes, anchors = [], [], []
+    sessions = Counter()
+    anchor_problems, tool_problems, affected, trials = [], [], set(), []
+    for part in ("train","validation"):
+        data, ledger = load_split(root,part)
+        for name, gen in sorted(ledger.items()):
+            context = read(root/"dataset/diagnostics"/part/(name+".json"))
+            check(context["job"] == name and context["digest"] == read(root/"dataset"/part/(name+".json"))["digest"],
+                  "Different diagnostic input")
+            diagnostics.append(context)
+            trunk = context["anchor"]
+            check(len(trunk) == gen["anchor"]["calls"] == context["end"]["steps"]
+                  and all(a["status"] == 200 and a["target"] == "medium" and a["reported_effort"] in (None,"medium")
+                          and abs(recost(a)-a["estimate"]) < 1e-10 for a in trunk)
+                  and abs(sum(a["estimate"] for a in trunk)-gen["anchor"]["usd"]) < 1e-10, "Anchor error")
+            anchors.extend(trunk)
+            calls.extend(trunk)
+            check({a["key"] for a in context["exceptions"]} <= {a["request"] for a in trunk},
+                  "Unbound anchor exception")
+            anchor_problems.extend(context["exceptions"])
+            sessions[context["end"]["status"]] += 1
+            samples = [r for r in data if r["episode"] == name]
+            check({r["point"]+"/"+r["effort"] for r in samples} == context["arms"].keys(), "Arm count differs")
+            for row in samples:
+                key = row["point"]+"/"+row["effort"]
+                info = context["arms"][key]
+                calls.extend(row["receipts"])
+                trials.append(info["seconds"])
+                check({a["key"] for a in info["exceptions"]} <= {a["request"] for a in row["receipts"]},
+                      "Unbound tool exception")
+                tool_problems.extend(info["exceptions"])
+                if info["exceptions"]:
+                    affected.add(key)
+    for a in calls:
+        check(a["request"] not in used, "Reused request across branches or tasks")
+        used.add(a["request"])
+        echoes.append(a["reported_effort"] == a["target"])
+    return dict(digest=fingerprint(diagnostics), calls=len(calls), estimates=sum(a["estimate"] for a in calls),
+                model_counts=dict(Counter(str(a["reported_model"]) for a in calls)),
+                echoes=sum(echoes), attempts=dict(Counter(a["target"] for a in calls)),
+                anchors=len(anchors), episode_status=dict(sessions), anchor_tools=count_errors(anchor_problems),
+                branch_tools=count_errors(tool_problems), branches_affected=len(affected),
+                branch_seconds=sum(trials), trials=len(trials))
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--root", type=Path, required=True)
+    p.add_argument("--out_dir", type=Path, required=True)
+    p.add_argument("--verify", action="store_true")
+    args = p.parse_args()
+    summary = quality(args.root)
+    ledger = read(args.out_dir/"final_info.json")["ledger"]["total"]
+    check(summary["calls"] == ledger["calls"] and abs(summary["estimates"]-ledger["usd"]) < 1e-8,
+          "Disagreement between generation and diagnostic ledgers")
+    file = args.out_dir/"quality.json"
+    if args.verify:
+        check(read(file) == summary,"Changed diagnostic results")
+    else:
+        write(file,summary)
+    print("VERIFIED RECEIPTS",summary)
