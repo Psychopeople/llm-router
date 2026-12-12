@@ -65,7 +65,7 @@ def plan_at(root):
 
 
 def assignment(candidate, slot):
-    check(1 <= slot <= 8 and (candidate["position"] == slot or candidate["planned"] == "reserve"), "Unknown slot")
+    check(1 <= slot <= candidate.get("slots",8) and (candidate["position"] == slot or candidate["planned"] == "reserve"), "Unknown slot")
     g = candidate["pool"]
     k = (g-1)*8+slot-1
     return dict(**candidate, slot=slot, serial=k, split="validation" if slot in (3, 6) else "train",
@@ -77,23 +77,24 @@ def point_key(job, stage, repeat):
     return job + {"early":"A", "later":"B"}[stage] + str(repeat)
 
 
-def choose(history, earlier):
+def choose(history, earlier, window=(2,4,7)):
     """Stop at the first qualifying state. No next-step action or outcome can affect selection."""
     n = len(history)
-    if n == 2 and not earlier:
+    start, minimum, cutoff = window
+    if n == start and not earlier:
         return "early", "initial_context"
-    if n < 4 or not earlier:
+    if n < minimum or not earlier:
         return None
     h = history[-1]
     if h["tests"] == "failed" or h["kind"] == "test_failure":
         return "later", "failed_check"
     if h["exit_code"] != 0:
         return "later", "nonzero_action"
-    if any(x["changed"] for x in history[2:]):
+    if any(x["changed"] for x in history[start:]):
         return "later", "workspace_changed"
     if h["checks"]:
         return "later", "public_check"
-    if n >= 7:
+    if n >= cutoff:
         return "later", "extended_search"
     return None
 

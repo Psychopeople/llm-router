@@ -7,7 +7,7 @@ from pathlib import Path
 
 from training.effort_pilot.prepare import check, fingerprint, read, write
 from training.effort_pilot.restore import cmd
-from .design import plan_at
+from .extension import for_job
 from .ledger import audit
 from .preflight import disk, inspect_image, ready
 from .score import export
@@ -24,7 +24,7 @@ def validate_owned(image, identity, inventory, receipt):
 
 
 def retire(root, name):
-    check(name in plan_at(root)["cases"], "Unexpected job name")
+    check(name in for_job(root,name)["cases"], "Unexpected job name")
     folder = root/"checks"/name
     if (folder/"retired.json").exists():
         print("ALREADY RETIRED", name, flush=True)

@@ -16,3 +16,16 @@ Treat isolated states as correlated observations. No claims of full-trajectory s
 Cap estimates on all new model calls, including anchors, at USD 3, stopping USD 0.10 early or at 5,000 calls.
 This is a measured-token estimate using the calibration tariff. No access to invoice or service billing logs.
 Preflight amendment before any generation: replace nested pytest self-test with test_mark_expression.py.
+
+Conditional extension, frozen during primary collection before opening any validation outcomes.
+Motivation: only 1 of the first 18 new training triples had divergent outcomes. Initial snapshots are early.
+Use new scikit-learn and Matplotlib tasks to test transfer after more actions. Queue in extension.py.
+Select by descending issue number with public descriptions of at least 1000 characters. Do not use patches.
+Supplemental states occur after action 6 and the first qualifying action in 9..12. Preserve earlier submissions.
+Use six slots per repository if both 1800 calls and USD 1.08 of headroom remain. Otherwise use four per
+repository if both 1200 calls and USD 0.72 of headroom remain, else stop at the original 32.
+All totals include the original 32, reserve USD 0.10 and never raise the original thresholds.
+Use held-out positions 3 and 6 within the active prefix. No rerunning valid failures or choosing by grade.
+Keep the original 32-task experiment separately. Freeze both fits before examining any validation decisions.
+This is a later development addition. Domain and window change together, so avoid attributing any
+contrast solely to the step number. No threshold or model tuning on validation.

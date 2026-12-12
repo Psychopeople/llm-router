@@ -9,7 +9,8 @@ import subprocess
 
 from training.effort_pilot.prepare import check, read, write, sha
 from training.effort_pilot.restore import isolated
-from .design import plan_at, assignment
+from .design import assignment
+from .extension import for_job
 from .probe_env import workspace
 
 
@@ -72,7 +73,7 @@ def preflight(root, case, pull):
 
 def ready(root, name):
     case = read(root/"checks"/name/"ready.json")
-    plan = plan_at(root)
+    plan = for_job(root,name)
     check(case["case"] == assignment(plan["cases"][name], case["case"]["slot"]), "Slot or assignment drift")
     check(case["image"] == inspect_image(case["case"]["image"]) == case["environment"]["image"], "Pinned image missing")
     return case
@@ -85,10 +86,9 @@ def main():
     ap.add_argument("--cases", nargs="+", required=True)
     ap.add_argument("--pull", action="store_true")
     args = ap.parse_args()
-    plan = plan_at(args.root)
     for pair in args.cases:
         key, _, replacement = pair.partition("/")
-        row = plan["cases"][key]
+        row = for_job(args.root,key)["cases"][key]
         slot = int(replacement or row["position"])
         c = assignment(row, slot)
         receipt = args.root / "checks" / key / "ready.json"

@@ -8,7 +8,7 @@ import re
 
 from training.effort_pilot.export import TOKENS
 from training.effort_pilot.prepare import check, read, rows, write, fingerprint
-from .design import plan_at
+from .extension import for_job
 from .ledger import audit
 from .score import export
 
@@ -75,9 +75,8 @@ def main():
     ap.add_argument("--jobs", nargs="+", required=True)
     args = ap.parse_args()
     root = args.root.resolve()
-    plan = plan_at(root)
     for name in args.jobs:
-        check(name in plan["cases"], "Job outside the plan")
+        check(name in for_job(root,name)["cases"], "Job outside the plan")
         data = companion(root,name)
         part = read(root/"jobs"/name/"generated.json")["case"]["split"]
         folder = root/"dataset/diagnostics"/part

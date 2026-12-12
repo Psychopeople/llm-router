@@ -14,7 +14,8 @@ import subprocess
 from training.effort_pilot.collect import run_arm, session
 from training.effort_pilot.prepare import EFFORTS, check, features, fingerprint, prefix_sha, read, rows, sha, write
 from training.effort_pilot.restore import branch_env, isolated, snapshot, state
-from .design import choose, plan_at, point_key
+from .design import choose, point_key
+from .extension import for_job
 from .ledger import earlier, guard, settle
 from .preflight import ready
 from .probe_env import workspace, after_clone
@@ -96,7 +97,7 @@ def capture(job, batch, port, case, spec, instance, env, actual, budget):
         def step(self):
             observations = super().step()
             history = rows(target/"progress.jsonl")
-            choice = choose(history, bool(cohort))
+            choice = choose(history, bool(cohort), case.get("window",(2,4,7)))
             if choice:
                 stage, reason = choice
                 cohort.update(freeze(job, batch, case, spec, stage, reason, env, actual,
@@ -124,7 +125,7 @@ def validate_capture(job, spec, stage, actual, case, cohort):
     meter = {r["calibration_id"]:r for r in rows(job/"batches"/job.name/"routing.jsonl")}
     check(validate_history(msgs, history, actions, calls, meter, session(job, "trunk", "medium")) == proof["steps"]
           and fingerprint([msgs, spec, history, actions]) == proof["input_digest"] == meta["input_digest"]
-          and choose(history, stage == "later") == (stage, meta["stratum"])
+          and choose(history, stage == "later", case.get("window",(2,4,7))) == (stage, meta["stratum"])
           and meta["features"] == features(history, actions, meter[history[-1]["calibration_id"]])
           and meta["version"] == history[-1]["version"] == proof["anchor"]["version"]
           and meta["prefix_sha256"] == prefix_sha(msgs) and meta["instance_id"] == case["iid"]
@@ -185,7 +186,7 @@ def launch(args, name):
     from scripts import run_swebench_suite as suite
     from scripts.run_calibration import plan_for, worker_env
     root = args.root
-    plan = plan_at(root)
+    plan = for_job(root,name)
     check(name in plan["cases"] and args.swe and args.swe.is_file(), "Unknown case or missing interpreter")
     with (root/"collect.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -248,5 +249,5 @@ if __name__ == "__main__":
     if args.launch:
         launch(args, args.launch)
     else:
-        check(args.worker in plan_at(args.root)["cases"], "Unknown worker")
+        check(args.worker in for_job(args.root,args.worker)["cases"], "Unknown worker")
         worker(args.root, args.worker, args.port)

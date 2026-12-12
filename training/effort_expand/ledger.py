@@ -8,7 +8,8 @@ import shutil
 from training.effort_pilot.collect import session
 from training.effort_pilot.export import assemble_points, recost
 from training.effort_pilot.prepare import check, fingerprint, read, rows, write
-from .design import CALL_LIMIT, COST_LIMIT, RESERVE, plan_at, assignment
+from .design import CALL_LIMIT, COST_LIMIT, RESERVE, assignment
+from .extension import for_job
 
 
 def attempts(job):
@@ -50,7 +51,7 @@ def earlier(root, current, case):
 def audit(job):
     """Reconcile the trunk, each arm, every wire receipt, and the gateway ledger before labels."""
     root = job.parents[1]
-    plan = plan_at(root)
+    plan = for_job(root,job.name)
     spec = read(job/"manifest.json")
     launch = read(job/"launch.json")
     case = launch["case"]

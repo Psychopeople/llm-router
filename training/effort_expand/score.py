@@ -8,7 +8,7 @@ from pathlib import Path
 from training.effort_pilot.export import assemble_points
 from training.effort_pilot.grade import grade_points
 from training.effort_pilot.prepare import check, fingerprint, read, write
-from .design import plan_at
+from .extension import for_job
 from .ledger import audit
 from .live import validate_capture
 from .preflight import ready
@@ -28,7 +28,7 @@ def export(job, cohort, generation):
 
 
 def score(root, name):
-    check(name in plan_at(root)["cases"], "Unknown job")
+    check(name in for_job(root,name)["cases"], "Unknown job")
     job = root/"jobs"/name
     generation = read(job/"generated.json")
     check(generation == audit(job), "Incomplete or changed generation")
