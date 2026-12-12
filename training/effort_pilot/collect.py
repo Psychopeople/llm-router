@@ -34,7 +34,7 @@ def expected_effort(point, first, step):
     return first if step == point["request"] else "medium"
 
 
-def run_arm(root, batch, port, pid, point, spec, msgs, instance, env, first, proof):
+def run_arm(root, batch, port, pid, point, spec, msgs, instance, env, first, proof, *, guard=spend_guard):
     from scripts.calibration_agent import make_model, MeasuredAgent
     iid = point["instance_id"]
     folder = root / "results" / pid / first
@@ -58,7 +58,7 @@ def run_arm(root, batch, port, pid, point, spec, msgs, instance, env, first, pro
                 self.cost = limits["cost_limit"] - remaining["estimated_usd"]
                 self._start_time = time.time() - (limits["wall_time_limit_seconds"] - remaining["seconds"])
             self.model.config.model_name = expected_effort(point, first, self.model.step)
-            spend_guard(root)
+            guard(root)
             return super().query()
 
     agent = Resume(model, env, system_template=spec["system"] + spec["action"]["native"],

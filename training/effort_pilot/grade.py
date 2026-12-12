@@ -32,9 +32,12 @@ def report_for(arm, run_id, iid, digest):
 
 
 def grade(root, pids):
+    grade_points(root, cohort_at(root), pids)
+
+
+def grade_points(root, cohort, pids):
     from scripts import run_swebench_suite as suite
     from scripts.run_calibration import worker_env
-    cohort = cohort_at(root)
     groups = {}
     for pid in pids:
         p = cohort[pid]

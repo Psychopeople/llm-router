@@ -22,7 +22,11 @@ def recost(r):
 
 
 def assemble(root, ids, need_labels=True):
-    cohort = cohort_at(root)
+    return assemble_points(root, cohort_at(root), ids, need_labels)
+
+
+def assemble_points(root, cohort, ids, need_labels=True):
+    """Audit a bound cohort. The pilot CLI always uses the pinned six-task cohort."""
     batch_logs, unique, output = {}, set(), []
     for pid in sorted(ids):
         p = cohort[pid]
