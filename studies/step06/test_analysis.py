@@ -36,6 +36,15 @@ def test_preview_followed_by_edit_does_not_authorize_auto_submit():
     assert "strict_preview" not in stats and "after_pass_stable" not in stats
 
 
+def test_prior_pattern_keeps_the_double_read_separate_from_pure_exports():
+    r = record("check", "other", "preview", "submit")
+    r["calls"][2]["same_seen"] = 2
+    result = summarize([annotate(r)])["tags"]
+    assert result["prior_pattern"]["calls"] == 3
+    assert result["prior_read"]["calls"] == result["same_preview"]["calls"] == 1
+    assert "prefetch" not in result
+
+
 def test_missing_or_combined_export_does_not_create_savings():
     a = record("other", "preview", "submit")
     b = record("export", uid="u2")

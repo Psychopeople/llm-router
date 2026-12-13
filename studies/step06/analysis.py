@@ -61,6 +61,9 @@ def annotate(run):
                 flags.add("no_matching_read")
         if preview(c):
             flags.add("preview")
+            if (i and c["visible_patch"] and c.get("same_seen") == calls[i-1]["step"]
+                    and c["action"] == "preview" and not c.get("changed")):
+                flags.add("same_preview")
             if i and export(calls[i-1]):
                 flags.add("prefetch")
                 if first_pair is None:
@@ -107,6 +110,11 @@ def annotate(run):
                 if j == 1:
                     marks.add("strict_preview")
             c["flags"] = sorted(set(c["flags"]) | marks)
+    if (start is not None and final_edit <= start and len(result)-start == 4
+            and preview(calls[-2]) and calls[-1].get("submitted")):
+        for c in result[-3:]:
+            c["flags"].append("prior_pattern")
+        result[-2]["flags"].append("prior_read")
     return dict(run, calls=result)
 
 
@@ -199,6 +207,7 @@ def analyze(data):
     full = cohorts["main"] + cohorts["supplement"]
     selector = {k: summarize(v) for k, v in cohorts.items()}
     selector["full"] = summarize(full)
+    selector["prior60"] = summarize([r for r in full if r["group"].startswith(("v2-", "c-"))])
     return runs, dict(cohorts=selector, arms={k: summarize(v) for k, v in series.items()},
                       sensitivity=sensitivity(cohorts["main"]), legacy=describe_legacy(data),
                       calibration=data["calibration"], drafts=data["drafts"])
