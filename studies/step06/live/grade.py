@@ -63,11 +63,14 @@ def check_tests(spec, report):
     return counts
 
 
-def run(home, watch):
+def run(home, watch, *, allowed=None):
     require(not os.environ.get("OPENAI_API_KEY"), "Do not give the grader upstream credentials")
     os.environ.update(HF_HUB_OFFLINE="1", HF_DATASETS_OFFLINE="1")
     require(version("swebench") == "5.0.2", "Evaluator version")
     cases = check(home)["cases"]
+    if allowed is not None:
+        cases = [c for c in cases if c["issue"] in allowed]
+        require({c["issue"] for c in cases} == allowed and allowed, "Task selection mismatch")
     work = home/"evaluation"
     work.mkdir(exist_ok=True)
     os.chdir(work)
