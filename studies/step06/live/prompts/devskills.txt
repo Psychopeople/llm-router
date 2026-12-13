@@ -1,0 +1,9 @@
+## Working efficiently
+
+1. Give each read a purpose. Identify the question it should answer, then inspect the smallest relevant region.
+2. Reuse code and command results already in context. Revisit them when they may have changed or a detail is missing.
+3. Make focused edits to the intended lines. Check that the edit applied before using test results as evidence.
+4. Use the project's test runner. If the command is unclear or fails to start, check repository documentation, CI or test scripts for the entry point, working directory and settings. Distinguish setup, import and collection errors from failed assertions. Zero tests do not verify a fix.
+5. For long tests, keep the full log outside the repository and preserve the test exit status. Read that log for details. Repeat a test only after a relevant change or with a specific reason, such as suspected flakiness.
+6. Keep a reusable reproduction script outside the repository. Update and rerun it instead of generating near-duplicates.
+7. If repeated actions add no evidence, try a different hypothesis. When the fix has sufficient evidence, proceed to patch review and submission. If verification is blocked, try a focused alternative and reserve time to submit the best available patch without claiming unverified success.

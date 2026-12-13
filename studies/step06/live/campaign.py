@@ -42,6 +42,8 @@ def validate(side, manifest, schedule, indices, baseline):
     if not historical:
         required = ("design.py", "experiment.py", "__init__.py", "review.py", "search.py", "plan.json",
                     "prompting.py", "prompts/swebench.yaml")
+        if manifest.get("prompt_profile") == "official-devskills":
+            required += ("prompts/devskills.txt",)
         require({"live/" + f for f in required} <= files, "Incomplete release")
     return cases
 

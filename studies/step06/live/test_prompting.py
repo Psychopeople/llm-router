@@ -1,5 +1,6 @@
 """No Docker or model required. Capture exactly what episode hands to mini-swe-agent."""
 from contextlib import nullcontext
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -8,7 +9,8 @@ import yaml
 
 from ..observations import digest, read
 from . import prompting, review
-from .audit import verify_task
+from .audit import fingerprint, verify_task
+from .campaign import validate as validate_release
 from .design import ARMS
 from .experiment import episode
 
@@ -45,6 +47,43 @@ def test_official_prompt_is_offline_and_uses_single_action(baseline):
     for key in ("system", "task", "prompt_sha256"):
         with pytest.raises(ValueError, match="Prompt changed"):
             prompting.validate(dict(plan, **{key: plan[key]+"x"}))
+
+
+def test_devskills_only_changes_system_advice(baseline):
+    plain = prompting.configure(baseline, "official")
+    plan = prompting.configure(baseline, prompting.DEFAULT)
+    assert prompting.validate(plan) == "official-devskills"
+    assert plan["prompt_sha256"] != plain["prompt_sha256"]
+    assert plan["system"].startswith(plain["system"])
+    assert {k for k in plan if plan[k] != plain[k]} == {"system", "prompt_profile", "prompt_sha256"}
+    lines = plan["system"].splitlines()
+    advice = [line for line in lines if line[:1].isdigit()]
+    assert [line[:3] for line in advice] == [f"{i}. " for i in range(1, 8)]
+    assert "project's test runner" in advice[3] and "Zero tests" in advice[3]
+    assert "exit status" in advice[4] and "log" in advice[4]
+    assert "patch review" in advice[6]
+    assert "pytest" not in plan["system"] and "{{" not in plan["system"]
+    with pytest.raises(ValueError):
+        prompting.validate(dict(plan, prompt_profile="official"))
+
+
+def test_distributed_release_pins_both_prompt_files(tmp_path, baseline):
+    plan = prompting.configure(baseline, "official-devskills")
+    for name, item in (("manifest", plan), ("versions", {}), ("probe", {"ok": True})):
+        (tmp_path / (name + ".json")).write_text(json.dumps(item), encoding="utf8")
+    live = Path(__file__).parent
+    names = ("design.py", "experiment.py", "__init__.py", "review.py", "search.py", "plan.json",
+             "prompting.py", "prompts/swebench.yaml", "prompts/devskills.txt")
+    rows = [f"{fingerprint(live / name)}  live/{name}\n" for name in names]
+    release = tmp_path / "frozen.sha256"
+    release.write_text("".join(rows), encoding="utf8")
+    assert validate_release(tmp_path, plan, [], [], tmp_path) == []
+    release.write_text("".join(rows[:-1]), encoding="utf8")
+    with pytest.raises(ValueError, match="Incomplete release"):
+        validate_release(tmp_path, plan, [], [], tmp_path)
+    release.write_text("".join(rows[:-1]) + "0" * 64 + "  live/prompts/devskills.txt\n", encoding="utf8")
+    with pytest.raises(ValueError, match="Changed protocol"):
+        validate_release(tmp_path, plan, [], [], tmp_path)
 
 
 @pytest.mark.parametrize("profile", prompting.PROFILES)

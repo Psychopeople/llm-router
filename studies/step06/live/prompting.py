@@ -8,8 +8,8 @@ import yaml
 
 
 ASSETS = Path(__file__).with_name("prompts")
-PROFILES = ("legacy", "auto-tests", "official")
-DEFAULT = "official"
+PROFILES = ("legacy", "auto-tests", "official", "official-devskills")
+DEFAULT = "official-devskills"
 # Fingerprint shared by both original Step 06 cohorts, before profile metadata existed.
 LEGACY_SHA256 = "0a0caba9f6976778445e7f426e8c752263318bcbeb5062eca158345e2a9eeb7b"
 
@@ -39,6 +39,12 @@ def configure(base, profile):
     else:
         agent = yaml.safe_load((ASSETS / "swebench.yaml").read_text(encoding="utf8"))
         plan = dict(base, system=agent["system_template"], task=agent["instance_template"])
+        if profile == "official-devskills":
+            # Hu et al., Appendix A.4.2. Keep the behavior advice separate from the issue and action protocol.
+            skills = (ASSETS / "devskills.txt").read_text(encoding="utf8").strip()
+            if not skills:
+                raise ValueError("Empty DevSkills prompt")
+            plan["system"] += "\n" + skills + "\n\n"
     plan["prompt_profile"] = profile
     plan["prompt_sha256"] = fingerprint(plan, plan["task"])
     return plan
