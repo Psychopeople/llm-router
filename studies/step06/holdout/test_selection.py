@@ -1,3 +1,4 @@
+import csv
 import json
 from collections import Counter
 from pathlib import Path
@@ -19,5 +20,7 @@ def test_split_disjoint_balanced():
         group = [x for x in spec["cases"] if x["issue"].startswith(repo+"__")]
         for j in range(4):
             assert Counter(x["order"][j] for x in group) == {arm:len(group)//4 for arm in ORDER[0]}
-    subset = {x["issue"]: x for x in spec["cases"]}
-    assert select(subset, set(spec["excluded"])) == spec["cases"]
+    with (folder/"population.csv").open(encoding="utf8", newline="") as f:
+        inventory = {x["issue"]: x for x in csv.DictReader(f)}
+    assert len(inventory) == 500 and set(spec["excluded"]) <= inventory.keys()
+    assert select(inventory, set(spec["excluded"])) == spec["cases"]
