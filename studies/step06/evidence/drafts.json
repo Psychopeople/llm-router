@@ -1,0 +1,88 @@
+[
+  {
+    "tag": "lean/control",
+    "resolved": false,
+    "exit_code": 1,
+    "regressions": [],
+    "fixed": 0,
+    "kept": 74,
+    "output_sha256": "061828887d7508159574d3b3bba07b8f2d5eecb531fc32d0050c6d00e93857f0"
+  },
+  {
+    "tag": "mapped/control",
+    "resolved": true,
+    "exit_code": 0,
+    "regressions": [],
+    "fixed": 1,
+    "kept": 74,
+    "output_sha256": "000dc0b6fcef729220a049048eefa993428d3ea6d4c2f1bc8e1bbc569d9d1ea2"
+  },
+  {
+    "tag": "mapped/final",
+    "patch_sha256": "d0c8e315d58b5478c6a44766b4c8201073d35da65e3671acb521a405a3744473",
+    "suite": "c07bd56e771ffd2f3532efefd62fc99c4f435a661c07798fa36c046dc56d75ee",
+    "image": "sha256:30d33734839d5f49cb85de2ef78d99a2c8869693b72c9abeb4d999bf1ffc830f",
+    "network": "bridge",
+    "resolved": true,
+    "exit_code": 0,
+    "regressions": [],
+    "fixed": 1,
+    "kept": 74,
+    "output_sha256": "515bd0898bab5ab57bff0ff8f82f4907bf08458191484e9898f59593e07f4451"
+  },
+  {
+    "tag": "lean/final",
+    "patch_sha256": "1d40096b878f1e5a697657ae0aa393982f92006350641be81e54c953c7d8a823",
+    "suite": "c07bd56e771ffd2f3532efefd62fc99c4f435a661c07798fa36c046dc56d75ee",
+    "image": "sha256:30d33734839d5f49cb85de2ef78d99a2c8869693b72c9abeb4d999bf1ffc830f",
+    "network": "bridge",
+    "resolved": false,
+    "exit_code": 1,
+    "regressions": [],
+    "fixed": 0,
+    "kept": 74,
+    "output_sha256": "6b34980d7af0728e56dc2fc4a2c3f3eb69762ea4c85aaac31f859205f42906ab"
+  },
+  {
+    "tag": "mapped/18",
+    "patch_sha256": "9543d308e9e4beef9a44b6b1ec748bed71bff522ef64254db3d7f3dcb69a4f99",
+    "suite": "c07bd56e771ffd2f3532efefd62fc99c4f435a661c07798fa36c046dc56d75ee",
+    "image": "sha256:30d33734839d5f49cb85de2ef78d99a2c8869693b72c9abeb4d999bf1ffc830f",
+    "network": "bridge",
+    "resolved": false,
+    "exit_code": 1,
+    "regressions": [
+      "tests/test_build_latex.py::test_latex_table_longtable",
+      "tests/test_build_latex.py::test_latex_table_tabulars"
+    ],
+    "fixed": 0,
+    "kept": 72,
+    "output_sha256": "e23ab5e2fdfdef25c59e86e32e8c28e875d52973856b8f37c17e7def26583a03"
+  },
+  {
+    "tag": "mapped/24",
+    "patch_sha256": "74ad7cb715dafc0433b96b2c522f7e7a3ff286262abafd18aa4a8cd0eaeae855",
+    "suite": "c07bd56e771ffd2f3532efefd62fc99c4f435a661c07798fa36c046dc56d75ee",
+    "image": "sha256:30d33734839d5f49cb85de2ef78d99a2c8869693b72c9abeb4d999bf1ffc830f",
+    "network": "bridge",
+    "resolved": false,
+    "exit_code": 1,
+    "regressions": [],
+    "fixed": 0,
+    "kept": 74,
+    "output_sha256": "967a028afe32c853cdbc7904b5a804116db67f23e24aed0b521e7226adf8bf1c"
+  },
+  {
+    "tag": "lean/20",
+    "patch_sha256": "ddda73b1fdb7a23215f600986c670e258d21cd599e9a02c0cc7fbdec76badb74",
+    "suite": "c07bd56e771ffd2f3532efefd62fc99c4f435a661c07798fa36c046dc56d75ee",
+    "image": "sha256:30d33734839d5f49cb85de2ef78d99a2c8869693b72c9abeb4d999bf1ffc830f",
+    "network": "bridge",
+    "resolved": false,
+    "exit_code": 1,
+    "regressions": [],
+    "fixed": 0,
+    "kept": 74,
+    "output_sha256": "26fd91db75a4fe2b4f309293fbda8f3ee2894a88d819cdbf7f09e0f4a7be50a6"
+  }
+]
