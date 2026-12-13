@@ -35,6 +35,7 @@
 ```sh
 python -m studies.step06.wide.audit experiments/step06-wide-20261213T1143Z/snapshots NEW_OUTPUT
 python -m studies.step06.wide.compare NEW_OUTPUT/episodes.csv
+python -m studies.step06.wide.view NEW_OUTPUT
 python -m studies.step06.wide.compare --pilot studies/step06/native/episodes.csv
 python -m pytest -q studies/step06
 ```
