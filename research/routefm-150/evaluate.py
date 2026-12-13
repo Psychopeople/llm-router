@@ -1,5 +1,5 @@
 """Separate frozen support, prediction and evaluation phases for paired RouteFM replay."""
-import argparse, csv, hashlib, json
+import argparse, csv, hashlib, json, runpy
 from pathlib import Path
 import numpy as np
 
@@ -91,5 +91,8 @@ if __name__=="__main__":
     p.add_argument("mode",choices=["freeze","results"])
     p.add_argument("--issues",type=Path)
     a=p.parse_args()
+    pairs,_=runpy.run_path(str(root/"audit.py"))["audit"]()
+    if pairs["profile"]!=100 or (a.mode=="results" and pairs["test"]!=50):
+        raise SystemExit("Incomplete paired data. Do not publish aggregate results.")
     if a.mode=="freeze":freeze(a.issues)
     else:results()
