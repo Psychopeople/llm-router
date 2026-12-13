@@ -106,3 +106,10 @@ class MyRouter:
 | `suspected_test_failure` | 错误历史中的候选失败，包括管道或复合命令输出的失败摘要。只有满足验证条件才写 `test_failure` |
 
 同版本同命令连续得到相同结果时，忽略测试计时变化并标记停滞。重复失败对应 `repeated_failure`，`steps_without_progress` 从第二次起递增。若只有部分命令仍保有已验证的通过结论，汇总为 `partial`。已有可信失败时仍报告失败。
+
+
+## 反馈冲突排查
+
+请求和整题回调都用事件号及规范化 JSON 的 SHA-256 摘要核对内容。发送前的 `feedback/<event_id>` 和成功后的 `.done` 均保存事件号与摘要。旧版记录可由 kind 和 identity 重建事件号，再用旧版发送前记录的 payload_digest 比对。已确认且同内容的重复事件直接跳过。
+
+同一事件号收到不同内容时，框架停止并报 `Feedback conflict`，将原摘要、新摘要、事件类型和确认标记是否存在追加至 `feedback/conflicts.jsonl`，不写入反馈正文，不覆盖原记录。缺少确认、残缺的标记或孤立的确认文件都会阻止重发。核对服务端幂等键、原始用量及正式判分后再人工处理。

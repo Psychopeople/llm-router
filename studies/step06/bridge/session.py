@@ -19,6 +19,44 @@ def append(path, value):
         f.write(encoded(value) + b"\n")
 
 
+def check_feedback_claim(folder, claim):
+    """Compare both markers without mutating either. Never retry an uncertain dispatch."""
+    key = claim["event_id"]
+    done = folder / (key + ".done")
+
+    def conflict(reason, stored=None):
+        append(folder / "conflicts.jsonl", dict(kind=claim["kind"], event_id=key, reason=reason,
+               stored_digest=stored, incoming_digest=claim["payload_digest"], done_present=done.exists()))
+        raise ValueError(f"Feedback conflict for event {key} ({reason})")
+
+    def marker(path):
+        try:
+            value = json.loads(path.read_bytes())
+        except (OSError, ValueError) as exc:
+            # A concurrent writer or interrupted write may leave a partial marker.
+            raise RuntimeError("Unconfirmed feedback, reconcile event " + key) from exc
+        if not isinstance(value, dict):
+            conflict("invalid marker")
+        return value
+
+    stored = marker(folder / key)
+    original = stored.get("payload_digest")
+    # Pre-upgrade claims stored only the identity and kind. Reconstruct the event ID.
+    derived = digest([stored.get("kind"), stored.get("identity")])
+    if derived != key or stored.get("event_id", derived) != key:
+        conflict("claim identity", original)
+    if original != claim["payload_digest"]:
+        conflict("payload changed", original)
+    if not done.exists():
+        raise RuntimeError("Unconfirmed feedback, reconcile event " + key)
+    confirmed = marker(done)
+    if confirmed.get("event_id") != key:
+        conflict("confirmation identity", original)
+    legacy = "event_id" not in stored and "payload_digest" not in confirmed
+    if not legacy and confirmed.get("payload_digest") != original:
+        conflict("confirmation digest", confirmed.get("payload_digest"))
+
+
 def feedback(group, directory, kind, identity, payload):
     """Claim BEFORE sending. A crash leaves a visible uncertain event, never an automatic resend."""
     if group.config.get("feedback", "frozen") not in (kind, "both"):
@@ -30,15 +68,17 @@ def feedback(group, directory, kind, identity, payload):
     key = digest([kind, identity])
     folder = directory / "feedback"
     folder.mkdir(exist_ok=True)
+    claim = dict(event_id=key, identity=identity, kind=kind, payload_digest=digest(payload))
+    done = folder / (key + ".done")
+    if done.exists():
+        return check_feedback_claim(folder, claim)
     try:
         with (folder / key).open("xb") as stream:
-            stream.write(encoded(dict(identity=identity, kind=kind, payload_digest=digest(payload))))
+            stream.write(encoded(claim))
             stream.flush()
             os.fsync(stream.fileno())
     except FileExistsError:
-        if not (folder / (key + ".done")).exists():
-            raise RuntimeError("Unconfirmed feedback, reconcile event " + key)
-        return
+        return check_feedback_claim(folder, claim)
     if isinstance(client, HTTPRouter):
         client.post(method, dict(payload, event_id=key), key)
     else:
@@ -47,7 +87,7 @@ def feedback(group, directory, kind, identity, payload):
             args["state"] = RouterState(**args["state"])
             args["decision"] = RouterDecision(**args["decision"])
         getattr(client, method)(**args)
-    write(folder / (key + ".done"), {"event_id": key})
+    write(done, dict(event_id=key, payload_digest=claim["payload_digest"]))
 
 
 def episode_feedback(group, directory, instance_id, trajectory, verdict, total_cost, total_tokens):

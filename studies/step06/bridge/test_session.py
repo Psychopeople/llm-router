@@ -92,3 +92,89 @@ def test_callback_crash_is_not_automatically_resent(tmp_path):
     with pytest.raises(RuntimeError):
         feedback(group, tmp_path, "episode", ["key"], {})
     assert calls == [1]
+
+
+@pytest.mark.parametrize("kind", ["request", "episode"])
+@pytest.mark.parametrize("confirmed", [True, False])
+def test_feedback_content_id_and_uncertain_delivery(tmp_path, kind, confirmed):
+    from .api import digest
+    from .test_api import state
+    group, _ = setup(tmp_path)
+    received = []
+
+    def callback(**kw):
+        received.append(kw)
+        if not confirmed:
+            raise OSError("lost acknowledgement")
+
+    setattr(group.router, f"on_{kind}_complete", callback)
+    if kind == "request":
+        snapshot = state()
+        identity = [snapshot.experiment_id, snapshot.group, snapshot.session_id, snapshot.request_id]
+        payload = dict(state=asdict(snapshot), decision=asdict(RouterDecision("medium")),
+                       response={"content":"private callback content"}, usage={"prompt_tokens":5}, cost=.01)
+        changed = dict(payload, cost=.02)
+    else:
+        identity = ["exp","g","sess","iid"]
+        payload = dict(instance_id="iid", trajectory={"messages":["private callback content"]},
+                       resolved=True, total_cost=.01, total_tokens=5)
+        changed = dict(payload, resolved=False)
+    folder = tmp_path/"feedback"
+    key = digest([kind,identity])
+    if confirmed:
+        feedback(group, tmp_path, kind, identity, payload)
+        feedback(group, tmp_path, kind, identity, dict(reversed(list(payload.items()))))
+    else:
+        with pytest.raises(OSError):
+            feedback(group, tmp_path, kind, identity, payload)
+        with pytest.raises(RuntimeError, match="Unconfirmed"):
+            feedback(group, tmp_path, kind, identity, payload)
+    claim = (folder/key).read_bytes()
+    with pytest.raises(ValueError, match="conflict.*"+key):
+        feedback(group, tmp_path, kind, identity, changed)
+    assert (folder/key).read_bytes() == claim
+    record = json.loads((folder/"conflicts.jsonl").read_text())
+    assert record["kind"] == kind and record["event_id"] == key
+    assert record["stored_digest"] == digest(payload) and record["incoming_digest"] == digest(changed)
+    assert record["done_present"] == confirmed and "private callback content" not in str(record)
+    assert len(received) == 1
+
+
+@pytest.mark.parametrize("bad", ["identity", "event_id", "done_id", "done_digest", "orphan", "partial"])
+def test_corrupt_feedback_markers_fail_closed(tmp_path, bad):
+    from .api import digest
+    group, _ = setup(tmp_path)
+    seen = []
+    group.router.on_episode_complete = lambda **kw: seen.append(kw)
+    args = (group, tmp_path, "episode", ["k"], {"resolved":True})
+    feedback(*args)
+    key = digest(["episode", ["k"]])
+    path = tmp_path/"feedback"/(key+(".done" if bad.startswith("done") else ""))
+    if bad == "partial":
+        path.write_bytes(b"{")
+    elif bad == "orphan":
+        path.unlink()
+    else:
+        data = json.loads(path.read_text())
+        field = {"identity":"identity", "event_id":"event_id", "done_id":"event_id",
+                 "done_digest":"payload_digest"}[bad]
+        data[field] = "mismatch"
+        path.write_text(json.dumps(data))
+    with pytest.raises((ValueError, RuntimeError), match=key):
+        feedback(*args)
+    assert len(seen) == 1
+
+
+def test_legacy_feedback_receipt_compares_original_payload(tmp_path):
+    from .api import digest
+    from .session import write
+    group, _ = setup(tmp_path)
+    folder = tmp_path/"feedback"
+    folder.mkdir()
+    key = digest(["episode", ["legacy"]])
+    write(folder/key, dict(kind="episode", identity=["legacy"], payload_digest=digest({"resolved":True})))
+    write(folder/(key+".done"), dict(event_id=key))
+    feedback(group, tmp_path, "episode", ["legacy"], {"resolved":True})
+    with pytest.raises(ValueError, match="conflict"):
+        feedback(group, tmp_path, "episode", ["legacy"], {"resolved":False})
+    assert group.router.graded == []
