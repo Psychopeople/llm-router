@@ -1,0 +1,266 @@
+[
+  {
+    "issue": "astropy__astropy-14508",
+    "version": "5.1",
+    "base_commit": "a3f4ae6cd24d5ecdf49f213d77b3513dd509a06c",
+    "host": "llm-router-1",
+    "order": [
+      "P2",
+      "P3"
+    ],
+    "image": "sha256:1cb2289905723e150cf6b4d0645a10062f27e1c79266d2574e25d7630fe3fe26"
+  },
+  {
+    "issue": "astropy__astropy-14995",
+    "version": "5.2",
+    "base_commit": "b16c7d12ccbc7b2d20364b89fb44285bcbfede54",
+    "host": "llm-router-1",
+    "order": [
+      "P3",
+      "P2"
+    ],
+    "image": "sha256:e1c746371f8f7132c29768bea9cc1380871c87f6e4404a2282d8d3c582786874"
+  },
+  {
+    "issue": "astropy__astropy-14369",
+    "version": "5.1",
+    "base_commit": "fa4e8d1cd279acf9b24560813c8652494ccd5922",
+    "host": "llm-router-1",
+    "order": [
+      "P2",
+      "P3"
+    ],
+    "image": "sha256:ba6a17ac704562c63d361457c25320d5dcf60b0d1592568e9264bbd148025140"
+  },
+  {
+    "issue": "astropy__astropy-14598",
+    "version": "5.2",
+    "base_commit": "80c3854a5f4f4a6ab86c03d9db7854767fcd83c1",
+    "host": "llm-router-1",
+    "order": [
+      "P3",
+      "P2"
+    ],
+    "image": "sha256:e6a7291cea12126cd739997769070d60e4ebac363af4065261073750cb617bf3"
+  },
+  {
+    "issue": "astropy__astropy-14539",
+    "version": "5.1",
+    "base_commit": "c0a24c1dc957a3b565294213f435fefb2ec99714",
+    "host": "llm-router-1",
+    "order": [
+      "P2",
+      "P3"
+    ],
+    "image": "sha256:ed6b8fa262a734159bb7171934ad5d03dff520de439555bf3b6f41470a09bc4c"
+  },
+  {
+    "issue": "scikit-learn__scikit-learn-13328",
+    "version": "0.21",
+    "base_commit": "37b0e66c871e8fb032a9c7086b2a1d5419838154",
+    "host": "llm-router-1",
+    "order": [
+      "P3",
+      "P2"
+    ],
+    "image": "sha256:bf8c3425ac315ced20986def6adcd580ce4536ded6247d80f99d4c4352c85dab"
+  },
+  {
+    "issue": "scikit-learn__scikit-learn-13124",
+    "version": "0.21",
+    "base_commit": "9f0b959a8c9195d1b6e203f08b698e052b426ca9",
+    "host": "llm-router-1",
+    "order": [
+      "P2",
+      "P3"
+    ],
+    "image": "sha256:bdeb5e17bf55616082bf65f2b83de5cfc92556f3548fb38f4095ed1f802a7ec0"
+  },
+  {
+    "issue": "scikit-learn__scikit-learn-13135",
+    "version": "0.21",
+    "base_commit": "a061ada48efccf0845acae17009553e01764452b",
+    "host": "llm-router-1",
+    "order": [
+      "P3",
+      "P2"
+    ],
+    "image": "sha256:e6b69936164722ed6f40a00564dbae2ecf5aef71c1870b0e38ed94b6e28a780d"
+  },
+  {
+    "issue": "pylint-dev__pylint-4604",
+    "version": "2.9",
+    "base_commit": "1e55ae64624d28c5fe8b63ad7979880ee2e6ef3f",
+    "host": "llm-router-2",
+    "order": [
+      "P3",
+      "P2"
+    ],
+    "image": "sha256:e24d647f8421c551d60da005ce2272910c0aae8bb37f9de870b10c5e70b840ce"
+  },
+  {
+    "issue": "sympy__sympy-19040",
+    "version": "1.6",
+    "base_commit": "b9179e80d2daa1bb6cba1ffe35ca9e6612e115c9",
+    "host": "llm-router-2",
+    "order": [
+      "P2",
+      "P3"
+    ],
+    "image": "sha256:b09d1d63e03df79891abfa5ae962095b84588f939b1dc42ef2ab88f0d50d48d9"
+  },
+  {
+    "issue": "sympy__sympy-13031",
+    "version": "1.1",
+    "base_commit": "2dfa7457f20ee187fbb09b5b6a1631da4458388c",
+    "host": "llm-router-2",
+    "order": [
+      "P3",
+      "P2"
+    ],
+    "image": "sha256:f1b132a899871f43c1eed5dc33ab53a1a3c96b73502fa970e276ee531efa11e7"
+  },
+  {
+    "issue": "sympy__sympy-15875",
+    "version": "1.4",
+    "base_commit": "b506169ad727ee39cb3d60c8b3ff5e315d443d8e",
+    "host": "llm-router-2",
+    "order": [
+      "P2",
+      "P3"
+    ],
+    "image": "sha256:38f122d257b6cc7dbd14e195ae26f3c42d8a0627b7bb8bccfdf70178ecec34f7"
+  },
+  {
+    "issue": "sympy__sympy-18211",
+    "version": "1.6",
+    "base_commit": "b4f1aa3540fe68d078d76e78ba59d022dd6df39f",
+    "host": "llm-router-2",
+    "order": [
+      "P3",
+      "P2"
+    ],
+    "image": "sha256:c92da16cfc8ba1c304c3fd0bf991aba569cc5eaa99a85fb3953c60f09de2c7ca"
+  },
+  {
+    "issue": "sympy__sympy-12096",
+    "version": "1.0",
+    "base_commit": "d7c3045115693e887bcd03599b7ca4650ac5f2cb",
+    "host": "llm-router-2",
+    "order": [
+      "P2",
+      "P3"
+    ],
+    "image": "sha256:0f9ad5cbf26325624de0de46f56adf96471b0d717c1cdd85d445a48d5158279b"
+  },
+  {
+    "issue": "sympy__sympy-14531",
+    "version": "1.1",
+    "base_commit": "205da797006360fc629110937e39a19c9561313e",
+    "host": "llm-router-2",
+    "order": [
+      "P3",
+      "P2"
+    ],
+    "image": "sha256:a70916f3989475b80ef1fca53c98413f49b33efba421e7430ea8ef5b057e5e4e"
+  },
+  {
+    "issue": "sympy__sympy-11618",
+    "version": "1.0",
+    "base_commit": "360290c4c401e386db60723ddb0109ed499c9f6e",
+    "host": "llm-router-2",
+    "order": [
+      "P2",
+      "P3"
+    ],
+    "image": "sha256:2d0ca7d28c1bf67dbe138aed09b35cc52f3afcdec31ba5359ab86bf4903843e8"
+  },
+  {
+    "issue": "pylint-dev__pylint-4551",
+    "version": "2.9",
+    "base_commit": "99589b08de8c5a2c6cc61e13a37420a868c80599",
+    "host": "llm-router-4",
+    "order": [
+      "P2",
+      "P3"
+    ],
+    "image": "sha256:f0f898ca4ef3fec27a985b1c2c6ca6ed3cb8fbf5be393e0bb6caf4aaf1512c8c"
+  },
+  {
+    "issue": "pylint-dev__pylint-6903",
+    "version": "2.15",
+    "base_commit": "ca80f03a43bc39e4cc2c67dc99817b3c9f13b8a6",
+    "host": "llm-router-4",
+    "order": [
+      "P3",
+      "P2"
+    ],
+    "image": "sha256:9c7e997eb1256599688e4c66193f1281e2b8223578cc8064e2936d6f1a30b45f"
+  },
+  {
+    "issue": "pylint-dev__pylint-6528",
+    "version": "2.14",
+    "base_commit": "273a8b25620467c1e5686aa8d2a1dbb8c02c78d0",
+    "host": "llm-router-4",
+    "order": [
+      "P2",
+      "P3"
+    ],
+    "image": "sha256:ee4012ea99c9f90c3ce7c55c22a8eef7993f6776deb55402296811c071019924"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-7440",
+    "version": "3.0",
+    "base_commit": "9bb204dcabe6ba0fc422bf4a45ad0c79c680d90b",
+    "host": "llm-router-4",
+    "order": [
+      "P3",
+      "P2"
+    ],
+    "image": "sha256:7c5c736aa232a1581a602993ff5c2483f9d2a9879fdf9a2518954262085fd6b4"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-10466",
+    "version": "5.0",
+    "base_commit": "cab2d93076d0cca7c53fac885f927dde3e2a5fec",
+    "host": "llm-router-4",
+    "order": [
+      "P2",
+      "P3"
+    ],
+    "image": "sha256:c02edca2a92a3353e0780dcd1b1a3ba2349245d7aa4e5fc6bc8f2a5327691452"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-10614",
+    "version": "7.2",
+    "base_commit": "ac2b7599d212af7d04649959ce6926c63c3133fa",
+    "host": "llm-router-4",
+    "order": [
+      "P3",
+      "P2"
+    ],
+    "image": "sha256:455d642453b0c1ace5e25dd27f661d22c52a1d5d698b8344de1b5ebe40c077f8"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-8459",
+    "version": "3.4",
+    "base_commit": "68aa4fb29e7dfe521749e1e14f750d7afabb3481",
+    "host": "llm-router-4",
+    "order": [
+      "P2",
+      "P3"
+    ],
+    "image": "sha256:e9d2f0f12549045c3ba48800c1fda5af40062926fc2e1a80de7a7b3ef54acc88"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-7462",
+    "version": "3.1",
+    "base_commit": "b3e26a6c851133b82b50f4b68b53692076574d13",
+    "host": "llm-router-4",
+    "order": [
+      "P3",
+      "P2"
+    ],
+    "image": "sha256:f253f2f59251a79ad044a4d84b461f4be0be10eb6ff53279a83d142616377c7e"
+  }
+]

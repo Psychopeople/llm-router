@@ -1,0 +1,58 @@
+{
+  "active": [
+    "sympy__sympy-21612"
+  ],
+  "images": {
+    "llm-router-1": {
+      "astropy__astropy-14369": "sha256:ba6a17ac704562c63d361457c25320d5dcf60b0d1592568e9264bbd148025140",
+      "astropy__astropy-14508": "sha256:1cb2289905723e150cf6b4d0645a10062f27e1c79266d2574e25d7630fe3fe26",
+      "astropy__astropy-14539": "sha256:ed6b8fa262a734159bb7171934ad5d03dff520de439555bf3b6f41470a09bc4c",
+      "astropy__astropy-14598": "sha256:e6a7291cea12126cd739997769070d60e4ebac363af4065261073750cb617bf3",
+      "astropy__astropy-14995": "sha256:e1c746371f8f7132c29768bea9cc1380871c87f6e4404a2282d8d3c582786874",
+      "matplotlib__matplotlib-25122": "sha256:7dac4e6faa3be2af10d4cf48d8d53cd765191df5584a1f2b2ec139e7221ff742",
+      "scikit-learn__scikit-learn-13124": "sha256:bdeb5e17bf55616082bf65f2b83de5cfc92556f3548fb38f4095ed1f802a7ec0",
+      "scikit-learn__scikit-learn-13135": "sha256:e6b69936164722ed6f40a00564dbae2ecf5aef71c1870b0e38ed94b6e28a780d",
+      "scikit-learn__scikit-learn-13328": "sha256:bf8c3425ac315ced20986def6adcd580ce4536ded6247d80f99d4c4352c85dab"
+    },
+    "llm-router-2": {
+      "astropy__astropy-7166": "sha256:4b46c92697326df9440868e8990289755954dd739a1ff27a4ad1371da6a63ce2",
+      "astropy__astropy-7336": "sha256:7cc2c89f47d69a8dae0b20eb543336b8f25917ca8d54c77c3e625543238cfcc6",
+      "astropy__astropy-7606": "sha256:45c4f681fac75f6fe1a6e8d17220f60b4ae64d3d19e637501b0dd1f9ef61b6c7",
+      "astropy__astropy-7671": "sha256:ea67d17c5e1832979ba972feb18531110a4ae0bb86e8cbaf951d34aae99598e3",
+      "pylint-dev__pylint-4604": "sha256:e24d647f8421c551d60da005ce2272910c0aae8bb37f9de870b10c5e70b840ce",
+      "pytest-dev__pytest-7432": "sha256:0e556e33eec3eb68e7737ea264268a758197718006336b84bb5f0c99187cf066",
+      "sphinx-doc__sphinx-7748": "sha256:135d6c1cbce932b6897e0e625564f32c39abd3c42e061854a5857bd8321cffea",
+      "sympy__sympy-11618": "sha256:2d0ca7d28c1bf67dbe138aed09b35cc52f3afcdec31ba5359ab86bf4903843e8",
+      "sympy__sympy-12096": "sha256:0f9ad5cbf26325624de0de46f56adf96471b0d717c1cdd85d445a48d5158279b",
+      "sympy__sympy-13031": "sha256:f1b132a899871f43c1eed5dc33ab53a1a3c96b73502fa970e276ee531efa11e7",
+      "sympy__sympy-13551": "sha256:fbedc1f2698e3d205eb1abcd43a4f1d2f38d6b8a40909a925eaa0a17342c56a7",
+      "sympy__sympy-14531": "sha256:a70916f3989475b80ef1fca53c98413f49b33efba421e7430ea8ef5b057e5e4e",
+      "sympy__sympy-15875": "sha256:38f122d257b6cc7dbd14e195ae26f3c42d8a0627b7bb8bccfdf70178ecec34f7",
+      "sympy__sympy-16766": "sha256:70dcf2c5f915ffc3e74ff92720d0318df561ec4bb86a8101bd04fc472e23ad1d",
+      "sympy__sympy-18211": "sha256:c92da16cfc8ba1c304c3fd0bf991aba569cc5eaa99a85fb3953c60f09de2c7ca",
+      "sympy__sympy-19040": "sha256:b09d1d63e03df79891abfa5ae962095b84588f939b1dc42ef2ab88f0d50d48d9",
+      "sympy__sympy-20801": "sha256:c2a2bea936145e76f1674773b1174a7f71bf5a498889e8242bb4e9f7c76e8237",
+      "sympy__sympy-21612": "sha256:689024e8a43de562fa754cc1766e73dc4f4abb39b5e11dd01ce177addec4eb47"
+    },
+    "llm-router-4": {
+      "pylint-dev__pylint-4551": "sha256:f0f898ca4ef3fec27a985b1c2c6ca6ed3cb8fbf5be393e0bb6caf4aaf1512c8c",
+      "pylint-dev__pylint-4661": "sha256:2fb1911236a244d73f8a26dc3eca0b4c3b669a95bc42919e135e042303c8bcde",
+      "pylint-dev__pylint-6528": "sha256:ee4012ea99c9f90c3ce7c55c22a8eef7993f6776deb55402296811c071019924",
+      "pylint-dev__pylint-6903": "sha256:9c7e997eb1256599688e4c66193f1281e2b8223578cc8064e2936d6f1a30b45f",
+      "sphinx-doc__sphinx-10466": "sha256:c02edca2a92a3353e0780dcd1b1a3ba2349245d7aa4e5fc6bc8f2a5327691452",
+      "sphinx-doc__sphinx-10614": "sha256:455d642453b0c1ace5e25dd27f661d22c52a1d5d698b8344de1b5ebe40c077f8",
+      "sphinx-doc__sphinx-10673": "sha256:4654890cc32945f5021445040ad6f2efd3b651f1c9efe679021d3b3da5375eb0",
+      "sphinx-doc__sphinx-11445": "sha256:fec58c84a7ccc38fdceb65528bfb6fb923f038cb1dc95de1f79c0a85e2dde4f2",
+      "sphinx-doc__sphinx-11510": "sha256:01bf15e77e5d0f6988c8107bf81a5091900228ca0d160bf677d9b07dd17e1a0f",
+      "sphinx-doc__sphinx-7440": "sha256:7c5c736aa232a1581a602993ff5c2483f9d2a9879fdf9a2518954262085fd6b4",
+      "sphinx-doc__sphinx-7454": "sha256:affb5d1b27c24d95d739507e958b7939e3a9472bc69c68f10e3f5ccf35217b30",
+      "sphinx-doc__sphinx-7462": "sha256:f253f2f59251a79ad044a4d84b461f4be0be10eb6ff53279a83d142616377c7e",
+      "sphinx-doc__sphinx-7889": "sha256:be4adfd4fe5feac14be9feb4fb576a6eb748e12533a30d0ff532421abc62f378",
+      "sphinx-doc__sphinx-7910": "sha256:db46b5daeddfbb1b80724b4dbd8c32ad86124373ac80987e74c2d1491ad9774f",
+      "sphinx-doc__sphinx-8035": "sha256:6b18ecef25e5593f57a92958e0fd84c21f2cab5394e02d87ccd64b03c08a9da2",
+      "sphinx-doc__sphinx-8269": "sha256:a1f5a3dcde6461a718cbb0140c383c05671dec90b570502cc02e746ff76fa320",
+      "sphinx-doc__sphinx-8459": "sha256:e9d2f0f12549045c3ba48800c1fda5af40062926fc2e1a80de7a7b3ef54acc88",
+      "sphinx-doc__sphinx-8548": "sha256:cd774ce3e168ff6eab9aaa110952b2a6f039d45336b532768eb9431a063d7985"
+    }
+  }
+}
