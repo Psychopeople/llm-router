@@ -105,6 +105,10 @@ class HTTPRouter:
     def stage(self, state):
         return self.post("stage", asdict(state), state.request_id + "-stage")["stage"]
 
+    def apply(self, state, decision):
+        payload = dict(state=asdict(state), decision=asdict(decision))
+        return self.post("apply", payload, state.request_id + "-apply")
+
 
 def plugin(spec):
     if "url" in spec:
