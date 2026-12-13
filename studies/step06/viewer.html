@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'">
+<title>Step 06 · 哪些请求可以省掉？</title>
+<style>
+:root{--ink:#142f36;--light:#536971;--bg:#f2f5f4;--teal:#096c63;--mint:#d5efe8;--pale:#eaf5f2;--gold:#97510c;--sand:#fff2df;--edge:#d8e2e1;--blue:#446880}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.65 "Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#123b3c;color:white}
+.wrap{max-width:1216px;margin:auto;padding:0 34px}
+nav,.brand,.switch,.split,.metric,.note,.rows,.heading{display:flex;align-items:center;gap:14px}
+nav,.switch,.split,.heading{justify-content:space-between}
+nav{min-height:65px;border-bottom:1px solid #ffffff35}
+.brand{font-size:13px;letter-spacing:2px;font-weight:700;color:#b8e8d8}
+nav a{color:white;text-decoration:none;font-size:14px;margin-left:22px}nav a:hover{text-decoration:underline}
+mark{background:#bdedd9;color:#113f3a;padding:3px 10px;border-radius:5px;letter-spacing:1px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3vw,38px);line-height:1.35;letter-spacing:0.2px;font-weight:650}
+h2{font-size:22px;line-height:1.4}h3{font-size:16px}
+header .switch{padding:29px 0 34px}header p{color:#c4ddda;margin-top:7px;font-size:15px}
+select,input,button{font:inherit;color:var(--ink);border:1px solid #bdcfcc;background:white;border-radius:7px}
+select,input[type=search],button{padding:8px 12px;max-width:100%}button,select,input[type=range]{cursor:pointer}button:hover{background:var(--pale)}:focus-visible{outline:3px solid #dc953a;outline-offset:3px}
+.topselect{color:#b8e8d8;display:grid;gap:5px;font-size:13px;min-width:255px}#scope{font-size:15px;background:#225050;color:white;border-color:#6f9994}
+main{padding-top:22px!important;padding-bottom:40px!important}
+.panel{background:white;border:1px solid var(--edge);border-radius:13px;padding:23px 25px;min-width:0}
+.metric{align-items:stretch;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:0;padding:19px 0}
+.metric div{padding:0 24px;border-right:1px solid var(--edge)}.metric div:last-child{border:none}
+.metric strong{display:block;font-size:clamp(24px,2.5vw,32px);line-height:1.4;letter-spacing:-.7px;margin:2px 0}
+.metric div:nth-child(n+3) strong,.teal{color:var(--teal)}
+small,.muted{color:var(--light);font-size:13px}small{display:block}
+.note{margin:12px 0 19px;font-size:13px;color:var(--light);gap:9px;align-items:flex-start}
+.note span{color:var(--teal);font-weight:700;white-space:nowrap}.note.warn{color:var(--gold)}
+.grid{display:grid;grid-template-columns:1.45fr 1fr;gap:18px}
+.heading p,.sub{font-size:14px;color:var(--light);margin-top:6px}
+.tag{font-size:12px;background:var(--pale);border-radius:6px;padding:4px 9px;color:var(--teal);white-space:nowrap}
+.rail{height:10px;border-radius:4px;background:#eaf0f0;overflow:hidden;margin:7px 0 3px}.ink{height:100%;background:var(--teal);border-radius:4px}.ink.risk{background:#c08438}
+.bar{margin-top:19px}.bar .split{line-height:1.3;gap:5px}.bar .split b{font-size:18px}.bar small{font-size:12px}
+.hint{margin-top:22px;padding:12px 14px;background:var(--pale);color:#23574e;font-size:13px;border-radius:7px}
+.hint.amber{background:var(--sand);color:#874608}
+input[type=range]{width:100%;margin:10px 0 0;accent-color:var(--teal)}
+.calc{margin-top:20px}.calc label{font-size:14px}.calc output{font-weight:700;color:var(--teal);white-space:nowrap}
+.gross{margin-top:20px;padding:15px 18px;border-radius:9px;background:#153d40;color:white}.gross strong{font-size:28px}.gross small{color:#cae1df}.gross #newpc{font-size:20px;color:#a6e7cf}
+.block{margin-top:20px;scroll-margin-top:10px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 11px}#query{width:214px}#jump{margin-left:auto;color:var(--teal);font-weight:600}
+.results{display:grid;grid-template-columns:33% minmax(0,1fr);gap:19px;margin-top:12px}
+#list{border:1px solid var(--edge);border-radius:8px;max-height:415px;overflow:auto;scrollbar-width:thin}
+#list button{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--edge);padding:9px 13px}
+#list button[aria-current=true]{background:#e6f5f0;box-shadow:inset 4px 0 var(--teal)}
+#list strong{font-size:14px}#list small{font-size:12px}
+#detail{min-width:0}#detail h3{overflow-wrap:anywhere}.tablebox{overflow:auto;max-height:338px;margin-top:10px}.breakdown{padding:16px 24px}summary{font-size:16px;font-weight:600;cursor:pointer}.breakdown th:first-child,.breakdown td:first-child{text-align:left}.breakdown th:not(:first-child),.breakdown td:not(:first-child){text-align:right}.breakdown .tablebox{max-height:none}
+table{border-spacing:0;border-collapse:separate;width:100%;font-size:13px;white-space:nowrap}
+th,td{padding:8px 7px;text-align:right;border-bottom:1px solid #e6edec}th{position:sticky;top:0;background:#f2f6f6;font-weight:500;color:#49616b}
+th:nth-child(2),td:nth-child(2),th:last-child,td:last-child{text-align:left}
+tr.focus td{background:#e6f6f1;color:#0a6258}tr.alert td{background:var(--sand);color:var(--gold)}
+.path{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}
+.path article{background:var(--pale);border-radius:8px;padding:15px}
+.path article.bad{background:#fff3e4}.path b{font-size:21px;color:var(--teal)}.path .bad b{color:#964b0d}
+.path .stage{font-size:13px;letter-spacing:1px}.path p{font-size:13px;color:#304a51}
+#risk .grid{margin-top:20px;grid-template-columns:1fr 1fr}#risk .grid p{font-size:14px;color:var(--light);margin-top:5px}
+footer{font-size:13px;color:var(--light);margin-top:20px}a{color:var(--teal)}
+@media(max-width:880px){
+.wrap{padding:0 18px}.grid,.results{grid-template-columns:1fr}.metric{grid-template-columns:1fr 1fr;row-gap:18px}.metric div:nth-child(2){border:none}.path{grid-template-columns:1fr 1fr}#list{max-height:205px}header .switch{align-items:flex-start;flex-direction:column}.topselect{width:100%}#jump{margin-left:0}}
+@media(max-width:570px){
+.wrap{padding:0 12px}.panel{padding:17px 14px}.metric{padding:15px 0}.metric div{padding:0 12px}.metric strong{font-size:22px}.metric span,small{font-size:12px}
+.brand{letter-spacing:.6px;font-size:12px;gap:6px}nav a{margin-left:9px;font-size:12px}.heading{align-items:flex-start;flex-direction:column;gap:4px}nav{gap:3px}.topselect{min-width:0}
+nav a:first-child{display:none}h2{font-size:19px}.bar b,.bar .split{font-size:14px}.sub{font-size:13px}.tools>*{width:100%!important}.tools{gap:7px}.path{gap:8px}.path article{padding:11px}.path b{font-size:18px}#risk .grid{grid-template-columns:1fr}.gross strong{font-size:22px}.note{display:block}
+}
+@media print{body{background:white}nav a,.tools,#list,#scope,.topselect{display:none}.panel{break-inside:avoid}.results{display:block}.tablebox{max-height:none}header{color:#123b3c}header p, .brand{color:#38615e}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<nav><div class="brand"><mark>06</mark> AGENT ROUTER</div><div><a href="#cost">费用测算</a><a href="#evidence">轨迹核查</a><a href="#risk">草稿复测</a></div></nav>
+<div class="switch"><div><h1>哪些模型请求可以省掉？</h1><p>优先合并导出和查看补丁，保留模型审阅及提交决定。</p></div>
+<label class="topselect">查看实验范围<select id="scope"></select></label></div>
+</div></header>
+<main class="wrap">
+<div class="metric panel" id="metrics" aria-live="polite"></div>
+<div id="guide" class="note"></div>
+<div class="grid" id="cost">
+<section class="panel">
+<div class="heading"><h2>收尾步骤占用了多少费用</h2><span class="tag">场景重叠，不能相加</span></div>
+<p class="sub">各项按当前范围内的已计量费用计算。绿色保留模型审阅，橙色还会改变提交权限。</p>
+<div id="bars"></div>
+<div class="hint" id="nuance"></div>
+</section>
+<section class="panel">
+<h2>自动展示补丁，能省多少？</h2>
+<p class="sub">把补丁随导出结果一起返回，让模型决定修改还是提交。调整下方假设，估算净额。</p>
+<div class="calc">
+<label class="split">可免去的查看费用比例 <output id="rateval"></output></label>
+<input id="rate" aria-label="可免去的查看费用比例" type="range" min="0" max="100" step="5" value="100">
+<div class="split"><small>0%</small><small>100%</small></div>
+</div>
+<div class="calc">
+<label class="split">每次导出增加的费用 <output id="feeval"></output></label>
+<input id="fee" aria-label="每次导出的额外费用（微美元）" type="range" min="0" max="300" step="5" value="0">
+<div class="split"><small>0</small><small>300 微美元</small></div>
+</div>
+<div class="gross" aria-live="polite"><small>假设下的净节省 · 美元</small><div class="split"><strong id="newfee"></strong><b id="newpc"></b></div><small id="netdesc"></small></div>
+<div class="sub" id="formula"></div>
+</section>
+</div>
+<section class="panel block" id="joint">
+<div class="heading"><h2>合并补丁查看和搜索重试</h2><span class="tag">两组条件分开看</span></div>
+<p class="sub">有些容器没有 rg 搜索工具。只在报错后下一步就改用 grep 且返回非空结果时，估算少发一次请求的费用。保留首次输入、两轮推理和后续搜索命令。</p>
+<div id="jointrows" class="tablebox"></div>
+<p class="sub">已排除重叠请求。假设后续行为不变，未扣额外开销。上方滑块只控制单项测算。</p>
+</section>
+<details class="panel block breakdown"><summary>全部请求的费用与用时分布</summary>
+<p class="sub" id="costnote"></p>
+<div class="hint" id="rginfo"></div>
+<div class="tablebox"><table><thead><tr><th>主要动作</th><th>请求</th><th>费用 / 美元</th><th>费用占比</th><th>推理 token</th><th>工具秒数</th><th>网关秒数</th></tr></thead><tbody id="parts"></tbody></table></div>
+<p class="sub">同一次调用只记入一个主要动作。工具秒数不计入模型费用。超时前的模型调用可能很有用，压缩等待时间不会撤销已经发生的费用。</p>
+</details>
+<section class="panel block" id="evidence">
+<div class="heading"><h2>逐条核对执行轨迹</h2><span class="tag" id="count"></span></div>
+<p class="sub">下方筛选只影响轨迹列表。显示当次请求的历史费用，工具执行时间另列。搜索重试的模拟节省额请展开上方费用分布查看。</p>
+<div class="tools"><input type="search" placeholder="搜索题号或执行编号" id="query" aria-label="题号或执行编号"><select id="flag" aria-label="按步骤筛选"></select><select id="outcome" aria-label="按结果筛选"><option value="">全部结果</option><option value="yes">最终通过</option><option value="no">最终未通过</option><option value="none">没有提交</option></select><button id="clear">清空筛选</button><button id="jump">查看 Sphinx 10435 ↗</button></div>
+<div class="results"><div id="list" aria-label="符合条件的轨迹"></div><div id="detail"></div></div>
+</section>
+<section class="panel block" id="risk">
+<div class="heading"><h2>同一条轨迹，提交时机改变结果</h2><span class="tag">Sphinx 10435 · 名称索引组</span></div>
+<p class="sub">下方个案独立于顶部筛选。补丁来自执行时的完整输出。先复核两份原始提交，再用相同测试脚本复测中间草稿。</p>
+<div class="path" id="grades"></div>
+<div class="hint amber">第 18、21、24 步执行相同的查看命令，读到的是三版不同补丁。第 24 步是 LiteLLM 式重复信号在 90 条轨迹中唯一命中的位置。如果此时直接交卷，这一题就会从通过变成失败。</div>
+<div class="grid"><div><h3>为什么不能一见测试通过就结束？</h3><p id="risktext"></p></div><div><h3>旧版格式错误还值得优化吗？</h3><p id="oldtext"></p></div></div>
+</section>
+<footer>Step 06 · 2026 年 12 月 13 日 · 离线开发集分析。历史估价未核对账单，未开启自动提交或额外模型调用。<br>主实验按整道题分组复核，训练分支只计干预后的请求。下载包内附逐请求表、复核程序和详细说明。</footer>
+</main>
+<script id="data" type="application/json">__EVIDENCE__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), data=JSON.parse($("data").textContent), stats=data.stats;
+const usd=n=>n===null?"未知":"$"+(n/1e9).toFixed(6), pc=(n,base)=>(100*n/base).toFixed(2)+"%", num=n=>n.toLocaleString("zh-CN");
+const e=x=>String(x).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+const labels={main:"主实验 · 78 条完整计量轨迹",prior60:"此前抽查 · 60 条轨迹",full:"全部 · 90 条轨迹",supplement:"补充组 · 12 条轨迹",branches:"训练实验 · 426 条分支","v1-auto-progress":"04 v1 · 进展策略","v1-auto-router":"04 v1 · 旧路由","v1-medium":"04 v1 · 中档","v1-high":"04 v1 · 高档","v1-low":"04 v1 · 低档","v2-medium":"04 v2 · 中档","v2-auto-progress":"04 v2 · 进展策略","c-base":"05 · 原版","c-lean":"05 · 仅预览","c-located":"05 · 行号索引","c-mapped":"05 · 名称索引","c-confirm":"05 · 跨版本复核","c-guard":"05 · 放宽预览",pilot:"训练 · 原试训",train:"训练 · 新增训练分支",validation:"训练 · 留出验证分支"};
+const flags={rg_missing:"环境缺少 rg",rg_zero:"缺少 rg 但返回成功",rg_only:"仅返回 rg 错误",rg_fallback:"随后改用 grep",rg_same_pattern:"相同搜索词重试",read:"读文件",search:"搜索",prefetch:"导出后单独查看",strict_preview:"完整可见且等于最终补丁",truncated:"查看结果被截断",no_matching_read:"导出后未单独查看",edit_after_preview:"查看后继续编辑",same_preview:"补丁立即重复展示",pass_then_edit:"测试通过后继续编辑",pass_but_unresolved:"本地通过但最终未解决",after_pass_other:"通过后的其他动作",loop:"第三次相同命令",repeated:"重复命令",reads_preview:"回读预览文件",timeout:"工具超时",successful_30:"执行超 30 秒后正常返回",terminal_triple:"标准三步收尾",changed:"工作区变化",first_pass:"首次本地通过",request_error:"请求失败"};
+const categories={read:"读文件",search:"搜索",python:"Python 命令",workspace:"目录和版本",edit:"编辑",preview:"查看补丁",export:"导出补丁",submit:"提交",timeout:"工具超时",check:"测试",other:"其他操作",nonzero:"非零返回",readback:"回读",request_error:"请求失败"};
+const options=o=>Object.entries(o).map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join("");
+$("scope").innerHTML=options(labels);$("flag").innerHTML='<option value="">全部步骤</option>'+options(flags);
+let report, chosen, pool=[];
+function tag(k){return report.tags[k]||{calls:0,runs:0,nano:0,reasoning:0};}
+function scope(){
+ const name=$("scope").value;
+ report=stats.cohorts[name]||stats.arms[name];
+ pool=data.runs.filter(r=>name==="full"?r.cohort!=="branches":name==="prior60"?/^(v2-|c-)/.test(r.group):r.cohort===name||r.group===name);
+ const t=report.total, p=tag("prefetch"), s=tag("strict_preview");
+ $("metrics").innerHTML=[["分析样本",t.runs+(pool[0].cohort==="branches"?" 条分支":" 条轨迹"),t.issues+" 道不同题目"],["已计量总费用",usd(t.nano),num(t.calls)+" 次请求，"+t.unknown+" 次费用未知"],["查看请求占比",pc(p.calls,t.calls),p.calls+" 次请求，覆盖 "+p.runs+" 条记录"],["查看费用占比",pc(p.nano,t.nano),usd(p.nano)+" · 历史估价"]].map(([a,b,c])=>'<div><span>'+a+'</span><strong>'+b+'</strong><small>'+c+'</small></div>').join("");
+ $("guide").className="note"+(t.unknown?" warn":"");
+ $("guide").innerHTML="<span>核算范围</span> "+(pool[0].cohort==="branches"?"分支从中途快照开始，费用不含此前共享步骤，不能换算成整题节省。":t.unknown?"本组存在缺少用量的请求，仅计算已知费用的占比。缺少回执不等于免费。":name==="main"?"Step 04 两批及 Step 05 四组。以整道题分组重抽样，查看费用占比的 95% 区间为 "+stats.sensitivity.estimates.prefetch.bootstrap.map(v=>v.toFixed(2)+"%").join(" 至 ")+"。":"仅展示所选分组的历史账本，不外推到新任务。");
+ const scenarios=[["strict_preview","完整可见且与终稿一致","事后筛选，实际运行时不知道终稿"],["prefetch","自动展示，保留模型审阅","导出后紧接着独立查看的请求"],["terminal_pair","连最后的提交决定也交给执行器","只看标准三步中的最后两次请求"],["terminal_triple","接管整个标准收尾","还需接管选文件和导出，风险最高"]];
+ let cap=Math.max(1,...scenarios.map(([k])=>tag(k).nano));
+ $("bars").innerHTML=scenarios.map(([k,l,h],i)=>{const z=tag(k);return '<div class="bar"><div class="split"><span>'+l+'</span><b>'+pc(z.nano,t.nano)+'</b></div><div class="rail"><div class="ink '+(i>1?"risk":"")+'" style="width:'+(100*z.nano/cap)+'%"></div></div><small>'+z.calls+' 次 · '+usd(z.nano)+'　'+h+'</small></div>'}).join("");
+ $("nuance").textContent="在 "+p.calls+" 次单独查看中，"+s.calls+" 次属于标准收尾且完整可见，"+tag("truncated").calls+" 次被截断，"+tag("draft_or_no_submission").calls+" 次涉及不同草稿或未提交。查看步骤共使用 "+num(p.reasoning)+" 个推理 token。";
+ $("joint").hidden=!report.combined;
+ if(report.combined){
+  const line=(v,title)=>'<tr><td>'+title+'</td><td>'+v.runs+'</td><td>'+v.avoided_calls+'</td><td>'+usd(v.estimate_nano)+'</td><td><b class="teal">'+pc(v.estimate_nano,t.nano)+'</b></td></tr>';
+  const a=report.combined;
+  $("jointrows").innerHTML='<table><thead><tr><th>计入的步骤</th><th>涉及轨迹</th><th>少发请求</th><th>毛节省</th><th>费用占比</th></tr></thead><tbody>'+line(a.subset,"完整终稿查看 + 同词搜索重试")+line(a.broad,"全部导出后查看 + 全部符合条件的重试")+'</tbody></table>';
+ }
+ const time=x=>x===null?"—":(x/1000).toFixed(1);
+ $("parts").innerHTML=Object.entries(report.buckets).sort((a,b)=>b[1].nano-a[1].nano).map(([k,y])=>'<tr><td>'+categories[k]+'</td><td>'+num(y.calls)+'</td><td>'+(y.unknown?"未知":(y.nano/1e9).toFixed(7))+'</td><td>'+(y.unknown?"—":pc(y.nano,t.nano))+'</td><td>'+num(y.reasoning)+'</td><td>'+time(y.action_ms)+'</td><td>'+time(y.model_ms)+'</td></tr>').join("");
+ $("costnote").textContent=pool[0].cohort==="branches"?"分支缺少完整的工作区变更和测试证据，未识别的步骤归在其他操作。":"按当时的命令和工作区变化分类。此范围有 "+tag("timeout").calls+" 次超时，还有 "+tag("successful_30").calls+" 次超过 30 秒却正常返回，统一缩短等待可能中断这些操作。";
+ const rg=tag("rg_missing"), retry=tag("rg_fallback"), exact=tag("rg_same_pattern");
+ $("rginfo").hidden=pool[0].cohort==="branches"||!rg.calls;
+ $("rginfo").textContent=rg.calls+" 次调用报 rg 未安装，其中 "+tag("rg_zero").calls+" 次外层返回成功。"+tag("rg_only").calls+" 次只有报错，随后 "+retry.calls+" 次改用 grep 并正常返回非空结果。保留首次输入、两轮推理和最终命令，模拟合并可少用 "+usd(retry.estimate_nano||0)+"（"+pc(retry.estimate_nano||0,t.nano)+"）。其中搜索词相同的 "+exact.calls+" 次占 "+pc(exact.estimate_nano||0,t.nano)+"。未扣新增提示费用。同词按首个搜索表达式判断，搜索范围和选项可能不同。";
+ if(name==="prior60")$("nuance").textContent+=" 上次抽查中出现在本地测试通过后且未再改代码的 32 组三步收尾，共 "+usd(tag("prior_pattern").nano)+"。其中 1 组导出时已经显示补丁，仍执行了单独查看。";
+ $("rate").value=100;$("fee").value=0;calc();clearFilters();
+}
+function calc(){
+ const x=tag("prefetch").nano*Number($("rate").value)/100,n=tag("export").calls, fee=Number($("fee").value),net=x-n*fee*1000;
+ $("rateval").textContent=$("rate").value+"%";$("feeval").textContent=fee+" 微美元";
+ $("newfee").textContent=(net<0?"−":"")+usd(Math.abs(net)); $("newpc").textContent=pc(net,report.total.nano);
+ $("netdesc").textContent=n?"每次额外花 "+(x/n/1000).toFixed(1)+" 微美元时收支平衡":"本组无独立导出";
+ $("formula").textContent="从可免去的查看费用中，扣除全部 "+n+" 次独立导出的新增开销。1 微美元等于 0.000001 美元。默认显示零开销情形，实际净节省尚未实测。";
+}
+function keymatch(c){
+ let k=$("flag").value;return !k||c[3].includes(k)||c[1]===k;
+}
+function render(){
+ const query=$("query").value.trim().toLowerCase(),answer=$("outcome").value;
+ const group=pool.filter(r=>(r.issue+" "+r.id).toLowerCase().includes(query)&&r.calls.some(keymatch)&&(!answer||(answer==="none"?r.status!=="Submitted":r.passed===(answer==="yes"))));
+ const match=group.flatMap(r=>r.calls.filter(keymatch)),missing=match.filter(c=>c[2]===null).length;
+ $("count").textContent=group.length+" 条记录 · "+match.length+" 次匹配 · "+(missing?"已知 ":"")+usd(match.reduce((v,c)=>v+(c[2]||0),0));
+ if(!group.includes(chosen)) chosen=group.find(r=>r.id==="c5-mapped-10435.auto-progress")||group[0];
+ $("list").innerHTML=group.map((r,i)=>'<button aria-current="'+(chosen===r)+'" data-i="'+i+'"><strong>'+e(r.issue.replace(/^.+__/,""))+'</strong><small>'+labels[r.group]+' · '+e(r.cohort==="branches"?r.id:r.id.split(".").slice(-1)[0])+' · '+(r.passed?"通过":r.status==="Submitted"?"未通过":"未提交")+'</small></button>').join("")||'<p style="padding:16px">没有匹配的轨迹</p>';
+ for(const btn of $("list").querySelectorAll("button"))btn.onclick=()=>{chosen=group[Number(btn.dataset.i)];for(let a of $("list").children)a.setAttribute("aria-current",String(btn===a));detail()};
+ const now=$("list").querySelector("[aria-current=true]");
+ if(now)$("list").scrollTop=now.offsetTop-$("list").firstElementChild.offsetTop;
+ detail();
+}
+function detail(){
+ const d=$("detail"); if(!chosen){d.innerHTML='<p class="muted">尝试其他题号或清空筛选。</p>';return}
+ const r=chosen, filter=$("flag").value;
+ let text='<h3>'+e(r.issue)+'</h3><small>'+e(r.id)+' · '+r.calls.length+' 次请求 · '+(r.calls.some(c=>c[2]===null)?"已知费用 ":"")+usd(r.calls.reduce((s,c)=>s+(c[2]||0),0))+'</small>';
+ text+='<div class="tablebox"><table><thead><tr><th>步骤</th><th>动作</th><th>费用 / 美元</th><th>推理量</th><th>工具秒数</th><th>已记录的信号</th></tr></thead><tbody>';
+ const names={rg_missing:"缺少 rg",rg_zero:"返回码 0",rg_fallback:"改用 grep",rg_same_pattern:"同搜索词",loop:"第 3 次同命令",repeated:"重复命令",timeout:"超时",strict_preview:"终稿一致",truncated:"截断",changed:"有改动",first_pass:"本地通过",reads_preview:"回读",edit_after_preview:"后续改动",same_preview:"相同输出",prefetch:"可预览",revision_differs:"版本变化",pass_then_edit:"后续改动",pass_but_unresolved:"最终未解",empty_search:"搜索无匹配",no_followup:"触顶",no_matching_read:"无独立查看"};
+ for(const c of r.calls){
+  let [step,bucket,cost,marks,reason,ms]=c;
+  const desc=Array.from(new Set(marks.map(k=>names[k]).filter(Boolean)));
+  let style=filter?(keymatch(c)?"focus":""):marks.some(k=>["loop","timeout","truncated","edit_after_preview"].includes(k))?"alert":marks.includes("prefetch")?"focus":"";
+  text+='<tr class="'+style+'"><td>'+step+'</td><td>'+categories[bucket]+'</td><td>'+(cost===null?"未知":(cost/1e9).toFixed(7))+'</td><td>'+(reason??"—")+'</td><td>'+(ms===null?"—":(ms/1000).toFixed(2))+'</td><td>'+e(desc.join(" · ")||"—")+'</td></tr>';
+ }
+ d.innerHTML=text+'</tbody></table></div><small>推理量按 token 计。用时为工具执行记录，各段时间可能重叠。</small>';
+ const box=d.querySelector(".tablebox"), target=box.querySelector("tr."+(filter?"focus":"alert"))||box.querySelector("tr.focus");
+ if(target)box.scrollTop=target.offsetTop-box.querySelector("tbody tr").offsetTop-2*target.offsetHeight;
+}
+function clearFilters(){for(const id of ["query","flag","outcome"])$(id).value="";chosen=null;render()}
+$("clear").onclick=clearFilters;
+$("scope").onchange=scope; $("rate").oninput=calc;$("fee").oninput=calc;
+$("flag").onchange=render;$("outcome").onchange=render;$("query").oninput=render;
+$("jump").onclick=()=>{$("scope").value="main";scope();$("query").value="10435";$("flag").value="loop";render()};
+const seq=[["第 18 步","mapped/18","首次单独查看"],["第 21 步","mapped/final","内容与终稿逐字节相同"],["第 24 步","mapped/24","重复信号触发"],["第 27 步","mapped/final","实际提交"]];
+$("grades").innerHTML=seq.map(([step,k,desc])=>{const r=stats.drafts[k];return '<article class="'+(r.resolved?"":"bad")+'"><div class="stage">'+step+'</div><b>'+(r.resolved?"通过":"未通过")+'</b><p>'+desc+'</p><small>修复 '+r.fixed+'/1 · 保留 '+r.kept+'/74</small></article>'}).join("");
+let main=stats.cohorts.main, old=stats.legacy;
+$("risktext").textContent="在主实验中，"+main.tags.first_pass.runs+" 条轨迹的修改版曾有本地测试通过，"+main.tags.pass_then_edit.runs+" 条之后又改过代码，"+main.tags.pass_but_unresolved.runs+" 条最终没有解出题。部分测试通过不能保证覆盖了所有要求。";
+$("oldtext").textContent="早期文本协议有 "+old.errors+" 次格式错误，占当时已知估价的 "+pc(old.error_old_nano,old.old_nano)+"。现有原生工具的 90 条轨迹里没有此类记录。两批费率不同，分开统计。";
+scope();
+</script></body></html>
