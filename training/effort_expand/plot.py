@@ -31,11 +31,11 @@ def population(folder):
     fig, ax = canvas(7.25+gap)
     added = data["added"]
     train, holdout = data["train"], data["validation"]
-    title(ax, 1, f"新增 {added['tasks']} 道题，共得到 {added['branches']} 条实测分支",
+    title(ax, 1, f"新增 {added['tasks']} 道题、{added['branches']} 条分支，合并后共有 {data['all']['branches']} 条",
           f"合并后训练集有 {train['tasks']} 道题、{train['states']} 个状态、{train['branches']} 条分支。"
           f"独立验证集有 {holdout['tasks']} 道题、{holdout['states']} 个状态、{holdout['branches']} 条分支。")
     label(ax, 0, 1.75, "来源仓库", 10, MUTED, bold=True)
-    for x, text in ((21,"原训练题"),(32,"新增训练题"),(44,"验证题"),(54,"决策状态"),(68,"分支记录"),(90,"三档结果不同 / 总轮数")):
+    for x, text in ((21,"原训练题"),(32,"新增训练题"),(44,"验证题"),(54,"状态合计"),(68,"分支合计"),(90,"有分歧的轮数 / 总轮数")):
         label(ax,x,1.75,text,10,MUTED,"center",True)
     for i,key in enumerate(names):
         name = REPOS[key]
@@ -88,7 +88,7 @@ def comparison(folder):
         r = results[key]
         label(ax, .7, y, name, 10.5, c, bold=(c!=MUTED))
         q, cost = r["macro"]["solved"], r["macro"]["cost"]
-        for x,frac,fmt in ((23,q,f"{q:.1%}"),(51,cost/price,f"{cost:.5f}")):
+        for x,frac,fmt in ((23,q,f"{q:.2%}"),(51,cost/price,f"{cost:.6f}")):
             area(ax, x, y-.064, 13, .128, PALE)
             area(ax, x, y-.064, 13*frac, .128, c)
             label(ax, x+23, y, fmt, 10.8, c, "right", True)
@@ -109,7 +109,7 @@ def main():
     setup(args.font)
     args.output.mkdir(parents=True,exist_ok=True)
     tex = []
-    for i,(plot,caption) in enumerate(((population,"新增干预数据的组成及重复采样稳定性。"),
+    for i,(plot,caption) in enumerate(((population,"合并原始与新增数据后的组成及新增状态的重复采样稳定性。"),
                                       (comparison,"在独立验证题上实测新旧路由模型的单步选择效果。")),1):
         fig = plot(args.folder)
         for ext,dpi in ((".png",300),(".pdf",300),("_preview.png",105)):

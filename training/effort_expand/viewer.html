@@ -43,6 +43,14 @@ td i{margin-right:9px;display:inline-block;border-radius:1px;height:8px;backgrou
 details{margin-top:11px;color:var(--muted)}summary{cursor:pointer;color:var(--ink)}
 footer{padding:0 0 35px;font-size:13px;color:var(--muted)}
 @media(max-width:760px){.metrics{grid-template-columns:repeat(2,1fr);gap:8px}.metrics>div{padding:12px}.metrics strong.big{font-size:25px}section{padding:16px}#repeat{grid-template-columns:1fr;gap:12px}nav a{margin:0 15px 0 0}}
+@media(max-width:760px){
+ .table{margin-top:6px}
+ .table::before{display:block;position:sticky;left:0;content:"左右滑动查看完整表格";font-size:12px;color:var(--teal);padding:6px 0}
+ td,th{font-size:13px;padding:8px}
+ td:first-child,th:first-child{position:sticky;left:0;background:#fff;padding-left:7px;box-shadow:1px 0 var(--line)}
+ th:first-child{background:#f5f7f8}.primary td:first-child{background:var(--soft)}
+ td i{display:none}
+}
 @media print{body{background:white}nav .links,.filters{display:none}.table{overflow:visible}section{break-inside:avoid}td,th{font-size:10px;padding:5px}}
 </style>
 </head>
@@ -77,7 +85,7 @@ footer{padding:0 0 35px;font-size:13px;color:var(--muted)}
 </section>
 <section id="records">
 <div class="spaced"><h2>逐题记录</h2><small id="count" role="status"></small></div>
-<p>每行是一轮三档对照，显示最终判分、后续费用和调用次数。新增数据还标注分支中的工具超时次数。最后一列仅展示独立验证题的预测。</p>
+<p>每行是一轮三档对照。低、中、高三列为实际判分、后续费用和调用次数。新增数据还标注工具超时。最后一列仅展示独立验证题的预测与选档依据。</p>
 <div class="filters">
 <select id="part" aria-label="数据来源"><option value="validation">独立验证</option><option value="train">新增训练</option><option value="pilot">原训练</option><option value="">全部数据</option></select>
 <select id="difference" aria-label="结果类型"><option value="">全部结果</option><option value="different">三档有分歧</option><option value="flip">同档重复有翻转</option><option value="same">三档结果相同</option><option value="timeout">有工具超时</option><option value="empty">有空提交</option></select>
@@ -94,15 +102,16 @@ footer{padding:0 0 35px;font-size:13px;color:var(--muted)}
 "use strict";
 const $=id=>document.getElementById(id), archive=JSON.parse($("archive").textContent);
 const {info:I,diag:D,details:A}=archive, R=I.added.repeatability;
-const pct=n=>(n*100).toFixed(1)+"%", usd=n=>"$"+n.toFixed(5), sign=n=>n>0?"+":"";
+const pct=n=>(n*100).toFixed(2)+"%", usd=n=>"$"+n.toFixed(6), sign=n=>n>0?"+":"";
 const names={low:"固定低档",medium:"固定中档",high:"固定高档",pilot_direct:"原版 · 成功率预测",expanded_direct:"扩容 · 成功率预测",pilot_paired:"原版 · 差值预测",expanded_paired:"扩容 · 差值预测"};
 const tiers={low:"低",medium:"中",high:"高"}, split={pilot:"原训练",train:"新增训练",validation:"独立验证"};
 function item(tag,txt,style){const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(style)n.className=style;return n}
 function box(k,n,s){const v=item("div");v.append(item("small",k),item("strong",n,"big"),item("small",s));$("metrics").append(v)}
-box("训练分支",I.train.branches,I.train.tasks+" 道题 · "+I.train.states+" 个状态");
+const original=I.all.branches-I.added.branches;
+box("训练分支 · 原有 "+original+" 条",I.train.branches,I.train.tasks+" 道题 · "+I.train.states+" 个状态");
 box("独立验证分支",I.validation.branches,I.validation.tasks+" 道题 · "+I.validation.states+" 个状态");
-box("新增三档有分歧的轮次",I.added.discordant+" / "+I.added.triples,"三档最终判分至少有一项不同");
-box("已计量生成估价","$"+D.estimates.toFixed(4),(D.calls-D.unmetered).toLocaleString("en-US")+" / "+D.calls.toLocaleString("en-US")+" 次有用量，含主轨迹");
+box("新增对照中三档有分歧",I.added.discordant+" / "+I.added.triples,"三档最终判分至少有一项不同");
+box("新增采集费用估算","$"+D.estimates.toFixed(4),(D.calls-D.unmetered).toLocaleString("en-US")+" / "+D.calls.toLocaleString("en-US")+" 次有用量，含主轨迹");
 const repo=$("repository");
 for(const key of Object.keys(I.metrics.medium.repository))repo.add(new Option(key.split("__").pop(),key));
 function comparison(){
@@ -116,8 +125,16 @@ function comparison(){
   t.append(item("td",v),rate,item("td",sign(m.delta)+(100*m.delta).toFixed(1)+" 个百分点"),item("td",usd(m.cost)),item("td",sign(m.relative_cost)+pct(m.relative_cost)),item("td",Object.keys(tiers).map(e=>r.decisions[e]||0).join(" / ")));
   body.append(t)
  }
- const text="扩容后的成功率模型与固定中档相比，在 "+main.wins+" 轮中多解出题目，在 "+main.losses+" 轮中少解出题目。";
- $("effect").textContent=text+(repo.value?"本仓库验证题很少，仅供逐题检查。":"按题重复抽样得到的成功率差异 95% 区间为 "+main.bootstrap.delta.map(x=>(100*x).toFixed(1)).join(" 至 ")+" 个百分点。样本较少，区间仅供参考。");
+ const paired=get("expanded_paired");
+ function describe(r,name){
+  const changed=r.states-(r.decisions.medium||0), rel=r.macro.relative_cost;
+  if(!changed)return name+"在 "+r.states+" 个状态上都选中档。";
+  const outcome=r.wins+r.losses?"多通过 "+r.wins+" 轮、少通过 "+r.losses+" 轮":"每轮判分都与固定中档相同";
+  const price=Math.abs(rel)<1e-10?"费用持平":"平均后续费用"+(rel>0?"增加 ":"减少 ")+pct(Math.abs(rel));
+  return name+"在 "+changed+" 个状态换档，"+outcome+"，"+price+"。";
+ }
+ $("effect").textContent=describe(main,"扩充后的成功率模型")+describe(paired,"差值模型")+
+ (repo.value?"本仓库的验证题很少，仅供逐题检查。":"这 "+I.validation.triples+" 轮中有 "+I.validation.discordant+" 轮的三档判分不同。");
 }
 repo.onchange=comparison;comparison();
 for(const [name,row] of Object.entries(D.by_repository)){
@@ -125,10 +142,10 @@ for(const [name,row] of Object.entries(D.by_repository)){
  for(const v of [name.split("__").pop(),row.branches,row.timeout_branches,row.timeouts,row.median_branch_seconds.toFixed(1)+" 秒"])tr.append(item("td",v));
  $("health").append(tr);
 }
-const reasons={medium_outside_quality_range:"中档低于质量线",only_medium_eligible:"仅中档达标",medium_minimum_cost:"中档费用最低或并列",saving_below_threshold:"预计节省不超过 5%",switch_for_saving:"达到节省要求"};
+const reasons={medium_outside_quality_range:"中档预测质量低于门槛",only_medium_eligible:"仅中档预测质量达标",medium_minimum_cost:"中档预计费用最低或并列",saving_below_threshold:"预计节省不超过 5%",switch_for_saving:"预计节省超过 5%"};
 const decision=I.selection.validation.expanded_direct;
 $("selection").textContent="扩容成功率模型在全部 "+decision.states+" 个验证状态中，有 "+decision.all_eligible+" 个状态的三档预测通过率相差不超过 2 个百分点。"+
-Object.entries(decision.reasons).map(([key,n])=>n+" 个状态"+reasons[key]).join("，")+"。换档需在质量达标的候选中相对中档节省超过 5%，除非中档本身已低于质量线。";
+Object.entries(decision.reasons).map(([key,n])=>n+" 个状态下"+reasons[key]).join("，")+"。换档需在质量达标的候选中相对中档节省超过 5%，除非中档本身已低于质量线。";
 const B=archive.bench;
 $("timings").textContent="已备好特征时，成功率模型和差值模型的 CPU 决策耗时 P95 分别为 "+I.latency.direct.p95_ms.toFixed(3)+" ms 和 "+I.latency.paired.p95_ms.toFixed(3)+" ms。"+
 (B?"在采集服务器的 "+B.states+" 个新状态上，每个测量 "+B.rounds+" 次。包含从内存历史提取特征时，两种模型的 P95 分别为 "+B.timings.direct.p95_ms.toFixed(3)+" ms 和 "+B.timings.paired.p95_ms.toFixed(3)+" ms。":"")+
