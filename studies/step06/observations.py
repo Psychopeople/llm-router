@@ -9,6 +9,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import shlex
 import sys
 
 
@@ -63,6 +64,54 @@ def matching_preview(raw, patch, mode):
     )
 
 
+MISSING_RG = re.compile(r"(?m)^bash: (?:line \d+: )?rg: command not found[ \t\r]*$")
+SEARCH = re.compile(r"(?:^|[;&|\n])\s*(rg|grep)\s+")
+
+
+def family(cmd):
+    """Descriptive only. This is not a shell parser or a permission to skip execution."""
+    if SEARCH.search(cmd):
+        return "search"
+    token = cmd.strip().removeprefix("cd /testbed && ").lstrip().split(maxsplit=1)
+    head = token[0] if token else ""
+    if head in {"sed", "cat", "head", "tail", "awk", "nl", "wc", "less"}:
+        return "read"
+    if head == "find":
+        return "search"
+    if head in {"pwd", "ls", "git", "tree"}:
+        return "workspace"
+    if head in {"python", "python3"}:
+        return "python"
+    return "other"
+
+
+def pattern(cmd, name):
+    """First search text. Restrict leading options to combinations without arguments."""
+    match = SEARCH.search(cmd)
+    if not match or match[1] != name:
+        return None
+    try:
+        for part in shlex.split(cmd[match.end():]):
+            if not part.startswith("-"):
+                return part or None
+            if not re.fullmatch(r"-[nRrIiEFwHh]+", part):
+                return None
+    except ValueError:
+        return None
+    return None
+
+
+def exploration(cmd, raw, code, previous):
+    """Only for full trajectories. Never serialize search strings or command bodies."""
+    missing = bool(MISSING_RG.search(raw))
+    only = missing and not MISSING_RG.sub("", raw).strip()
+    grep = bool(raw.strip() and (match := SEARCH.search(cmd)) and match[1] == "grep")
+    flags = dict(family=family(cmd), rg_missing=missing, rg_only=only,
+                 rg_zero=missing and code == 0, grep_result=grep,
+                 same_pattern=bool(previous and grep and previous == pattern(cmd, "grep")))
+    return flags, pattern(cmd, "rg") if only else None
+
+
 def describe(folder, trajectory, attempts, patch, *, validate_observation=False):
     actions = index(lines(folder/"actions.jsonl"))
     messages = read(trajectory)["messages"]
@@ -75,11 +124,13 @@ def describe(folder, trajectory, attempts, patch, *, validate_observation=False)
     protocol = all(s in prompt for s in ("git diff", "Inspect patch.txt in a separate action.",
                                          "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt"))
     result, history, outputs, raw_history = [], [], [], []
+    prior_search = None
     for attempt in attempts:
         key = attempt["calibration_id"]
         action = actions.pop(key, None)
         if not action:
             require(attempt["outcome"] in ("error", "request_error") and key not in replies, "Missing action")
+            prior_search = None
             result.append(dict(action="request_error", tool_id=digest(key)))
             continue
         msg = replies[key]["item"]
@@ -124,6 +175,9 @@ def describe(folder, trajectory, attempts, patch, *, validate_observation=False)
             reads_preview="/tmp/obs." in cmd,
             tool_id=digest(key),
         ))
+        if validate_observation:
+            info, prior_search = exploration(cmd, raw, action["exit_code"], prior_search)
+            result[-1].update(info)
         history.append(signature)
         raw_history.append(literal)
         outputs.append(value)

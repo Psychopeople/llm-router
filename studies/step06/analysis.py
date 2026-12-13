@@ -29,7 +29,15 @@ def bucket(c):
         return "readback"
     if not c["success"]:
         return "nonzero"
-    return "other"
+    return c.get("family", "other")
+
+
+def follows_missing_search(first, second):
+    return (first.get("rg_only") and second.get("grep_result") and second.get("success")
+            and not second.get("rg_missing")
+            and all(x.get("nano") is not None and x.get("changed") is False and x["action"] == "other"
+                    and not any(x.get(k) for k in ("tested", "pytest_requested", "exception"))
+                    for x in (first, second)))
 
 
 def annotate(run):
@@ -42,7 +50,19 @@ def annotate(run):
     result = []
     for i, c in enumerate(calls):
         flags = {k for k in ("timeout", "repeated", "same_output", "stable_repeat", "loop", "literal_repeat",
-                             "same_seen", "empty_search", "reads_preview", "test_signal", "changed") if c.get(k)}
+                             "same_seen", "empty_search", "reads_preview", "test_signal", "changed",
+                             "rg_missing", "rg_zero", "rg_only") if c.get(k)}
+        if c["action"] == "request_error":
+            flags.add("request_error")
+        if i+1 < len(calls) and follows_missing_search(c, calls[i+1]):
+            following = calls[i+1]
+            flags.add("rg_fallback")
+            if following.get("same_pattern"):
+                flags.add("rg_same_pattern")
+            # Keep first input, reasoning from BOTH steps and the eventual grep command.
+            avoided = (following["nano"] - 500*following["output"]
+                       + 500*(c["output"] - c["reasoning"]))
+            c = dict(c, search_estimate_nano=avoided)
         if c.get("repeated") and "revision" in c:
             prev = calls[c["repeated"]-1]
             if prev["revision"] != c["revision"]:
@@ -159,6 +179,9 @@ def summarize(runs):
     pct = None
     if all_items["nano"]:
         pct = 100*sum(s["nano"] for _, s in tags["prefetch"])/all_items["nano"]
+    for k in ("rg_fallback", "rg_same_pattern"):
+        if k in signals:
+            signals[k]["estimate_nano"] = sum(c["search_estimate_nano"] for _, c in tags[k])
     return dict(total=all_items, buckets=buckets, tags=signals, share=pct)
 
 
