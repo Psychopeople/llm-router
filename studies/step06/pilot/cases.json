@@ -44,10 +44,10 @@
     ]
   },
   {
-    "issue": "matplotlib__matplotlib-25311",
-    "version": "3.7",
-    "base_commit": "430fb1db88843300fb4baae3edc499bbfe073b0c",
-    "host": "llm-router-2",
+    "issue": "matplotlib__matplotlib-25122",
+    "version": "3.6",
+    "base_commit": "5ec2bd279729ff534719b8bf238dbbca907b93c5",
+    "host": "llm-router-1",
     "order": [
       "P4",
       "P3",
