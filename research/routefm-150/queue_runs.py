@@ -50,9 +50,13 @@ def stage_images(cases):
             while shutil.disk_usage(".").free<2500*1024**2:
                 if Path("pause").exists():return
                 time.sleep(30)
-            if not get(c):
+            for trial in range(5):
+                if get(c):break
+                print("IMAGE RETRY",c["issue"],trial,flush=True)
+                time.sleep(20)
+            else:
                 print("IMAGE ERROR",c["issue"],flush=True)
-                return
+                continue
             print("IMAGE",c["issue"],flush=True)
 
 cases = [c for c in json.loads(Path("cases.json").read_bytes()) if c["host"]==host and c["split"]==phase
@@ -62,8 +66,10 @@ if Path.cwd().name=="routefm150-original":
     cases=[c for c in cases if c["issue"] not in prior]
 cases.sort(key=lambda c:(not bool(c["image"]),c["version"]))
 with concurrent.futures.ThreadPoolExecutor(2) as pool:
-    loader=pool.submit(stage_images,cases)
+    loader=pool.submit(stage_images,cases.copy())
     grading=[]
+    attempts={}
+    stalls=0
     while cases and not Path("pause").exists():
         available=[c for c in cases if docker_id("swebench/sweb.eval.x86_64."+c["issue"].replace("__","_1776_")+":latest")]
         if not available:
@@ -72,11 +78,22 @@ with concurrent.futures.ThreadPoolExecutor(2) as pool:
             continue
         selected = available[:2]
         ids=[c["issue"] for c in selected]
-        work(phase,[t for t in ids if not complete(t,"runs")])
+        missing=[t for t in ids if not complete(t,"runs")]
+        if missing:
+            if Path.cwd().name=="routefm150-original" and subprocess.call(
+                ["curl","-fsS","--max-time","15","http://127.0.0.1:28553/health"],stdout=subprocess.DEVNULL):
+                time.sleep(20)
+                continue
+            work(phase,missing)
         good=[t for t in ids if complete(t,"runs")]
         if good: grading.append(pool.submit(work,"score",good))
-        for c in selected:cases.remove(c)
-        if not good:
+        for c in selected:
+            cases.remove(c)
+            t=c['issue']
+            attempts[t]=attempts.get(t,0)+1
+            if t not in good and attempts[t]<4:cases.append(c)
+        stalls=0 if good else stalls+1
+        if stalls>=3:
             print("CHECK ERRORS",ids,flush=True)
             break
     for f in grading:f.result()
