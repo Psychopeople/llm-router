@@ -86,7 +86,7 @@ def collect():
             dest=local/'records'/t
             dest.mkdir(parents=True,exist_ok=True)
             for a in arms:(dest/(a+'.json')).write_text(json.dumps(table[t,a]))
-    print('Complete',dict(counts),'graded branches',len(table),'matched calls',len(seen))
+    print('Complete',dict(counts),'branches',len(table),'matched scored calls',len(seen))
     return counts,table
 
 if __name__=='__main__':
@@ -94,6 +94,7 @@ if __name__=='__main__':
     if '--save' in sys.argv:
         with (root/'episodes.csv').open('w',newline='') as f:
             writer=csv.writer(f)
-            writer.writerow(['split','task','arm','source','solved','cost_nano','requests'])
+            writer.writerow(['split','task','arm','source','solved','cost_nano','requests','outcome'])
             for (t,a),r in sorted(table.items()):
-                writer.writerow([cases[t]['split'],t,a,r['source'],int(r['resolved']),r['estimated_nano'],r['requests']])
+                writer.writerow([cases[t]['split'],t,a,r['source'],int(r['resolved']),r['estimated_nano'],r['requests'],
+                                 r.get('outcome','blocked' if r['source']=='blocked_no_submission' else 'archived')])

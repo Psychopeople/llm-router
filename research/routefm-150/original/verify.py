@@ -48,10 +48,14 @@ for dest in [out,alt]:
     print(dest.name,'verified',len(metrics))
     complete=[i for i,t in enumerate(tasks) if all(table[t,a]['source']!='blocked_no_submission' for a in arms)]
     assert len(complete)==49
+    formal=[i for i in complete if all(table[tasks[i],a]['outcome'] in ('passed','failed') for a in arms)]
+    assert len(formal)==48
     for name in ['low','medium','high','RouteFM-100-0']:
         idx=policies[name]
         subset=[table[tasks[i],arms[idx[i]]] for i in complete]
         print('paired only',name,sum(int(r['solved']) for r in subset),sum(int(r['cost_nano']) for r in subset)/1e9)
+        reports=[table[tasks[i],arms[idx[i]]] for i in formal]
+        print('formal only',name,sum(int(r['solved']) for r in reports),sum(int(r['cost_nano']) for r in reports)/1e9)
     for size in (8,16,30,64,100):
         rows=[m for m in metrics if m['method'].startswith(f'RouteFM-{size}-')]
         print(size,[round(statistics.mean(float(m[k]) for m in rows),7) for k in arms+['solved','usd_est']],
