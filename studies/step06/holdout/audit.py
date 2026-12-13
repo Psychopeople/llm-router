@@ -12,12 +12,14 @@ from ..live.publish import checks
 HERE = Path(__file__).parent
 
 
-# Logical batch IDs and the balanced order are frozen in allocation.json. Three whole
+# Logical batch IDs and the balanced order are frozen in allocation.json. Five whole
 # Matplotlib cases were moved before generation to keep space for the official images.
 PLACEMENT = {
     "matplotlib__matplotlib-23412": "llm-router-1",
     "matplotlib__matplotlib-22871": "llm-router-2",
     "matplotlib__matplotlib-24149": "llm-router-4",
+    "matplotlib__matplotlib-24570": "llm-router-1",
+    "matplotlib__matplotlib-24627": "llm-router-2",
 }
 
 
