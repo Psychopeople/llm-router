@@ -57,6 +57,9 @@ def stage_images(cases):
 
 cases = [c for c in json.loads(Path("cases.json").read_bytes()) if c["host"]==host and c["split"]==phase
          and not complete(c["issue"]) and (len(sys.argv)==3 or c["issue"] in sys.argv[3:])]
+if Path.cwd().name=="routefm150-original":
+    prior=json.loads(Path("prior.json").read_bytes())
+    cases=[c for c in cases if c["issue"] not in prior]
 cases.sort(key=lambda c:(not bool(c["image"]),c["version"]))
 with concurrent.futures.ThreadPoolExecutor(2) as pool:
     loader=pool.submit(stage_images,cases)

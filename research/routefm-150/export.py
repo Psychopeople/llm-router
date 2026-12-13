@@ -24,6 +24,12 @@ for path in sorted(Path("scores").glob("*/*.json")):
         assert row["session"]==result["session"] and row["model"]=="gpt-6-luna"
         usage=row["usage"]
         nano=usage["prompt_tokens"]*100+usage["completion_tokens"]*500
+        if Path.cwd().name=="routefm150-original":
+            d=usage["prompt_tokens_details"]
+            hit,write=d["cached_tokens"],d["cache_write_tokens"]
+            long=(d.get("cache_write_tokens_details") or {}).get("ttl_12h_tokens") or 0
+            assert 0<=long<=write and 0<=hit<=usage["prompt_tokens"]-write
+            nano+=25*write+125*long-90*hit
         assert nano==round(row["estimate"]*1e9)
         total+=nano
     assert total==round(result["cost"]*1e9)

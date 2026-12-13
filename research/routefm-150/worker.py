@@ -7,13 +7,14 @@ from types import SimpleNamespace
 home=Path.cwd()
 sys.path[:0]=[str(home/'code'),str(home)]
 os.umask(0o077)
-port=28475
+original=home.name=='routefm150-original'
+port=28551 if original else 28475
 arms=['low','medium','high']
 def read(p):return json.loads(Path(p).read_bytes())
 cases=read('cases.json')
 host,phase=sys.argv[1:3]
 assert len({x['issue'] for x in cases})==len(cases)==150
-assert not os.environ.get('OPENAI_API_KEY') and home.name=='routefm150-v1'
+assert not os.environ.get('OPENAI_API_KEY') and (original or home.name=='routefm150-v1')
 os.environ.update(HF_DATASETS_CACHE=str(home/'runtime/datasets'),HF_HUB_OFFLINE='1',
     HF_DATASETS_OFFLINE='1',PYTHON_DOTENV_DISABLED='1',MSWEA_SILENT_STARTUP='1',
     LITELLM_LOCAL_MODEL_COST_MAP='True',MSWEA_MODEL_RETRY_STOP_AFTER_ATTEMPT='1',
@@ -39,10 +40,11 @@ def fixed_model(plan,directory,port):
     a=directory.parent.name
     cfg=ex.official()['model']
     cfg['model_name']=a
-    cfg['model_kwargs'].update(api_base=f'http://127.0.0.1:{port}/v1',api_key=Path('.persistent').read_text().strip(),
+    cfg['model_kwargs'].update(api_base=f'http://127.0.0.1:{port}/v1',api_key='router-local' if original else Path('.persistent').read_text().strip(),
                     custom_llm_provider='openai',max_completion_tokens=16384,timeout=430,num_retries=0)
     # The relay omits cache billing details. Compare all arms at the same flat reference price.
-    profile=worker_profile(plan,a).model_copy(update=dict(cache_write_per_1m=None,
+    profile=worker_profile(plan,a)
+    if not original:profile=profile.model_copy(update=dict(cache_write_per_1m=None,
                                           cache_write_12h_per_1m=None,cache_discount=1.0))
     return ex.RoutedModel(profile=profile,output_dir=directory,protocol='native',
                    session=session_for(dict(plan,run_id=home.name),a,directory.name),targets_declared=None,**cfg)
@@ -80,11 +82,11 @@ def run_case(c):
             ex.episode(home,plan,instances[iid],pin,a,port)
         result=read(path/'result.json')
         assert result['model_calls'] and result['status'] in ('Submitted','LimitsExceeded','TimeExceeded','RepeatedFormatError'),result
-    with ThreadPoolExecutor(2) as pool:
+    with ThreadPoolExecutor(3 if original else 2) as pool:
         list(pool.map(run,arms))
     print('GENERATED',iid,flush=True)
 
-with ThreadPoolExecutor(1) as pool:
+with ThreadPoolExecutor(2 if original else 1) as pool:
     jobs=[pool.submit(run_case,c) for c in batch]
     for c,j in zip(batch,jobs):
         try:j.result()
