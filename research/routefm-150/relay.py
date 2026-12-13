@@ -1,0 +1,96 @@
+"""Loopback-only experimental transport. No upstream key on the workers."""
+import getpass, http.server, json, os, threading, time, secrets, subprocess, sys
+from pathlib import Path
+from urllib.error import HTTPError
+from probe import request, MODEL, ARMS
+from hashlib import sha256
+
+root = Path(__file__).resolve().parent
+work = root/"local"
+work.mkdir(exist_ok=True)
+PORT = 28471
+cases = json.loads((root/"cases.json").read_bytes())
+sessions = {sha256(f"routefm150-v1/{a}/{c['issue']}".encode()).hexdigest()[:32]: (a,c['issue'])
+            for c in cases for a in ARMS}
+lock = threading.Lock()
+slots = threading.BoundedSemaphore(18)
+
+
+def record(row):
+    with lock, (work/"usage.jsonl").open("a") as f:
+        print(json.dumps(row),file=f,flush=True)
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+
+    def do_POST(self):
+        session = self.headers.get("X-Session-Id")
+        if self.path != "/v1/chat/completions" or session not in sessions or not secrets.compare_digest(
+                self.headers.get("Authorization",""),"Bearer "+secret):
+            return self.send_error(403)
+        arm, issue = sessions[session]
+        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if payload["model"] != arm or payload.get("stream"):
+            return self.send_error(400)
+        data = dict(model=MODEL,reasoning_effort=arm,max_completion_tokens=16384,
+                    messages=payload["messages"],tools=payload["tools"])
+        if payload.get("tool_choice"):
+            data["tool_choice"] = payload["tool_choice"]
+        meta = dict(session=session,task=issue,effort=arm,step=self.headers.get("X-Agent-Step"),
+                    request=self.headers.get("X-Router-Calibration-Id"),
+                    digest=sha256(json.dumps(data).encode()).hexdigest())
+        for retry in range(3):
+            t = time.time()
+            try:
+                with slots:
+                    response = request(key, data)
+            except Exception as e:
+                code = e.code if isinstance(e, HTTPError) else type(e).__name__
+                record(dict(meta,retry=retry,error=code,ts=t,duration=time.time()-t))
+                if code in (400,401,403,404,422) or retry==2 or time.time()-t>100:
+                    return self.send_error(502)
+                time.sleep(2**retry)
+                continue
+            usage = response.get("usage") or {}
+            record(dict(meta,retry=retry,ts=t,duration=time.time()-t,model=response.get("model"),
+                        usage=usage,finish=response.get("choices",[{}])[0].get("finish_reason")))
+            if response.get("model") != MODEL or not usage or usage.get("completion_tokens",0)>16384:
+                return self.send_error(502)
+            body = json.dumps(response).encode()
+            self.send_response(200)
+            self.send_header("Content-Type","application/json")
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+
+if __name__=="__main__":
+    key = getpass.getpass("Key: ")
+    secret = secrets.token_hex(32)
+    # Only the per-run local transport credential is distributed over SSH.
+    server = http.server.ThreadingHTTPServer(("127.0.0.1",PORT),Handler)
+    server.timeout=1
+    def tunnel(host):
+        while not (work/"stop").exists():
+            cmd = ["ssh","-o","BatchMode=yes","-o","ExitOnForwardFailure=yes",
+                   "-o","ServerAliveInterval=15","-o","ServerAliveCountMax=3",
+                   "-R",f"127.0.0.1:{PORT}:127.0.0.1:{PORT}",
+                   "-R","127.0.0.1:28473:127.0.0.1:28472",host,
+                   "cd /root/workspace/routefm150-v1 && umask 077 && cat > .transport && sleep 43200"]
+            proc = subprocess.Popen(cmd,stdin=subprocess.PIPE)
+            proc.stdin.write(secret.encode())
+            proc.stdin.close()
+            while proc.poll() is None:
+                if (work/"stop").exists():
+                    proc.terminate()
+                    return
+                time.sleep(2)
+            time.sleep(5)
+    for host in sorted(set(c["host"] for c in cases)):
+        threading.Thread(target=tunnel,args=(host,),daemon=True).start()
+    while not (work/"stop").exists():
+        server.handle_request()
+    time.sleep(3)
