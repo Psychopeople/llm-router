@@ -8,6 +8,7 @@ import yaml
 from ..live.audit import CONFIG, fingerprint, index, lines, read, require
 from ..native.audit import check_episode, OFFICIAL
 from .cohort import allocation, HERE
+from .interruptions import reconcile
 
 
 def audit(root):
@@ -23,6 +24,7 @@ def audit(root):
     default = yaml.safe_load(template.read_bytes())
     ledger = index(lines(hub / "fleet/routing.jsonl"))
     order = {key: i for i, key in enumerate(ledger)}
+    interrupted = reconcile(root, cases, ledger, order)
     episodes, events = [], []
     for case in cases:
         iid = case["issue"]
@@ -40,8 +42,10 @@ def audit(root):
                 pos = call["sequence"]
             episodes.append(row)
             events.extend(calls)
-    require(not ledger and len(episodes) == 48 and len(order) == len(events), "Incomplete reconciliation")
-    return episodes, sorted(events, key=lambda r: r["sequence"])
+    lost_calls = sum(row["receipt"] for row in interrupted)
+    require(not ledger and len(episodes) == 48 and len(order) == len(events) + lost_calls,
+            "Incomplete reconciliation")
+    return episodes, sorted(events, key=lambda r: r["sequence"]), interrupted
 
 
 def main():
@@ -49,14 +53,16 @@ def main():
     parser.add_argument("snapshots", type=Path)
     parser.add_argument("destination", type=Path)
     args = parser.parse_args()
-    episodes, events = audit(args.snapshots)
+    episodes, events, interrupted = audit(args.snapshots)
     args.destination.mkdir(parents=True, exist_ok=False)
-    for name, rows in (("episodes", episodes), ("requests", events)):
+    for name, rows in (("episodes", episodes), ("requests", events), ("interrupted", interrupted)):
+        if not rows:
+            continue
         with (args.destination / (name + ".csv")).open("x", encoding="utf8", newline="") as f:
             writer = csv.DictWriter(f, rows[0].keys(), lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
-    print(f"Verified {len(episodes)} episodes and {len(events)} requests")
+    print(f"Verified {len(episodes)} episodes, {len(events)} requests, {len(interrupted)} partial attempts")
 
 
 if __name__ == "__main__":
