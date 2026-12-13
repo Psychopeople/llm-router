@@ -11,7 +11,7 @@ from ..live.recheck import read_csv, decode, key, bill
 from ..live.compare import compare, table, total, require
 from ..live.campaign import cohorts
 from ..live.design import ARMS
-from .audit import paired
+from .audit import paired, verify_order
 
 HERE = Path(__file__).parent
 
@@ -105,6 +105,7 @@ def rebuild(folder):
     old, _ = check(HERE.parent/"live/evidence")
     new, report = check(folder)
     plan = json.loads((HERE/"allocation.json").read_bytes())
+    verify_order(new, read_csv(folder/"events.csv"), plan["cases"])
     require(set(table(new)) == {x["issue"] for x in plan["cases"]} and
             not set(table(new)).intersection(set(table(old)) | set(plan["excluded"])), "Overlapping cohorts")
     result = dict(shift_interval=shift(old,new), holdout=by_repo(new), previous=by_repo(old),

@@ -3,6 +3,9 @@ import json
 from collections import Counter
 from pathlib import Path
 
+import pytest
+
+from .audit import verify_order
 from .select_cases import select, ORDER
 
 
@@ -24,3 +27,16 @@ def test_split_disjoint_balanced():
         inventory = {x["issue"]: x for x in csv.DictReader(f)}
     assert len(inventory) == 500 and set(spec["excluded"]) <= inventory.keys()
     assert select(inventory, set(spec["excluded"])) == spec["cases"]
+
+
+def test_check_order_with_interleaved_tasks():
+    first, second = ORDER[0][:2]
+    plan = [dict(issue=i, host="test", order=ORDER[0]) for i in ("a","b")]
+    def event(i, arm, n):
+        return dict(issue=i, arm=arm, receipt_order=n, iteration=0, detail="action")
+    events = [event("a",second,3), event("a",first,1), event("b",first,2)]
+    verify_order([], events, plan)
+    with pytest.raises(ValueError, match="arm order"):
+        verify_order([], events+[event("a",first,4)], plan)
+    with pytest.raises(ValueError, match="skipped"):
+        verify_order([], events[:-1], plan)

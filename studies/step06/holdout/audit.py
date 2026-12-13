@@ -5,6 +5,7 @@ import argparse
 from pathlib import Path
 import json
 from ..live.audit import receipts, read, index, lines, require, CONFIG, ARMS
+from ..observations import digest
 from ..live.campaign import cohorts, write_csv
 from ..live.compare import compare, table
 from ..live.publish import checks
@@ -37,6 +38,7 @@ def audit(root, partial=False):
             set(manifest["cases"]) == {c["issue"] for c in cases} and
             not set(spec["excluded"]).intersection(manifest["cases"]), "Task selection")
     ledger = index(lines(hub/"fleet/routing.jsonl"))
+    ordinal = {digest(k): i for i,k in enumerate(ledger, 1)}
     rows, events, scored = [], [], set()
     for c in cases:
         iid = c["issue"]
@@ -60,7 +62,7 @@ def audit(root, partial=False):
                 row, charges = receipts(home, plan, pin, arm, ledger, logs=side)
                 problems.add(row["problem"])
                 rows.append(dict(row, host=host, iteration=iteration))
-                events.extend(dict(x, iteration=iteration) for x in charges)
+                events.extend(dict(x, iteration=iteration, receipt_order=ordinal.get(x["request"], "")) for x in charges)
                 if not row["transport"]:
                     break
                 key = lines(home/"runs"/arm/iid/"attempts.jsonl")[-1]["calibration_id"]
@@ -71,11 +73,35 @@ def audit(root, partial=False):
     require(len(set(x["request"] for x in events)) == len(events), "Duplicate attempt")
     if not partial:
         require(not ledger, "Unassigned gateway receipts")
+        verify_order(rows, events, cases)
         for pattern in ("*/runs/*/*/result.json", "*/recovery/*/runs/*/*/result.json"):
             for p in root.glob(pattern):
                 require(p.parents[3]/"scores"/p.parents[1].name/(p.parent.name+".json") in scored, "Unscored run")
         require(sum(not x["iteration"] for x in rows) == 144, "Missing original episode")
     return rows, events
+
+
+def verify_order(rows, events, cases):
+    """Validate actual gateway order independently of the arm labels on the runs."""
+    plan = {c["issue"]: c for c in cases}
+    for x in rows:
+        c = plan[x["issue"]]
+        require(x["position"] == c["order"].index(x["arm"])+1 and x["host"] == PLACEMENT.get(x["issue"], c["host"]),
+                "Assignment differs from plan")
+    sequence = []
+    for e in events:
+        require((e["receipt_order"] == "") == (e["detail"] == "transport"), "Unlinked receipt")
+        if e["receipt_order"] != "":
+            sequence.append((int(e["receipt_order"]), e))
+    latest = {}
+    for n, (order, e) in enumerate(sorted(sequence, key=lambda item: item[0]), 1):
+        require(order == n, "Repeated or skipped receipt")
+        if int(e["iteration"]):
+            continue
+        iid = e["issue"]
+        position = plan[iid]["order"].index(e["arm"])
+        require(latest.get(iid, 0) <= position, "Observed arm order differs from plan")
+        latest[iid] = position
 
 
 def paired(rows):
