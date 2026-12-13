@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 06 · 两轮请求成本复盘</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173244;background:#f4f6f8;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1170px;padding:26px 16px;margin:auto}
+header,section{background:white;border:1px solid #d9e3e8;border-radius:14px;padding:24px 28px;margin-bottom:15px}h1,h2,p{margin:0}h1{font-size:27px}h2{font-size:18px}b{color:#006f64}.eyebrow{font-size:12px;letter-spacing:2px;font-weight:700;color:#007769}small,p{color:#506777;font-size:14px}.flex,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}nav{justify-content:start;margin:17px 0 9px}
+label{font-size:13px;color:#52687b}select,button{border:1px solid #d2dfe4;background:white;padding:7px 10px;font:inherit;border-radius:7px;cursor:pointer;color:inherit}
+button[aria-pressed=true]{background:#173e51;color:#fff;border-color:#173e51}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.card{padding:15px 18px;border-radius:10px;background:#eff7f6}.big{font-size:28px;font-weight:700}
+.track{background:#dce8e8;height:7px;border-radius:4px;margin:10px 0}.track i{display:block;height:100%;background:#008579;border-radius:4px}.note{border-left:3px solid #008579;padding-left:12px;margin-top:12px}
+.wrap{overflow:auto;max-height:620px;margin-top:14px}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left;font-size:14px}td,th{padding:9px;border-bottom:1px solid #e2e9ed}th{background:#f4f7fa;position:sticky;top:0}.money{text-align:right}td:first-child{font-weight:600}.neg{color:#a34830}
+@media(max-width:750px){main{padding:8px}header,section{padding:16px}.cards{grid-template-columns:1fr}.card{padding:10px 16px}h1{font-size:22px}.big{font-size:23px}nav{font-size:13px;gap:5px}}
+</style>
+<main><header>
+<div class="eyebrow">STEP 06　/　2026.12.13</div>
+<div class="flex"><h1>重复步骤花了多少钱？</h1><div class="flex">
+<label>样本 <select id="sample"><option value="all">两轮合计</option><option value="live">首轮 18 题</option><option value="holdout">复验 36 题</option></select></label>
+<label>策略 <select id="arm"><option value="all">全部四组</option><option value="base">原始基线</option><option value="review">只开预览</option><option value="tools">只开提示</option><option value="both">两项同时开</option></select></label></div></div>
+<p id="intro"></p><div class="cards" id="cards"></div>
+<p id="sum" class="note"></p><p>卡片按本次筛选的模型总费用计算，横条表示各类在三类合计中的占比。一次请求可含多个动作，相关费用不能直接视为可省金额。</p>
+</header>
+<section><h2>逐步核查</h2>
+<nav><button data-s="flag" aria-pressed="true">三类相关请求</button><button data-s="probe">测试入口错误</button><button data-s="reject">收尾格式失败</button><button data-s="pass">首次通过后继续修改</button><button data-s="gate">收尾条件回放</button></nav>
+<p id="caption"></p><p id="metric"></p>
+<div class="wrap"><table><thead><tr><th>题目</th><th>设置</th><th>请求序号</th><th>观察</th><th class="money">整次费用</th><th class="money">其中推理</th><th>最终判定</th></tr></thead><tbody id="items"></tbody></table></div>
+<p class="note">各标签页独立展示，有交集。序号从每条轨迹的第 1 个请求开始。最终判定来自实际提交的补丁，无法用来判断提前停止的结果。</p></section>
+</main>
+<script type="application/json" id="data">__STEPS__</script><script>
+const el=id=>document.getElementById(id),[keys,records]=JSON.parse(el('data').textContent);
+const data=records.map(v=>Object.fromEntries(keys.map((k,j)=>[k,v[j]])));
+const titles={base:'基线',review:'预览',tools:'提示',both:'组合'};
+const usd=n=>'$'+(n/1e9).toFixed(9), percent=(n,d)=>(d?100*n/d:0).toFixed(2)+'%';
+const sum=a=>a.reduce((n,t)=>n+t.nano,0),grp=r=>({seen_output:0,no_coverage:1,blocked_again:1,terminal_reject:2})[r.bucket];
+const modes={
+ flag:[r=>r.bucket!=='other','按整次请求费用降序。验证包括测试没有增加覆盖、已知缺少 pytest 后再次调用。'],
+ probe:[r=>r.pure_miss||r.wrong_path,'只含整条命令失败且没有改动的请求，包括首次尝试。建议预先探测工具和路径，引导改用有效命令。'],
+ reject:[r=>r.bucket==='terminal_reject','完整补丁显示后，模型未返回有效动作。正常提交请求不在本表中。'],
+ pass:[r=>r.first_edit_pass&&r.changed_later,'修改后本地测试首次通过，随后仍有代码改动。此表列出首次通过的请求，不能据此提前终止。'],
+ gate:[r=>r.first_gate,'触发点满足本地测试通过、版本匹配、补丁完整显示且本步未改代码。费用列为触发步骤本身。后续请求总额另列，含必要的提交。']
+};
+function detail(r){
+ if(mode==='gate')return r.changed_later?'后续仍修改':r.equal_patch?'与最终补丁一致':'需复查';
+ if(mode==='pass')return '通过后仍有修改';
+ if(mode==='probe')return r.wrong_path?'测试脚本路径错误':r.prior?'再次找不到 pytest':'未安装 pytest';
+ if(r.bucket==='blocked_again')return r.pure_miss?'再次找不到 pytest':r.changed?'缺 pytest，同时编辑':'缺 pytest，混合操作';
+ if(r.bucket==='no_coverage')return r.clean_pass?'无新增覆盖，先前已过':'无新增覆盖，需排查失败';
+ if(r.bucket==='seen_output')return '已在第 '+r.prior+' 步显示';
+ return '未返回有效动作'
+}
+let mode='flag';
+function refresh(){
+ const rows=data.filter(r=>(el('sample').value==='all'||r.round===el('sample').value)&&(el('arm').value==='all'||r.arm===el('arm').value));
+ const total=sum(rows),flagged=rows.filter(modes.flag[0]),charged=sum(flagged);
+ el('intro').textContent=new Set(rows.map(r=>r.issue)).size+' 道题　·　'+rows.length.toLocaleString()+' 次模型请求　·　按固定价表折算 '+usd(total);
+ el('cards').innerHTML=['重复探索','重复验证与测试入口重试','收尾格式失败'].map((n,j)=>{
+ const t=rows.filter(r=>grp(r)===j),v=sum(t);
+ return '<div class="card">'+n+'<div class="big">'+percent(v,total)+'</div><div class="track"><i style="width:'+percent(v,charged)+'"></i></div><small>'+t.length+' 次　'+usd(v)+'</small></div>'}).join('');
+ el('sum').textContent='三类去重后共 '+flagged.length+' 次请求，费用 '+usd(charged)+'，占 '+percent(charged,total)+'。';
+ const hits=rows.filter(modes[mode][0]).sort((a,b)=>b.nano-a.nano);
+ el('caption').textContent=modes[mode][1];
+ el('metric').textContent=mode==='gate'?'触发 '+hits.length+' 次，后续修改 '+hits.filter(r=>r.changed_later).length+' 次。触发后的总费用 '+usd(sum(rows.filter(r=>r.after_gate)))+'。':hits.length+' 次，合计 '+usd(sum(hits))+'，占所选总费用 '+percent(sum(hits),total)+'。';
+ el('items').innerHTML=hits.map(r=>'<tr><td>'+r.issue.split('__')[0]+' #'+r.issue.split('-').pop()+'</td><td>'+titles[r.arm]+'</td><td>'+r.ordinal+'</td><td>'+detail(r)+'</td><td class="money">'+usd(r.nano)+'</td><td class="money">'+usd(r.reasoning*500)+'</td><td>'+(r.resolved?'<b>通过</b>':'<span class="neg">未过</span>')+'</td></tr>').join('')||'<tr><td colspan="7">本次筛选没有命中</td></tr>';
+ document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===mode));
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{mode=b.dataset.s;refresh()});
+el('arm').onchange=el('sample').onchange=refresh;refresh();
+</script></html>
