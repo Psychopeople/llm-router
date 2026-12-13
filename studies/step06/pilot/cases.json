@@ -1,0 +1,57 @@
+[
+  {
+    "issue": "pytest-dev__pytest-7432",
+    "version": "5.4",
+    "base_commit": "e6e300e729dd33956e5448d8be9a0b1540b4e53a",
+    "host": "llm-router-2",
+    "order": [
+      "P2",
+      "P3",
+      "P4"
+    ]
+  },
+  {
+    "issue": "pylint-dev__pylint-4661",
+    "version": "2.10",
+    "base_commit": "1d1619ef913b99b06647d2030bddff4800abdf63",
+    "host": "llm-router-4",
+    "order": [
+      "P3",
+      "P4",
+      "P2"
+    ]
+  },
+  {
+    "issue": "sympy__sympy-13551",
+    "version": "1.1",
+    "base_commit": "9476425b9e34363c2d9ac38e9f04aa75ae54a775",
+    "host": "llm-router-2",
+    "order": [
+      "P4",
+      "P2",
+      "P3"
+    ]
+  },
+  {
+    "issue": "sphinx-doc__sphinx-8548",
+    "version": "3.4",
+    "base_commit": "dd1615c59dc6fff633e27dbb3861f2d27e1fb976",
+    "host": "llm-router-4",
+    "order": [
+      "P2",
+      "P4",
+      "P3"
+    ]
+  },
+  {
+    "issue": "matplotlib__matplotlib-25311",
+    "version": "3.7",
+    "base_commit": "430fb1db88843300fb4baae3edc499bbfe073b0c",
+    "host": "llm-router-2",
+    "order": [
+      "P4",
+      "P3",
+      "P2"
+    ]
+  }
+]
