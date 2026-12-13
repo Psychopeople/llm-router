@@ -28,10 +28,13 @@ def job(n):
         pre=f"mkdir -p {base};cd {base};mkdir -p logs; if ! test -e source.txt; then cp -a {old}/{{code,native,holdout,live,source.txt}} .; fi; "
         if n!='0':pre+='test -e runtime || ln -s /root/workspace/step06-wide-20261213T1143Z/runtime runtime; '
         cmd='tar xzf -; '+(f'runtime/swe/bin/python -Bu worker.py {host} check >logs/check 2>&1;tail -1 logs/check' if n!='0' else 'test -f native/progress.patch;echo installed')
-    elif stage=='forward':
+    elif stage in ('forward','model'):
         while not (local/'stop').exists():
             flags=['-N','-o','ExitOnForwardFailure=yes']
-            if n=='0':flags+=['-L','127.0.0.1:28551:127.0.0.1:28551']
+            if stage=='model':
+                assert n!='0'
+                flags+=['-R','127.0.0.1:28553:127.0.0.1:28551']
+            elif n=='0':flags+=['-L','127.0.0.1:28551:127.0.0.1:28551']
             else:flags+=['-R','127.0.0.1:28551:127.0.0.1:28551','-R','127.0.0.1:28476:127.0.0.1:28472']
             proc=subprocess.Popen(ssh+flags+[host],stdin=subprocess.DEVNULL)
             while proc.poll() is None:
@@ -44,7 +47,7 @@ def job(n):
         cmd="test ! -f logs/gateway.pid;nohup /root/llm-router/.venv/bin/python -Bu serve.py </dev/null >logs/gateway 2>&1 & echo $! >logs/gateway.pid"
     elif stage in ('profile','test'):
         assert n!='0'
-        cmd=f"""curl -fsS --max-time 12 http://127.0.0.1:28551/health >/dev/null
+        cmd=f"""curl -fsS --max-time 12 http://127.0.0.1:28553/health >/dev/null
 nohup python3 -Bu queue_runs.py {host} {stage} </dev/null >>logs/queue 2>&1 &
 echo $!"""
     elif stage=='export':

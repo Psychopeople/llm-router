@@ -8,7 +8,7 @@ home=Path.cwd()
 sys.path[:0]=[str(home/'code'),str(home)]
 os.umask(0o077)
 original=home.name=='routefm150-original'
-port=28551 if original else 28475
+port=28553 if original else 28475
 arms=['low','medium','high']
 def read(p):return json.loads(Path(p).read_bytes())
 cases=read('cases.json')
