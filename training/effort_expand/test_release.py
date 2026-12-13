@@ -2,6 +2,7 @@ import zipfile
 
 import pytest
 
+from . import release
 from .release import exposed_issues, verify_archive
 from training.effort_pilot.prepare import sha
 
@@ -15,6 +16,16 @@ def test_exclusion_ids_include_interruptions_and_deduplicate_previous_pilot():
     assert exposed_issues(["old", "previous"], pilot, generations) == [
         "interrupted", "old", "pilot", "previous", "train", "validation",
     ]
+
+
+def test_external_checksum_uses_unix_line_endings_even_on_windows(tmp_path, monkeypatch):
+    artifact = tmp_path/"train.csv"
+    artifact.write_bytes(b"ok")
+    monkeypatch.setattr(release, "members", lambda root: {"train.csv": artifact})
+    target = tmp_path/"export.zip"
+    release.release(tmp_path, target)
+    expected = sha(target.read_bytes())+"  export.zip\n"
+    assert target.with_suffix(".sha256").read_bytes() == expected.encode("utf-8")
 
 
 def test_detect_wrong_or_unlisted_release_content(tmp_path):

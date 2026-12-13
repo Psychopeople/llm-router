@@ -99,7 +99,8 @@ def release(root, target):
         z.writestr("SHA256SUMS","\n".join(hashes)+"\n")
     n = verify_archive(target)
     digest = sha(target.read_bytes())
-    target.with_suffix(".sha256").write_text(digest+"  "+target.name+"\n",encoding="utf-8")
+    # GNU sha256sum reads a CR from a Windows text-mode line ending as part of the filename.
+    target.with_suffix(".sha256").write_bytes((digest+"  "+target.name+"\n").encode("utf-8"))
     print("VERIFIED ARCHIVE",n,digest,flush=True)
 
 
