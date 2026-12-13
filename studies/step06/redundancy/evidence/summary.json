@@ -1,0 +1,1838 @@
+{
+  "live": {
+    "all": {
+      "steps": 966,
+      "runs": 72,
+      "issues": 18,
+      "nano": 325379670,
+      "pct": 100.0,
+      "reasoning_nano": 82685500
+    },
+    "seen_output": {
+      "steps": 3,
+      "runs": 2,
+      "issues": 1,
+      "nano": 1539590,
+      "pct": 0.4731672387521937,
+      "reasoning_nano": 731000
+    },
+    "no_coverage": {
+      "steps": 11,
+      "runs": 10,
+      "issues": 5,
+      "nano": 5967000,
+      "pct": 1.8338576592692468,
+      "reasoning_nano": 1508000
+    },
+    "blocked_again": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "terminal_reject": {
+      "steps": 1,
+      "runs": 1,
+      "issues": 1,
+      "nano": 2907800,
+      "pct": 0.8936637006239511,
+      "reasoning_nano": 809000
+    },
+    "flagged": {
+      "steps": 15,
+      "runs": 13,
+      "issues": 7,
+      "nano": 10414390,
+      "pct": 3.200688598645392,
+      "reasoning_nano": 3048000
+    },
+    "same_command": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "mostly_seen": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "rerun_pass": {
+      "steps": 4,
+      "runs": 4,
+      "issues": 3,
+      "nano": 1304420,
+      "pct": 0.400891672180994,
+      "reasoning_nano": 381000
+    },
+    "same_selection": {
+      "steps": 4,
+      "runs": 4,
+      "issues": 3,
+      "nano": 1601365,
+      "pct": 0.49215275189135205,
+      "reasoning_nano": 271500
+    },
+    "standalone_green_test": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "missing_pytest": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "standalone_missing": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "standalone_repeat": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "after_full_patch": {
+      "steps": 67,
+      "runs": 66,
+      "issues": 18,
+      "nano": 14764435,
+      "pct": 4.537602180246848,
+      "reasoning_nano": 1384500
+    },
+    "normal_submit": {
+      "steps": 66,
+      "runs": 66,
+      "issues": 18,
+      "nano": 11856635,
+      "pct": 3.6439384796228973,
+      "reasoning_nano": 575500
+    },
+    "after_edit": {
+      "steps": 253,
+      "runs": 68,
+      "issues": 18,
+      "nano": 69911180,
+      "pct": 21.486031994561923,
+      "reasoning_nano": 11679000
+    },
+    "wrong_runner": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "probe": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "probe_format": {
+      "steps": 1,
+      "runs": 1,
+      "issues": 1,
+      "nano": 2907800,
+      "pct": 0.8936637006239511,
+      "reasoning_nano": 809000
+    },
+    "repeated_validation": {
+      "steps": 11,
+      "runs": 10,
+      "issues": 5,
+      "nano": 5967000,
+      "pct": 1.8338576592692468,
+      "reasoning_nano": 1508000
+    },
+    "after_gate": {
+      "steps": 54,
+      "runs": 53,
+      "issues": 17,
+      "nano": 11776310,
+      "pct": 3.6192519342096574,
+      "reasoning_nano": 1369000
+    },
+    "gated_reject": {
+      "steps": 1,
+      "runs": 1,
+      "issues": 1,
+      "nano": 2907800,
+      "pct": 0.8936637006239511,
+      "reasoning_nano": 809000
+    },
+    "after_pass": {
+      "steps": 190,
+      "runs": 61,
+      "issues": 18,
+      "nano": 54527495,
+      "pct": 16.758113683009146,
+      "reasoning_nano": 9232500
+    },
+    "all_submits": {
+      "steps": 68,
+      "runs": 68,
+      "issues": 18,
+      "nano": 13086645,
+      "pct": 4.021961482719557,
+      "reasoning_nano": 575500
+    },
+    "first_pass": {
+      "steps": 63,
+      "runs": 63,
+      "issues": 18,
+      "nano": 25935605,
+      "pct": 7.970874455678193,
+      "reasoning_nano": 8570500,
+      "later_edits": 16,
+      "later_edits_solved": 13,
+      "equal_patch": 2,
+      "solved": 46
+    },
+    "first_file": {
+      "steps": 69,
+      "runs": 69,
+      "issues": 18,
+      "nano": 15458850,
+      "pct": 4.751019017260667,
+      "reasoning_nano": 1682000,
+      "later_edits": 1,
+      "later_edits_solved": 0,
+      "equal_patch": 66,
+      "solved": 49
+    },
+    "first_ready": {
+      "steps": 56,
+      "runs": 56,
+      "issues": 17,
+      "nano": 12020665,
+      "pct": 3.694350356923037,
+      "reasoning_nano": 1568000,
+      "later_edits": 1,
+      "later_edits_solved": 0,
+      "equal_patch": 53,
+      "solved": 41
+    },
+    "first_edit_pass": {
+      "steps": 62,
+      "runs": 62,
+      "issues": 18,
+      "nano": 25965520,
+      "pct": 7.980068330636637,
+      "reasoning_nano": 8648000,
+      "later_edits": 4,
+      "later_edits_solved": 3,
+      "equal_patch": 6,
+      "solved": 45
+    },
+    "first_gate": {
+      "steps": 53,
+      "runs": 53,
+      "issues": 17,
+      "nano": 11074310,
+      "pct": 3.4035039742956283,
+      "reasoning_nano": 1568000,
+      "later_edits": 0,
+      "later_edits_solved": 0,
+      "equal_patch": 53,
+      "solved": 39
+    }
+  },
+  "holdout": {
+    "all": {
+      "steps": 1731,
+      "runs": 144,
+      "issues": 36,
+      "nano": 428401435,
+      "pct": 100.0,
+      "reasoning_nano": 88074000
+    },
+    "seen_output": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "no_coverage": {
+      "steps": 7,
+      "runs": 7,
+      "issues": 3,
+      "nano": 2498070,
+      "pct": 0.5831142932562773,
+      "reasoning_nano": 640000
+    },
+    "blocked_again": {
+      "steps": 36,
+      "runs": 30,
+      "issues": 17,
+      "nano": 12714315,
+      "pct": 2.967850702927734,
+      "reasoning_nano": 3362500
+    },
+    "terminal_reject": {
+      "steps": 1,
+      "runs": 1,
+      "issues": 1,
+      "nano": 4755700,
+      "pct": 1.1101036577993721,
+      "reasoning_nano": 4408500
+    },
+    "flagged": {
+      "steps": 44,
+      "runs": 38,
+      "issues": 20,
+      "nano": 19968085,
+      "pct": 4.661068653983383,
+      "reasoning_nano": 8411000
+    },
+    "same_command": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "mostly_seen": {
+      "steps": 4,
+      "runs": 4,
+      "issues": 3,
+      "nano": 1406525,
+      "pct": 0.32831939510193286,
+      "reasoning_nano": 208500
+    },
+    "rerun_pass": {
+      "steps": 2,
+      "runs": 2,
+      "issues": 1,
+      "nano": 580440,
+      "pct": 0.13548974223207258,
+      "reasoning_nano": 169000
+    },
+    "same_selection": {
+      "steps": 1,
+      "runs": 1,
+      "issues": 1,
+      "nano": 270590,
+      "pct": 0.06316272026493096,
+      "reasoning_nano": 73500
+    },
+    "standalone_green_test": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "missing_pytest": {
+      "steps": 131,
+      "runs": 95,
+      "issues": 24,
+      "nano": 41275385,
+      "pct": 9.63474480425118,
+      "reasoning_nano": 9739000
+    },
+    "standalone_missing": {
+      "steps": 39,
+      "runs": 38,
+      "issues": 20,
+      "nano": 8648930,
+      "pct": 2.0188844605527523,
+      "reasoning_nano": 1689500
+    },
+    "standalone_repeat": {
+      "steps": 4,
+      "runs": 4,
+      "issues": 4,
+      "nano": 620675,
+      "pct": 0.1448816342083448,
+      "reasoning_nano": 0
+    },
+    "after_full_patch": {
+      "steps": 145,
+      "runs": 144,
+      "issues": 36,
+      "nano": 26532520,
+      "pct": 6.193377947018314,
+      "reasoning_nano": 4838000
+    },
+    "normal_submit": {
+      "steps": 144,
+      "runs": 144,
+      "issues": 36,
+      "nano": 21776820,
+      "pct": 5.083274289218942,
+      "reasoning_nano": 429500
+    },
+    "after_edit": {
+      "steps": 648,
+      "runs": 144,
+      "issues": 36,
+      "nano": 128506990,
+      "pct": 29.996862638893823,
+      "reasoning_nano": 22879000
+    },
+    "wrong_runner": {
+      "steps": 9,
+      "runs": 9,
+      "issues": 6,
+      "nano": 2577370,
+      "pct": 0.6016249688799479,
+      "reasoning_nano": 1050000
+    },
+    "probe": {
+      "steps": 48,
+      "runs": 45,
+      "issues": 20,
+      "nano": 11226300,
+      "pct": 2.6205094294327003,
+      "reasoning_nano": 2739500
+    },
+    "probe_format": {
+      "steps": 49,
+      "runs": 46,
+      "issues": 20,
+      "nano": 15982000,
+      "pct": 3.7306130872320726,
+      "reasoning_nano": 7148000
+    },
+    "repeated_validation": {
+      "steps": 43,
+      "runs": 37,
+      "issues": 20,
+      "nano": 15212385,
+      "pct": 3.5509649961840113,
+      "reasoning_nano": 4002500
+    },
+    "after_gate": {
+      "steps": 31,
+      "runs": 31,
+      "issues": 9,
+      "nano": 4217940,
+      "pct": 0.9845765339231415,
+      "reasoning_nano": 102000
+    },
+    "gated_reject": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "after_pass": {
+      "steps": 93,
+      "runs": 33,
+      "issues": 9,
+      "nano": 15716535,
+      "pct": 3.668646674817978,
+      "reasoning_nano": 2520000
+    },
+    "all_submits": {
+      "steps": 144,
+      "runs": 144,
+      "issues": 36,
+      "nano": 21776820,
+      "pct": 5.083274289218942,
+      "reasoning_nano": 429500
+    },
+    "first_pass": {
+      "steps": 33,
+      "runs": 33,
+      "issues": 9,
+      "nano": 11581435,
+      "pct": 2.703407144282792,
+      "reasoning_nano": 3331500,
+      "later_edits": 1,
+      "later_edits_solved": 0,
+      "equal_patch": 4,
+      "solved": 27
+    },
+    "first_file": {
+      "steps": 144,
+      "runs": 144,
+      "issues": 36,
+      "nano": 23635130,
+      "pct": 5.517052014543322,
+      "reasoning_nano": 3460500,
+      "later_edits": 2,
+      "later_edits_solved": 2,
+      "equal_patch": 142,
+      "solved": 100
+    },
+    "first_ready": {
+      "steps": 32,
+      "runs": 32,
+      "issues": 9,
+      "nano": 4920905,
+      "pct": 1.1486667872622789,
+      "reasoning_nano": 738500,
+      "later_edits": 0,
+      "later_edits_solved": 0,
+      "equal_patch": 32,
+      "solved": 26
+    },
+    "first_edit_pass": {
+      "steps": 33,
+      "runs": 33,
+      "issues": 9,
+      "nano": 11581435,
+      "pct": 2.703407144282792,
+      "reasoning_nano": 3331500,
+      "later_edits": 1,
+      "later_edits_solved": 0,
+      "equal_patch": 4,
+      "solved": 27
+    },
+    "first_gate": {
+      "steps": 31,
+      "runs": 31,
+      "issues": 9,
+      "nano": 4446710,
+      "pct": 1.037977382125249,
+      "reasoning_nano": 619500,
+      "later_edits": 0,
+      "later_edits_solved": 0,
+      "equal_patch": 31,
+      "solved": 25
+    }
+  },
+  "pooled": {
+    "all": {
+      "steps": 2697,
+      "runs": 216,
+      "issues": 54,
+      "nano": 753781105,
+      "pct": 100.0,
+      "reasoning_nano": 170759500
+    },
+    "seen_output": {
+      "steps": 3,
+      "runs": 2,
+      "issues": 1,
+      "nano": 1539590,
+      "pct": 0.20424895102670423,
+      "reasoning_nano": 731000
+    },
+    "no_coverage": {
+      "steps": 18,
+      "runs": 17,
+      "issues": 8,
+      "nano": 8465070,
+      "pct": 1.1230143530859664,
+      "reasoning_nano": 2148000
+    },
+    "blocked_again": {
+      "steps": 36,
+      "runs": 30,
+      "issues": 17,
+      "nano": 12714315,
+      "pct": 1.6867383535701654,
+      "reasoning_nano": 3362500
+    },
+    "terminal_reject": {
+      "steps": 2,
+      "runs": 2,
+      "issues": 2,
+      "nano": 7663500,
+      "pct": 1.0166744628070772,
+      "reasoning_nano": 5217500
+    },
+    "flagged": {
+      "steps": 59,
+      "runs": 51,
+      "issues": 27,
+      "nano": 30382475,
+      "pct": 4.030676120489914,
+      "reasoning_nano": 11459000
+    },
+    "same_command": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "mostly_seen": {
+      "steps": 4,
+      "runs": 4,
+      "issues": 3,
+      "nano": 1406525,
+      "pct": 0.18659594816986028,
+      "reasoning_nano": 208500
+    },
+    "rerun_pass": {
+      "steps": 6,
+      "runs": 6,
+      "issues": 4,
+      "nano": 1884860,
+      "pct": 0.2500540259628822,
+      "reasoning_nano": 550000
+    },
+    "same_selection": {
+      "steps": 5,
+      "runs": 5,
+      "issues": 4,
+      "nano": 1871955,
+      "pct": 0.24834199047746097,
+      "reasoning_nano": 345000
+    },
+    "standalone_green_test": {
+      "steps": 0,
+      "runs": 0,
+      "issues": 0,
+      "nano": 0,
+      "pct": 0.0,
+      "reasoning_nano": 0
+    },
+    "missing_pytest": {
+      "steps": 131,
+      "runs": 95,
+      "issues": 24,
+      "nano": 41275385,
+      "pct": 5.4757786744999395,
+      "reasoning_nano": 9739000
+    },
+    "standalone_missing": {
+      "steps": 39,
+      "runs": 38,
+      "issues": 20,
+      "nano": 8648930,
+      "pct": 1.1474060496647764,
+      "reasoning_nano": 1689500
+    },
+    "standalone_repeat": {
+      "steps": 4,
+      "runs": 4,
+      "issues": 4,
+      "nano": 620675,
+      "pct": 0.08234154396852386,
+      "reasoning_nano": 0
+    },
+    "after_full_patch": {
+      "steps": 212,
+      "runs": 210,
+      "issues": 54,
+      "nano": 41296955,
+      "pct": 5.478640247953681,
+      "reasoning_nano": 6222500
+    },
+    "normal_submit": {
+      "steps": 210,
+      "runs": 210,
+      "issues": 54,
+      "nano": 33633455,
+      "pct": 4.461965785146604,
+      "reasoning_nano": 1005000
+    },
+    "after_edit": {
+      "steps": 901,
+      "runs": 212,
+      "issues": 54,
+      "nano": 198418170,
+      "pct": 26.323049050161586,
+      "reasoning_nano": 34558000
+    },
+    "wrong_runner": {
+      "steps": 9,
+      "runs": 9,
+      "issues": 6,
+      "nano": 2577370,
+      "pct": 0.34192552491747585,
+      "reasoning_nano": 1050000
+    },
+    "probe": {
+      "steps": 48,
+      "runs": 45,
+      "issues": 20,
+      "nano": 11226300,
+      "pct": 1.4893315745822522,
+      "reasoning_nano": 2739500
+    },
+    "probe_format": {
+      "steps": 50,
+      "runs": 47,
+      "issues": 21,
+      "nano": 18889800,
+      "pct": 2.506006037389329,
+      "reasoning_nano": 7957000
+    },
+    "repeated_validation": {
+      "steps": 54,
+      "runs": 47,
+      "issues": 25,
+      "nano": 21179385,
+      "pct": 2.809752706656132,
+      "reasoning_nano": 5510500
+    },
+    "after_gate": {
+      "steps": 85,
+      "runs": 84,
+      "issues": 26,
+      "nano": 15994250,
+      "pct": 2.1218693190777183,
+      "reasoning_nano": 1471000
+    },
+    "gated_reject": {
+      "steps": 1,
+      "runs": 1,
+      "issues": 1,
+      "nano": 2907800,
+      "pct": 0.38576185854380096,
+      "reasoning_nano": 809000
+    },
+    "after_pass": {
+      "steps": 283,
+      "runs": 94,
+      "issues": 27,
+      "nano": 70244030,
+      "pct": 9.318889732583573,
+      "reasoning_nano": 11752500
+    },
+    "all_submits": {
+      "steps": 212,
+      "runs": 212,
+      "issues": 54,
+      "nano": 34863465,
+      "pct": 4.625144457554425,
+      "reasoning_nano": 1005000
+    },
+    "first_pass": {
+      "steps": 96,
+      "runs": 96,
+      "issues": 27,
+      "nano": 37517040,
+      "pct": 4.977179681361209,
+      "reasoning_nano": 11902000,
+      "later_edits": 17,
+      "later_edits_solved": 13,
+      "equal_patch": 6,
+      "solved": 73
+    },
+    "first_file": {
+      "steps": 213,
+      "runs": 213,
+      "issues": 54,
+      "nano": 39093980,
+      "pct": 5.186383651789733,
+      "reasoning_nano": 5142500,
+      "later_edits": 3,
+      "later_edits_solved": 2,
+      "equal_patch": 208,
+      "solved": 149
+    },
+    "first_ready": {
+      "steps": 88,
+      "runs": 88,
+      "issues": 26,
+      "nano": 16941570,
+      "pct": 2.2475450615069477,
+      "reasoning_nano": 2306500,
+      "later_edits": 1,
+      "later_edits_solved": 0,
+      "equal_patch": 85,
+      "solved": 67
+    },
+    "first_edit_pass": {
+      "steps": 95,
+      "runs": 95,
+      "issues": 27,
+      "nano": 37546955,
+      "pct": 4.981148340140471,
+      "reasoning_nano": 11979500,
+      "later_edits": 5,
+      "later_edits_solved": 3,
+      "equal_patch": 10,
+      "solved": 72
+    },
+    "first_gate": {
+      "steps": 84,
+      "runs": 84,
+      "issues": 26,
+      "nano": 15521020,
+      "pct": 2.059088493601866,
+      "reasoning_nano": 2187500,
+      "later_edits": 0,
+      "later_edits_solved": 0,
+      "equal_patch": 84,
+      "solved": 64
+    }
+  },
+  "arms": {
+    "base": {
+      "all": {
+        "steps": 749,
+        "runs": 54,
+        "issues": 54,
+        "nano": 206826765,
+        "pct": 100.0,
+        "reasoning_nano": 48981000
+      },
+      "seen_output": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "no_coverage": {
+        "steps": 7,
+        "runs": 6,
+        "issues": 6,
+        "nano": 3208865,
+        "pct": 1.5514747329727852,
+        "reasoning_nano": 792000
+      },
+      "blocked_again": {
+        "steps": 9,
+        "runs": 7,
+        "issues": 7,
+        "nano": 3822475,
+        "pct": 1.84815296995048,
+        "reasoning_nano": 1445500
+      },
+      "terminal_reject": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "flagged": {
+        "steps": 16,
+        "runs": 13,
+        "issues": 13,
+        "nano": 7031340,
+        "pct": 3.399627702923265,
+        "reasoning_nano": 2237500
+      },
+      "same_command": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "mostly_seen": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 183790,
+        "pct": 0.0888618066428685,
+        "reasoning_nano": 55000
+      },
+      "rerun_pass": {
+        "steps": 3,
+        "runs": 3,
+        "issues": 3,
+        "nano": 962215,
+        "pct": 0.4652275057340862,
+        "reasoning_nano": 361500
+      },
+      "same_selection": {
+        "steps": 3,
+        "runs": 3,
+        "issues": 3,
+        "nano": 1259160,
+        "pct": 0.6087993495425991,
+        "reasoning_nano": 252000
+      },
+      "standalone_green_test": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "missing_pytest": {
+        "steps": 32,
+        "runs": 23,
+        "issues": 23,
+        "nano": 10835285,
+        "pct": 5.238821484250358,
+        "reasoning_nano": 2917000
+      },
+      "standalone_missing": {
+        "steps": 8,
+        "runs": 8,
+        "issues": 8,
+        "nano": 1938155,
+        "pct": 0.937090999803628,
+        "reasoning_nano": 416000
+      },
+      "standalone_repeat": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 174345,
+        "pct": 0.08429518297595574,
+        "reasoning_nano": 0
+      },
+      "after_full_patch": {
+        "steps": 51,
+        "runs": 51,
+        "issues": 51,
+        "nano": 7515630,
+        "pct": 3.6337801831402237,
+        "reasoning_nano": 18000
+      },
+      "normal_submit": {
+        "steps": 51,
+        "runs": 51,
+        "issues": 51,
+        "nano": 7515630,
+        "pct": 3.6337801831402237,
+        "reasoning_nano": 18000
+      },
+      "after_edit": {
+        "steps": 262,
+        "runs": 52,
+        "issues": 52,
+        "nano": 54231100,
+        "pct": 26.220542587899587,
+        "reasoning_nano": 8717500
+      },
+      "wrong_runner": {
+        "steps": 2,
+        "runs": 2,
+        "issues": 2,
+        "nano": 922050,
+        "pct": 0.4458078721097823,
+        "reasoning_nano": 477000
+      },
+      "probe": {
+        "steps": 10,
+        "runs": 9,
+        "issues": 9,
+        "nano": 2860205,
+        "pct": 1.3828988719134103,
+        "reasoning_nano": 893000
+      },
+      "probe_format": {
+        "steps": 10,
+        "runs": 9,
+        "issues": 9,
+        "nano": 2860205,
+        "pct": 1.3828988719134103,
+        "reasoning_nano": 893000
+      },
+      "repeated_validation": {
+        "steps": 16,
+        "runs": 13,
+        "issues": 13,
+        "nano": 7031340,
+        "pct": 3.399627702923265,
+        "reasoning_nano": 2237500
+      },
+      "after_gate": {
+        "steps": 21,
+        "runs": 21,
+        "issues": 21,
+        "nano": 2964890,
+        "pct": 1.4335136944195785,
+        "reasoning_nano": 0
+      },
+      "gated_reject": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "after_pass": {
+        "steps": 99,
+        "runs": 24,
+        "issues": 24,
+        "nano": 22628890,
+        "pct": 10.940987255687144,
+        "reasoning_nano": 3788500
+      },
+      "all_submits": {
+        "steps": 52,
+        "runs": 52,
+        "issues": 52,
+        "nano": 8137865,
+        "pct": 3.9346285767221665,
+        "reasoning_nano": 18000
+      },
+      "first_pass": {
+        "steps": 24,
+        "runs": 24,
+        "issues": 24,
+        "nano": 9699090,
+        "pct": 4.689475271732844,
+        "reasoning_nano": 3658500,
+        "later_edits": 4,
+        "later_edits_solved": 3,
+        "equal_patch": 0,
+        "solved": 17
+      },
+      "first_file": {
+        "steps": 52,
+        "runs": 52,
+        "issues": 52,
+        "nano": 6048825,
+        "pct": 2.9245852199061373,
+        "reasoning_nano": 0,
+        "later_edits": 0,
+        "later_edits_solved": 0,
+        "equal_patch": 51,
+        "solved": 37
+      },
+      "first_ready": {
+        "steps": 22,
+        "runs": 22,
+        "issues": 22,
+        "nano": 2560855,
+        "pct": 1.2381642192198867,
+        "reasoning_nano": 0,
+        "later_edits": 0,
+        "later_edits_solved": 0,
+        "equal_patch": 21,
+        "solved": 15
+      },
+      "first_edit_pass": {
+        "steps": 24,
+        "runs": 24,
+        "issues": 24,
+        "nano": 9126970,
+        "pct": 4.4128573011331484,
+        "reasoning_nano": 3155500,
+        "later_edits": 1,
+        "later_edits_solved": 1,
+        "equal_patch": 0,
+        "solved": 17
+      },
+      "first_gate": {
+        "steps": 21,
+        "runs": 21,
+        "issues": 21,
+        "nano": 2315120,
+        "pct": 1.1193522269712046,
+        "reasoning_nano": 0,
+        "later_edits": 0,
+        "later_edits_solved": 0,
+        "equal_patch": 21,
+        "solved": 14
+      }
+    },
+    "review": {
+      "all": {
+        "steps": 669,
+        "runs": 54,
+        "issues": 54,
+        "nano": 185931935,
+        "pct": 100.0,
+        "reasoning_nano": 44181500
+      },
+      "seen_output": {
+        "steps": 2,
+        "runs": 1,
+        "issues": 1,
+        "nano": 877590,
+        "pct": 0.4719953030123631,
+        "reasoning_nano": 267500
+      },
+      "no_coverage": {
+        "steps": 3,
+        "runs": 3,
+        "issues": 3,
+        "nano": 1334485,
+        "pct": 0.7177276996552528,
+        "reasoning_nano": 286000
+      },
+      "blocked_again": {
+        "steps": 9,
+        "runs": 9,
+        "issues": 9,
+        "nano": 2963235,
+        "pct": 1.5937203041532375,
+        "reasoning_nano": 740000
+      },
+      "terminal_reject": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 4755700,
+        "pct": 2.5577639473283598,
+        "reasoning_nano": 4408500
+      },
+      "flagged": {
+        "steps": 15,
+        "runs": 14,
+        "issues": 14,
+        "nano": 9931010,
+        "pct": 5.3412072541492135,
+        "reasoning_nano": 5702000
+      },
+      "same_command": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "mostly_seen": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "rerun_pass": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 310720,
+        "pct": 0.16711491761756794,
+        "reasoning_nano": 93000
+      },
+      "same_selection": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 310720,
+        "pct": 0.16711491761756794,
+        "reasoning_nano": 93000
+      },
+      "standalone_green_test": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "missing_pytest": {
+        "steps": 33,
+        "runs": 24,
+        "issues": 24,
+        "nano": 9325980,
+        "pct": 5.015803229283877,
+        "reasoning_nano": 1911000
+      },
+      "standalone_missing": {
+        "steps": 7,
+        "runs": 7,
+        "issues": 7,
+        "nano": 1161170,
+        "pct": 0.6245134812370989,
+        "reasoning_nano": 134500
+      },
+      "standalone_repeat": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 103620,
+        "pct": 0.055730071329597036,
+        "reasoning_nano": 0
+      },
+      "after_full_patch": {
+        "steps": 54,
+        "runs": 53,
+        "issues": 53,
+        "nano": 13658375,
+        "pct": 7.345900530750675,
+        "reasoning_nano": 4818500
+      },
+      "normal_submit": {
+        "steps": 53,
+        "runs": 53,
+        "issues": 53,
+        "nano": 8902675,
+        "pct": 4.7881365834223155,
+        "reasoning_nano": 410000
+      },
+      "after_edit": {
+        "steps": 197,
+        "runs": 53,
+        "issues": 53,
+        "nano": 45228610,
+        "pct": 24.325358631910113,
+        "reasoning_nano": 10275000
+      },
+      "wrong_runner": {
+        "steps": 3,
+        "runs": 3,
+        "issues": 3,
+        "nano": 656340,
+        "pct": 0.353000144918623,
+        "reasoning_nano": 302500
+      },
+      "probe": {
+        "steps": 10,
+        "runs": 10,
+        "issues": 10,
+        "nano": 1817510,
+        "pct": 0.977513626155722,
+        "reasoning_nano": 437000
+      },
+      "probe_format": {
+        "steps": 11,
+        "runs": 11,
+        "issues": 11,
+        "nano": 6573210,
+        "pct": 3.535277573484082,
+        "reasoning_nano": 4845500
+      },
+      "repeated_validation": {
+        "steps": 12,
+        "runs": 12,
+        "issues": 12,
+        "nano": 4297720,
+        "pct": 2.3114480038084904,
+        "reasoning_nano": 1026000
+      },
+      "after_gate": {
+        "steps": 22,
+        "runs": 22,
+        "issues": 22,
+        "nano": 3778165,
+        "pct": 2.0320151027310076,
+        "reasoning_nano": 296000
+      },
+      "gated_reject": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "after_pass": {
+        "steps": 56,
+        "runs": 25,
+        "issues": 25,
+        "nano": 15037125,
+        "pct": 8.08743532949302,
+        "reasoning_nano": 2317500
+      },
+      "all_submits": {
+        "steps": 53,
+        "runs": 53,
+        "issues": 53,
+        "nano": 8902675,
+        "pct": 4.7881365834223155,
+        "reasoning_nano": 410000
+      },
+      "first_pass": {
+        "steps": 25,
+        "runs": 25,
+        "issues": 25,
+        "nano": 8526500,
+        "pct": 4.585817923101806,
+        "reasoning_nano": 2524500,
+        "later_edits": 7,
+        "later_edits_solved": 4,
+        "equal_patch": 2,
+        "solved": 19
+      },
+      "first_file": {
+        "steps": 54,
+        "runs": 54,
+        "issues": 54,
+        "nano": 13745285,
+        "pct": 7.392643442343565,
+        "reasoning_nano": 2800500,
+        "later_edits": 3,
+        "later_edits_solved": 2,
+        "equal_patch": 51,
+        "solved": 36
+      },
+      "first_ready": {
+        "steps": 24,
+        "runs": 24,
+        "issues": 24,
+        "nano": 6761290,
+        "pct": 3.6364328699101636,
+        "reasoning_nano": 1465000,
+        "later_edits": 1,
+        "later_edits_solved": 0,
+        "equal_patch": 23,
+        "solved": 18
+      },
+      "first_edit_pass": {
+        "steps": 25,
+        "runs": 25,
+        "issues": 25,
+        "nano": 9482725,
+        "pct": 5.100105584336547,
+        "reasoning_nano": 3272500,
+        "later_edits": 3,
+        "later_edits_solved": 1,
+        "equal_patch": 4,
+        "solved": 19
+      },
+      "first_gate": {
+        "steps": 22,
+        "runs": 22,
+        "issues": 22,
+        "nano": 5808000,
+        "pct": 3.123723743314993,
+        "reasoning_nano": 1346000,
+        "later_edits": 0,
+        "later_edits_solved": 0,
+        "equal_patch": 22,
+        "solved": 17
+      }
+    },
+    "tools": {
+      "all": {
+        "steps": 686,
+        "runs": 54,
+        "issues": 54,
+        "nano": 189603420,
+        "pct": 100.0,
+        "reasoning_nano": 40304500
+      },
+      "seen_output": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 662000,
+        "pct": 0.34914982018784263,
+        "reasoning_nano": 463500
+      },
+      "no_coverage": {
+        "steps": 4,
+        "runs": 4,
+        "issues": 4,
+        "nano": 2101005,
+        "pct": 1.1081050120298463,
+        "reasoning_nano": 811000
+      },
+      "blocked_again": {
+        "steps": 9,
+        "runs": 6,
+        "issues": 6,
+        "nano": 3548540,
+        "pct": 1.8715590678691345,
+        "reasoning_nano": 767500
+      },
+      "terminal_reject": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "flagged": {
+        "steps": 14,
+        "runs": 11,
+        "issues": 11,
+        "nano": 6311545,
+        "pct": 3.3288139000868235,
+        "reasoning_nano": 2042000
+      },
+      "same_command": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "mostly_seen": {
+        "steps": 2,
+        "runs": 2,
+        "issues": 2,
+        "nano": 814130,
+        "pct": 0.4293857146669612,
+        "reasoning_nano": 153500
+      },
+      "rerun_pass": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 309850,
+        "pct": 0.16342004801390186,
+        "reasoning_nano": 95500
+      },
+      "same_selection": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "standalone_green_test": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "missing_pytest": {
+        "steps": 33,
+        "runs": 24,
+        "issues": 24,
+        "nano": 10161315,
+        "pct": 5.359246684474362,
+        "reasoning_nano": 2146500
+      },
+      "standalone_missing": {
+        "steps": 13,
+        "runs": 12,
+        "issues": 12,
+        "nano": 2178225,
+        "pct": 1.1488321254964704,
+        "reasoning_nano": 250000
+      },
+      "standalone_repeat": {
+        "steps": 2,
+        "runs": 2,
+        "issues": 2,
+        "nano": 342710,
+        "pct": 0.18075095902805974,
+        "reasoning_nano": 0
+      },
+      "after_full_patch": {
+        "steps": 52,
+        "runs": 52,
+        "issues": 52,
+        "nano": 7831040,
+        "pct": 4.130220857830518,
+        "reasoning_nano": 33000
+      },
+      "normal_submit": {
+        "steps": 52,
+        "runs": 52,
+        "issues": 52,
+        "nano": 7831040,
+        "pct": 4.130220857830518,
+        "reasoning_nano": 33000
+      },
+      "after_edit": {
+        "steps": 244,
+        "runs": 53,
+        "issues": 53,
+        "nano": 48211170,
+        "pct": 25.427373620159383,
+        "reasoning_nano": 6597000
+      },
+      "wrong_runner": {
+        "steps": 2,
+        "runs": 2,
+        "issues": 2,
+        "nano": 456925,
+        "pct": 0.24098985134339876,
+        "reasoning_nano": 60500
+      },
+      "probe": {
+        "steps": 15,
+        "runs": 13,
+        "issues": 13,
+        "nano": 2635150,
+        "pct": 1.3898219768398692,
+        "reasoning_nano": 310500
+      },
+      "probe_format": {
+        "steps": 15,
+        "runs": 13,
+        "issues": 13,
+        "nano": 2635150,
+        "pct": 1.3898219768398692,
+        "reasoning_nano": 310500
+      },
+      "repeated_validation": {
+        "steps": 13,
+        "runs": 10,
+        "issues": 10,
+        "nano": 5649545,
+        "pct": 2.979664079898981,
+        "reasoning_nano": 1578500
+      },
+      "after_gate": {
+        "steps": 17,
+        "runs": 17,
+        "issues": 17,
+        "nano": 2128710,
+        "pct": 1.1227170902297015,
+        "reasoning_nano": 0
+      },
+      "gated_reject": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "after_pass": {
+        "steps": 79,
+        "runs": 21,
+        "issues": 21,
+        "nano": 18004360,
+        "pct": 9.495799179149827,
+        "reasoning_nano": 2988000
+      },
+      "all_submits": {
+        "steps": 53,
+        "runs": 53,
+        "issues": 53,
+        "nano": 8438815,
+        "pct": 4.4507715103451195,
+        "reasoning_nano": 33000
+      },
+      "first_pass": {
+        "steps": 22,
+        "runs": 22,
+        "issues": 22,
+        "nano": 8473775,
+        "pct": 4.469209996317577,
+        "reasoning_nano": 2456000,
+        "later_edits": 3,
+        "later_edits_solved": 3,
+        "equal_patch": 0,
+        "solved": 18
+      },
+      "first_file": {
+        "steps": 53,
+        "runs": 53,
+        "issues": 53,
+        "nano": 6274180,
+        "pct": 3.309106977078789,
+        "reasoning_nano": 9000,
+        "later_edits": 0,
+        "later_edits_solved": 0,
+        "equal_patch": 52,
+        "solved": 38
+      },
+      "first_ready": {
+        "steps": 18,
+        "runs": 18,
+        "issues": 18,
+        "nano": 1870980,
+        "pct": 0.9867859978475072,
+        "reasoning_nano": 0,
+        "later_edits": 0,
+        "later_edits_solved": 0,
+        "equal_patch": 17,
+        "solved": 16
+      },
+      "first_edit_pass": {
+        "steps": 22,
+        "runs": 22,
+        "issues": 22,
+        "nano": 8594545,
+        "pct": 4.532906104752752,
+        "reasoning_nano": 2493500,
+        "later_edits": 1,
+        "later_edits_solved": 1,
+        "equal_patch": 0,
+        "solved": 18
+      },
+      "first_gate": {
+        "steps": 17,
+        "runs": 17,
+        "issues": 17,
+        "nano": 1649455,
+        "pct": 0.8699500251630482,
+        "reasoning_nano": 0,
+        "later_edits": 0,
+        "later_edits_solved": 0,
+        "equal_patch": 17,
+        "solved": 15
+      }
+    },
+    "both": {
+      "all": {
+        "steps": 593,
+        "runs": 54,
+        "issues": 54,
+        "nano": 171418985,
+        "pct": 100.0,
+        "reasoning_nano": 37292500
+      },
+      "seen_output": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "no_coverage": {
+        "steps": 4,
+        "runs": 4,
+        "issues": 4,
+        "nano": 1820715,
+        "pct": 1.0621431459298396,
+        "reasoning_nano": 259000
+      },
+      "blocked_again": {
+        "steps": 9,
+        "runs": 8,
+        "issues": 8,
+        "nano": 2380065,
+        "pct": 1.3884488932191497,
+        "reasoning_nano": 409500
+      },
+      "terminal_reject": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 2907800,
+        "pct": 1.6963115258207835,
+        "reasoning_nano": 809000
+      },
+      "flagged": {
+        "steps": 14,
+        "runs": 13,
+        "issues": 13,
+        "nano": 7108580,
+        "pct": 4.146903564969772,
+        "reasoning_nano": 1477500
+      },
+      "same_command": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "mostly_seen": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 408605,
+        "pct": 0.2383662463057986,
+        "reasoning_nano": 0
+      },
+      "rerun_pass": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 302075,
+        "pct": 0.17622027105107407,
+        "reasoning_nano": 0
+      },
+      "same_selection": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 302075,
+        "pct": 0.17622027105107407,
+        "reasoning_nano": 0
+      },
+      "standalone_green_test": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "missing_pytest": {
+        "steps": 33,
+        "runs": 24,
+        "issues": 24,
+        "nano": 10952805,
+        "pct": 6.3894935558042185,
+        "reasoning_nano": 2764500
+      },
+      "standalone_missing": {
+        "steps": 11,
+        "runs": 11,
+        "issues": 11,
+        "nano": 3371380,
+        "pct": 1.9667483155380951,
+        "reasoning_nano": 889000
+      },
+      "standalone_repeat": {
+        "steps": 0,
+        "runs": 0,
+        "issues": 0,
+        "nano": 0,
+        "pct": 0.0,
+        "reasoning_nano": 0
+      },
+      "after_full_patch": {
+        "steps": 55,
+        "runs": 54,
+        "issues": 54,
+        "nano": 12291910,
+        "pct": 7.170681823836491,
+        "reasoning_nano": 1353000
+      },
+      "normal_submit": {
+        "steps": 54,
+        "runs": 54,
+        "issues": 54,
+        "nano": 9384110,
+        "pct": 5.474370298015707,
+        "reasoning_nano": 544000
+      },
+      "after_edit": {
+        "steps": 198,
+        "runs": 54,
+        "issues": 54,
+        "nano": 50747290,
+        "pct": 29.60424132717855,
+        "reasoning_nano": 8968500
+      },
+      "wrong_runner": {
+        "steps": 2,
+        "runs": 2,
+        "issues": 2,
+        "nano": 542055,
+        "pct": 0.31621643308645186,
+        "reasoning_nano": 210000
+      },
+      "probe": {
+        "steps": 13,
+        "runs": 13,
+        "issues": 13,
+        "nano": 3913435,
+        "pct": 2.282964748624547,
+        "reasoning_nano": 1099000
+      },
+      "probe_format": {
+        "steps": 14,
+        "runs": 14,
+        "issues": 14,
+        "nano": 6821235,
+        "pct": 3.9792762744453305,
+        "reasoning_nano": 1908000
+      },
+      "repeated_validation": {
+        "steps": 13,
+        "runs": 12,
+        "issues": 12,
+        "nano": 4200780,
+        "pct": 2.4505920391489893,
+        "reasoning_nano": 668500
+      },
+      "after_gate": {
+        "steps": 25,
+        "runs": 24,
+        "issues": 24,
+        "nano": 7122485,
+        "pct": 4.155015268582998,
+        "reasoning_nano": 1175000
+      },
+      "gated_reject": {
+        "steps": 1,
+        "runs": 1,
+        "issues": 1,
+        "nano": 2907800,
+        "pct": 1.6963115258207835,
+        "reasoning_nano": 809000
+      },
+      "after_pass": {
+        "steps": 49,
+        "runs": 24,
+        "issues": 24,
+        "nano": 14573655,
+        "pct": 8.50177417629675,
+        "reasoning_nano": 2658500
+      },
+      "all_submits": {
+        "steps": 54,
+        "runs": 54,
+        "issues": 54,
+        "nano": 9384110,
+        "pct": 5.474370298015707,
+        "reasoning_nano": 544000
+      },
+      "first_pass": {
+        "steps": 25,
+        "runs": 25,
+        "issues": 25,
+        "nano": 10817675,
+        "pct": 6.3106633142180835,
+        "reasoning_nano": 3263000,
+        "later_edits": 3,
+        "later_edits_solved": 3,
+        "equal_patch": 4,
+        "solved": 19
+      },
+      "first_file": {
+        "steps": 54,
+        "runs": 54,
+        "issues": 54,
+        "nano": 13025690,
+        "pct": 7.598744094768733,
+        "reasoning_nano": 2333000,
+        "later_edits": 0,
+        "later_edits_solved": 0,
+        "equal_patch": 54,
+        "solved": 38
+      },
+      "first_ready": {
+        "steps": 24,
+        "runs": 24,
+        "issues": 24,
+        "nano": 5748445,
+        "pct": 3.3534471108903134,
+        "reasoning_nano": 841500,
+        "later_edits": 0,
+        "later_edits_solved": 0,
+        "equal_patch": 24,
+        "solved": 18
+      },
+      "first_edit_pass": {
+        "steps": 24,
+        "runs": 24,
+        "issues": 24,
+        "nano": 10342715,
+        "pct": 6.033587819925547,
+        "reasoning_nano": 3058000,
+        "later_edits": 0,
+        "later_edits_solved": 0,
+        "equal_patch": 6,
+        "solved": 18
+      },
+      "first_gate": {
+        "steps": 24,
+        "runs": 24,
+        "issues": 24,
+        "nano": 5748445,
+        "pct": 3.3534471108903134,
+        "reasoning_nano": 841500,
+        "later_edits": 0,
+        "later_edits_solved": 0,
+        "equal_patch": 24,
+        "solved": 18
+      }
+    }
+  }
+}
