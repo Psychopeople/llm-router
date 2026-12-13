@@ -1,7 +1,6 @@
 """SWE worker only. All mini and Step04 imports must resolve inside the private deployment."""
 from contextlib import contextmanager
 import json
-
 import time
 
 import httpx
@@ -33,7 +32,7 @@ class Recorder:
     def __init__(self, session, environment, reader):
         self.session, self.reader = session, reader
         self.last = None
-        self.checked = {}
+        self.last_test = None
         initial = self.snapshot()
         self.tracker = ProgressTracker(session.ids["session_id"], environment, initial)
         write(session.directory / "initial_workspace.json", {"workspace": initial})
@@ -57,6 +56,7 @@ class Recorder:
         # Format errors are recorded in MeasuredModel.finally, before receipt settlement.
         if not action and row.get("estimate") is not None:
             budget["remaining_budget"] = max(0, budget["remaining_budget"] - row["estimate"])
+        prior_idle = self.tracker._idle
         p = self.tracker.observe(row, action=action, workspace=workspace, sessions=[],
                                  budget=dict(requests=budget["remaining_steps"], seconds=budget["remaining_seconds"],
                                              estimated_usd=budget["remaining_budget"]))
@@ -64,25 +64,30 @@ class Recorder:
             p["paths"] = self.last["paths"] if self.last else []
             self.session.history.errors.append(dict(step=row["step"], attempt=row["attempt"],
                 error=row["outcome"], error_class=row.get("error_class"), request_id=row["calibration_id"]))
-        self.session.history.add(row["step"], calls, p)
-        version = p["version"]
-        if not version or p["changed"] or p["kind"] in ("tool_error", "environment_error"):
-            self.checked.clear()
-        tests = [c["test"] for c in calls if c.get("test")]
-        if tests and p["kind"] not in ("submitted", "empty_submission", "environment_error", "tool_error"):
-            # Bind only an unambiguous standalone run to an unchanged, known tree.
-            test = tests[0]
-            if (len(calls) == 1 and test.get("direct") and test["status"] in ("passed", "failed")
-                    and version and version == p["previous_version"]):
-                self.checked[calls[0]["command_sha256"]] = test["status"]
-                p.update(kind="tests_passed" if test["status"] == "passed" else "test_failure",
-                         phase="verification", progress="observed", steps_without_progress=0,
-                         checks=[{"new_failures": None, "fixed": None}])
+        history = self.session.history
+        observed = history.add(row["step"], calls, p)
+        prior = self.last_test
+        if action:
+            self.last_test = None
+        if observed and p["kind"] not in ("submitted", "empty_submission", "environment_error", "tool_error"):
+            test = observed[0]
+            if test["verified"]:
+                self.last_test = (test["version"], test["command_sha256"], test["status"], test["result_digest"])
+                repeated = prior == self.last_test
+                # The pinned tracker cannot see passive summaries. Keep its next counter in sync.
+                self.tracker._idle = prior_idle + 1 if repeated else 0
+                kind = "tests_passed" if test["status"] == "passed" else (
+                    "repeated_failure" if repeated else "test_failure")
+                p.update(kind=kind, phase="verification", progress="unchanged" if repeated else "observed",
+                         steps_without_progress=self.tracker._idle, checks=[{"new_failures": None, "fixed": None}])
             elif not p["changed"]:
                 p.update(kind="unverified_tests", phase="verification")
-        if self.checked:
-            p.update(tests="failed" if "failed" in self.checked.values() else "passed",
-                     tested_version=version, covered=len(self.checked))
+        active = [t for t in history.latest.values() if t["verified"]]
+        if active:
+            status = "partial" if len(active) < len(history.latest) else "passed"
+            if any(t["status"] == "failed" for t in active):
+                status = "failed"
+            p.update(tests=status, tested_version=p["version"], covered=len(active))
         p["capture_ms"] = 1000 * (time.monotonic() - started)
         self.last = p
         append(self.session.directory / "progress.jsonl", p)

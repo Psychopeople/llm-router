@@ -1,4 +1,5 @@
 """Read-only, conservative recognition of raw, pre-truncation tool returns."""
+from hashlib import sha256
 import re
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -96,6 +97,10 @@ def analyze(command, raw, code, exception=None):
     test = summary(command, text, code, error)
     if test and test["status"] in ("failed", "collection_error", "no_tests"):
         error = "test_failure" if test["status"] == "failed" else test["status"]
+    if test:
+        # Ignore runner timing noise without conflating different failing assertions or node IDs.
+        stable = re.sub(r"\bin [\d.]+(?:s| seconds?)\b(?: \([\d:]+\))?", "in <time>", text)
+        test["result_digest"] = sha256(f"{code}\n{stable.strip()}".encode()).hexdigest()
     return dict(error=error, tool=tool, test=test)
 
 
@@ -103,9 +108,16 @@ class History:
     def __init__(self):
         self.errors, self.tests, self.recent = [], [], []
         self.missing = {}
+        self.latest = {}
 
     def add(self, step, calls, progress):
         self.recent = calls
+        observed = []
+        version = progress.get("version")
+        same = bool(version and version == progress.get("previous_version"))
+        interrupted = progress.get("kind") in ("environment_error", "tool_error")
+        if not same or interrupted:
+            self.latest.clear()
         new_missing = set()
         for index, call in enumerate(calls):
             error, tool, test = (call.get(k) for k in ("error", "tool", "test"))
@@ -116,12 +128,21 @@ class History:
                 if tool and error in ("dependency_missing", "tool_missing"):
                     new_missing.add(tool)
             if test:
-                same = progress["version"] and progress["previous_version"] == progress["version"]
-                self.tests.append(dict(test, step=step, index=index, command_sha256=call.get("command_sha256"),
-                                       version=progress["version"] if same else None,
-                                       evidence="runner_summary" if test.get("direct") else "unverified"))
+                key = call.get("command_sha256")
+                verified = bool(same and not interrupted and len(calls) == 1 and test.get("direct")
+                                and test["status"] in ("passed", "failed"))
+                item = dict(test, step=step, index=index, request_id=progress.get("calibration_id"),
+                            command_sha256=key, version=version if same else None, verified=verified,
+                            evidence="runner_summary" if verified else "unverified")
+                self.tests.append(item)
+                observed.append(item)
+                if same:
+                    # Even an inconclusive repeat supersedes the former conclusion for this command.
+                    self.latest[key] = item
         for tool in new_missing:
             self.missing[tool] = self.missing.get(tool, 0) + 1
+        return observed
 
     def results(self, version):
-        return [dict(t, current=bool(version and t["version"] == version)) for t in self.tests]
+        return [dict(t, current=bool(version and t["version"] == version
+                                     and self.latest.get(t["command_sha256"]) is t)) for t in self.tests]
