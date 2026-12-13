@@ -20,9 +20,19 @@ def get(c):
     if c["image"] or shutil.disk_usage(".").free<2400*1024**2:
         return False
     refs = ["127.0.0.1:"+port+"/"+name for port in ("28472","28476")]
-    if not docker_id(refs[0]):
+    if Path("pins.json").is_file():
+        digest=json.loads(Path("pins.json").read_bytes())[t]
+        assert len(digest)==64 and all(ch in "0123456789abcdef" for ch in digest)
+        ref="docker.1ms.run/"+name.split(":")[0]+"@sha256:"+digest
+        if not docker_id(ref):
+            with open("logs/"+t+".mirror","ab") as log:
+                subprocess.run(["timeout","900","docker","pull","--platform","linux/amd64",ref],
+                               stdout=log,stderr=subprocess.STDOUT)
+        refs=[ref]
+    elif not docker_id(refs[0]):
         with open("logs/"+t+".pull","ab") as log:
             for n in range(3):
+                if Path("pause").exists():return False
                 p = subprocess.run(["ctr","-n","moby","images","pull","--local","--plain-http",
                         "--platform","linux/amd64",refs[1]],stdout=subprocess.DEVNULL,stderr=log)
                 if not p.returncode:
@@ -51,6 +61,7 @@ def stage_images(cases):
                 if Path("pause").exists():return
                 time.sleep(30)
             for trial in range(5):
+                if Path("pause").exists():return
                 if get(c):break
                 print("IMAGE RETRY",c["issue"],trial,flush=True)
                 time.sleep(20)

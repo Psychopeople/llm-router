@@ -17,6 +17,8 @@ def job(n):
         buf=io.BytesIO()
         prior=sorted(r['issue'] for count in (9,30) for r in json.loads((root.parents[1]/f'fixed-effort-{count}/cases.json').read_bytes()))
         with tarfile.open(fileobj=buf,mode='w:gz') as tar:
+            if (local/'pins.json').exists():
+                tar.add(local/'pins.json',arcname='pins.json')
             for f in [root/'serve.py',root.parent/'worker.py',root.parent/'queue_runs.py',root/'cases.json',root.parent/'export.py']:
                 tar.add(f,arcname=f.name)
             entry=tarfile.TarInfo('prior.json')
@@ -48,6 +50,7 @@ def job(n):
     elif stage in ('profile','test'):
         assert n!='0'
         cmd=f"""curl -fsS --max-time 12 http://127.0.0.1:28553/health >/dev/null
+if test -f pause; then flock -n logs/queue.lock mv pause logs/resumed; fi
 nohup python3 -Bu queue_runs.py {host} {stage} </dev/null >>logs/queue 2>&1 &
 echo $!"""
     elif stage=='export':
