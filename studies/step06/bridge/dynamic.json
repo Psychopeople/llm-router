@@ -1,0 +1,6 @@
+{
+  "group": "cycle",
+  "mode": "external_step",
+  "router": {"factory": "studies.step06.bridge.mock:Cycle"},
+  "feedback": "frozen"
+}
