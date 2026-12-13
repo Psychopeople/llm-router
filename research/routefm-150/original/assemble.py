@@ -59,6 +59,26 @@ def collect():
                 cost+=bill
             assert cost==row['estimated_nano']
             table[t,a]=dict(row,source='routefm150-original',requests=len(row['ids']))
+    # Preserve the frozen holdout. This branch has no patch or official report.
+    rid='054c3c36b7504e5b91d3e40a4b98f013'
+    t='sympy__sympy-13974'
+    if rid in ledger and (t,'medium') in table and (t,'high') in table:
+        session=hashlib.sha256(f'routefm150-original/low/{t}'.encode()).hexdigest()[:32]
+        rows=[q for q in ledger.values() if q['session_id']==session]
+        assert [q['status_code'] for q in rows]==[200]*5+[400]
+        assert rows[-1]['calibration_id']==rid and rows[-1]['estimated_cost_usd'] is None
+        assert (t,'low') not in table and cases[t]['split']=='test'
+        bill=0
+        for q in rows:
+            assert q['target_effort']==q['profile']=='low' and q['upstream_model']=='gpt-6-luna'
+            assert q['calibration_id'] not in seen
+            if q['status_code']==200:
+                n=nano(q['prompt_tokens'],q['cached_tokens'],q['cache_write_tokens'],
+                       q['cache_write_12h_tokens'] or 0,q['completion_tokens'])
+                assert n==round(q['estimated_cost_usd']*1e9)
+                bill+=n
+        table[t,'low']=dict(task=t,arm='low',resolved=False,estimated_nano=bill,
+                            source='blocked_no_submission',requests=len(rows))
     counts=Counter()
     for t,c in cases.items():
         if all((t,a) in table for a in arms):

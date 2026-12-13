@@ -56,9 +56,13 @@ ex.model_for=fixed_model
 ex.GUIDES.update({a:None for a in arms})
 assert all(ex.settings(plan,a)==ex.settings(plan,'P2') for a in arms)
 batch=[dict(c,order=arms) for c in cases if c['host']==host]
-if phase=='score':
+if phase in ('score','score_available'):
     selected=[c for c in batch if c['issue'] in sys.argv[3:]]
     assert selected
+    if phase=='score_available':
+        for c in selected:
+            c['order']=[a for a in arms if (home/'runs'/a/c['issue']/'result.json').is_file()]
+            assert c['order']
     score(selected,SimpleNamespace(repair=False,jobs=1))
     sys.exit()
 instances=ex.agent.select(plan)
@@ -81,7 +85,7 @@ def run_case(c):
         if not (path/'result.json').exists():
             if path.exists():
                 attempts=path/'attempts.jsonl'
-                if attempts.exists() and any(json.loads(x).get("error_class")=="ContentPolicyViolationError"
+                if attempts.exists() and any(json.loads(x).get("error_class") in ("ContentPolicyViolationError","BadRequestError")
                                               for x in attempts.read_bytes().splitlines()):
                     raise RuntimeError("Quarantined upstream refusal")
                 prev=home/'interrupted'/a/(iid+'-'+str(time.time_ns()))
