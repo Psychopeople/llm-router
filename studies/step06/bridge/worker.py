@@ -65,7 +65,12 @@ class Recorder:
             self.session.history.errors.append(dict(step=row["step"], attempt=row["attempt"],
                 error=row["outcome"], error_class=row.get("error_class"), request_id=row["calibration_id"]))
         history = self.session.history
-        observed = history.add(row["step"], calls, p)
+        observed = history.add(row["step"], calls, p, requested=action.get("requested") if action else None)
+        if calls:
+            # RecordingEnvironment.flush copies the final call before it invokes the recorder.
+            action["evidence"] = calls[-1]["evidence"]
+            if "error" in calls[-1]:
+                action["error"] = calls[-1]["error"]
         prior = self.last_test
         if action:
             self.last_test = None
@@ -119,7 +124,7 @@ class PassiveEnvironment(RecordingEnvironment):
                 item["issue"] = "environment_error"
             elif kind in ("timeout", "tool_error"):
                 item["issue"] = "tool_error"
-            elif kind:
+            elif kind and (code or kind != "suspected_test_failure"):
                 item["issue"] = "search_empty" if kind == "empty_search" else "command_error"
             return result
         except Submitted as exc:
@@ -132,6 +137,10 @@ class PassiveEnvironment(RecordingEnvironment):
             raise
         finally:
             item["action_ms"] = round(1000 * (time.monotonic() - start), 4)
+            if not terminal and index + 1 < self.model.batch_size:
+                # The final boundary is read by Recorder.record. Never execute skipped tools after submission.
+                recorder = self.model.recorder
+                item["boundary_version"] = recorder.tracker._version(recorder.snapshot())
             self.events.append(item)
             if terminal or len(self.events) == self.model.batch_size:
                 self.flush(row)

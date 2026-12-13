@@ -91,3 +91,18 @@ class MyRouter:
 ## 可见测试的边界
 
 [observe.py](observe.py) 只读工具原始输出，支持 pytest、unittest、Django runtests 和 SymPy bin/test。不注入 pytest 插件、不改工具环境、不安装缺失工具。把工具缺失、依赖缺失、空搜索、权限、超时、命令错误、收集失败与测试断言失败分开，保留同轮多个调用。仅在单一明确命令、结果可读、工作区版本已知且未变化时更新进度中的通过或失败。混合命令、日志不全和作用域不明时保留原始证据，不推断通过、不推断新增回归，也不据此强制结束任务。
+
+
+### 如何读取逐调用证据
+
+`recent_tool_results[i].evidence`、`test_results` 和 `error_history` 可用 `request_id`、`tool_call_id` 和 `index` 关联。同批保留 `requested` 与 `executed`，遇到中途提交只记录实际执行的命令。每次实际调用的前后版本由 `version_before`、`version_after` 表示，整批边界由 `batch_version_before`、`batch_version_after` 表示。两个调用之间额外读取一次工作区快照，不向官方消息添加任何内容。缺失中间快照时保持未知，不用批次版本推断中间状态。
+
+| 字段 | 解释 |
+| --- | --- |
+| `source` | `tool_output` 为工具事实，`runner_summary` 为测试摘要，`runner_output` 为其他测试输出，`submission` 为提交 |
+| `confidence` | `observed` 表示观察到的工具事实，`candidate` 表示候选，`verified` 表示满足单工具、直接命令、版本未变和退出码一致的条件 |
+| `limitations` | 未采信的原因，包括多工具、复合命令、版本变化或未知、退出码冲突、中断及结论不明确 |
+| `verified` / `current` | test_results 中前者标识当时可验证的结论，后者要求仍是本版本同一命令最新的有效结论。重跑收集失败时旧通过记录保留，但 current 为 false |
+| `suspected_test_failure` | 错误历史中的候选失败，包括管道或复合命令输出的失败摘要。只有满足验证条件才写 `test_failure` |
+
+同版本同命令连续得到相同结果时，忽略测试计时变化并标记停滞。重复失败对应 `repeated_failure`，`steps_without_progress` 从第二次起递增。若只有部分命令仍保有已验证的通过结论，汇总为 `partial`。已有可信失败时仍报告失败。
