@@ -26,6 +26,17 @@ def test_masked_search_charges_only_duplicated_input_and_command():
     assert "rg_same_pattern" not in summarize([annotate(search_pair(query="two"))])["tags"]
 
 
+def test_combined_counts_only_one_avoided_call_per_search_pair():
+    first = annotate(search_pair())
+    second = annotate(record("export", "preview", "submit", uid="b"))
+    joint = summarize([first, second])["combined"]
+    assert joint["subset"] == joint["broad"] == dict(runs=2, involved_calls=3, avoided_calls=2, estimate_nano=3500)
+    assert summarize([dict(first, cohort="branches")])["combined"] is None
+    first["calls"][1]["flags"].append("prefetch")
+    with pytest.raises(ValueError, match="Overlapping"):
+        summarize([first])
+
+
 def test_mixed_output_and_unknowns_are_not_savings():
     tags = summarize([annotate(search_pair("visible\n" + MESSAGE))])["tags"]
     assert "rg_missing" in tags and "rg_only" not in tags and "rg_fallback" not in tags

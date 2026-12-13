@@ -162,6 +162,34 @@ def aggregate(pairs):
     return record
 
 
+def combined(runs):
+    """Add independent line items, counting both sides of each search retry as occupied."""
+    if not all(r["cohort"] != "branches" for r in runs):
+        return None
+    result = {}
+    for key, preview_tag, search_tag in (("subset", "strict_preview", "rg_same_pattern"),
+                                         ("broad", "prefetch", "rg_fallback")):
+        records = set()
+        removed = amount = involved = 0
+        for run in runs:
+            occupied = set()
+            for i, c in enumerate(run["calls"]):
+                read = preview_tag in c["flags"]
+                retry = search_tag in c["flags"]
+                if not (read or retry):
+                    continue
+                linked = {i, i+1} if retry else {i}
+                require(not (read and retry) and max(linked) < len(run["calls"])
+                        and occupied.isdisjoint(linked), "Overlapping savings")
+                occupied.update(linked)
+                records.add(run["id"])
+                removed += 1
+                amount += c["search_estimate_nano"] if retry else c["nano"]
+            involved += len(occupied)
+        result[key] = dict(runs=len(records), involved_calls=involved, avoided_calls=removed, estimate_nano=amount)
+    return result
+
+
 def summarize(runs):
     items = [(r, s) for r in runs for s in r["calls"]]
     all_items = aggregate(items)
@@ -182,7 +210,7 @@ def summarize(runs):
     for k in ("rg_fallback", "rg_same_pattern"):
         if k in signals:
             signals[k]["estimate_nano"] = sum(c["search_estimate_nano"] for _, c in tags[k])
-    return dict(total=all_items, buckets=buckets, tags=signals, share=pct)
+    return dict(total=all_items, buckets=buckets, tags=signals, share=pct, combined=combined(runs))
 
 
 def groups(runs, key):
