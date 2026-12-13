@@ -8,6 +8,8 @@ spec=importlib.util.spec_from_file_location("study",root.parent/"evaluate.py")
 study=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(study)
 study.root=root
+study.support=[t for t,c in cases.items() if c["split"]=="profile"]
+assert len(study.support)==100 and set(study.test)=={t for t,c in cases.items() if c["split"]=="test"}
 study.out=root/"results"
 def fingerprint(paths):
     return hashlib.sha256(b"".join(p.read_bytes() for p in paths)).hexdigest()
@@ -17,7 +19,7 @@ assert counts["profile"]==100
 directory=study.out
 phase=sys.argv[1]
 hashfile=directory/"freeze.sha256"
-artifacts=[directory/"profiles.npz",directory/"frozen.json",root.parent/"cases.json"]
+artifacts=[directory/"profiles.npz",directory/"frozen.json",root/"cases.json"]
 if phase=="freeze":
     assert not counts["test"] and not hashfile.exists()
     study.freeze(Path(sys.argv[2]))

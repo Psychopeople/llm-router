@@ -26,6 +26,9 @@ from native import executor as ex
 from scripts.effort_plan import session_for,worker_profile
 from holdout.worker import prepare,check_workspace,score
 from live.experiment import verify_image
+if original:
+    from live.resume import fresh_connections
+    fresh_connections(port)
 
 versions=[importlib.metadata.version(p) for p in ['mini-swe-agent','swebench','litellm','datasets']]
 assert versions==['2.4.6','5.0.2','1.113.2','5.2.0'],versions
@@ -33,9 +36,10 @@ plan,config=plan_for(home.name,mode='effort',strategies=arms,cases={c['issue']:'
 assert plan['groups']==arms and plan['model']=='gpt-6-luna' and plan['output_limit']==16384
 assert all(plan['limits'][k]==v for k,v in [('step_limit',30),('cost_limit',0.1),('wall_time_limit_seconds',1800)])
 assert not config['progress_routing'] and not config['progress_shadow']
-if not Path('manifest.json').exists():
-    Path('manifest.json').write_text(json.dumps(plan,indent=2))
-assert read('manifest.json')==plan
+manifest=Path('manifest-'+hashlib.sha256(Path('cases.json').read_bytes()).hexdigest()[:12]+'.json' if original else 'manifest.json')
+if not manifest.exists():
+    manifest.write_text(json.dumps(plan,indent=2))
+assert read(manifest)==plan
 def fixed_model(plan,directory,port):
     a=directory.parent.name
     cfg=ex.official()['model']
@@ -76,6 +80,10 @@ def run_case(c):
         path=home/'runs'/a/iid
         if not (path/'result.json').exists():
             if path.exists():
+                attempts=path/'attempts.jsonl'
+                if attempts.exists() and any(json.loads(x).get("error_class")=="ContentPolicyViolationError"
+                                              for x in attempts.read_bytes().splitlines()):
+                    raise RuntimeError("Quarantined upstream refusal")
                 prev=home/'interrupted'/a/(iid+'-'+str(time.time_ns()))
                 prev.parent.mkdir(parents=True,exist_ok=True)
                 path.rename(prev)

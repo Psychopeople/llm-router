@@ -8,6 +8,9 @@ repos = {"swebench/sweb.eval.x86_64."+c["issue"].replace("__","_1776_")
          for c in json.loads((root/"cases.json").read_bytes())}
 types = ", ".join(["application/vnd.oci.image.index.v1+json","application/vnd.oci.image.manifest.v1+json",
                    "application/vnd.docker.distribution.manifest.v2+json","application/vnd.docker.distribution.manifest.list.v2+json"])
+if (root/"original/cases.json").is_file():
+    repos.update("swebench/sweb.eval.x86_64."+c["issue"].replace("__","_1776_")
+                 for c in json.loads((root/"original/cases.json").read_bytes()))
 
 
 class Public(http.HTTPRedirectHandler):

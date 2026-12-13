@@ -17,7 +17,7 @@ def job(n):
         buf=io.BytesIO()
         prior=sorted(r['issue'] for count in (9,30) for r in json.loads((root.parents[1]/f'fixed-effort-{count}/cases.json').read_bytes()))
         with tarfile.open(fileobj=buf,mode='w:gz') as tar:
-            for f in [root/'serve.py',root.parent/'worker.py',root.parent/'queue_runs.py',root.parent/'cases.json',root.parent/'export.py']:
+            for f in [root/'serve.py',root.parent/'worker.py',root.parent/'queue_runs.py',root/'cases.json',root.parent/'export.py']:
                 tar.add(f,arcname=f.name)
             entry=tarfile.TarInfo('prior.json')
             raw=json.dumps(prior).encode()

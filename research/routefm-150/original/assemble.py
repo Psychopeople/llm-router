@@ -5,7 +5,7 @@ from pathlib import Path
 root=Path(__file__).resolve().parent
 local=root/'local'
 arms=['low','medium','high']
-cases={r['issue']:r for r in json.loads((root.parent/'cases.json').read_bytes())}
+cases={r['issue']:r for r in json.loads((root/'cases.json').read_bytes())}
 def nano(p,h,w,l,o):
     assert 0<=l<=w and 0<=h<=p-w and p>0 and o>=0
     return 100*(p-h-w)+10*h+125*(w-l)+250*l+500*o

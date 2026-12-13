@@ -1,0 +1,1202 @@
+[
+  {
+    "issue": "django__django-13346",
+    "version": "3.2",
+    "base_commit": "9c92924cd5d164701e2514e1c2d6574126bd7cc2",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "astropy__astropy-14995",
+    "version": "5.2",
+    "base_commit": "b16c7d12ccbc7b2d20364b89fb44285bcbfede54",
+    "host": "llm-router-1",
+    "image": "sha256:e1c746371f8f7132c29768bea9cc1380871c87f6e4404a2282d8d3c582786874",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-24066",
+    "version": "1.12",
+    "base_commit": "514579c655bf22e2af14f0743376ae1d7befe345",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-8120",
+    "version": "3.3",
+    "base_commit": "795747bdb6b8fb7d717d5bbfc2c3316869e66a73",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-13031",
+    "version": "1.1",
+    "base_commit": "2dfa7457f20ee187fbb09b5b6a1631da4458388c",
+    "host": "llm-router-2",
+    "image": "sha256:f1b132a899871f43c1eed5dc33ab53a1a3c96b73502fa970e276ee531efa11e7",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-22914",
+    "version": "1.10",
+    "base_commit": "c4e836cdf73fc6aa7bab6a86719a0f08861ffb1d",
+    "host": "llm-router-2",
+    "image": "sha256:60ed5f8510af33c88c1932aac9c22c9bdae5bfe2a673a9a662bac0fbe3102539",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13569",
+    "version": "3.2",
+    "base_commit": "257f8495d6c93e30ab0f52af4c488d7344bcf112",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13449",
+    "version": "3.2",
+    "base_commit": "2a55431a5678af52f669ffe7dff3dd0bd21727f8",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-8475",
+    "version": "3.4",
+    "base_commit": "3ea1ec84cc610f7a9f4f6b354e264565254923ff",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-9367",
+    "version": "4.1",
+    "base_commit": "6918e69600810a4664e53653d6ff0290c3c4a788",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-12096",
+    "version": "1.0",
+    "base_commit": "d7c3045115693e887bcd03599b7ca4650ac5f2cb",
+    "host": "llm-router-2",
+    "image": "sha256:0f9ad5cbf26325624de0de46f56adf96471b0d717c1cdd85d445a48d5158279b",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-13480",
+    "version": "1.1",
+    "base_commit": "f57fe3f4b3f2cab225749e1b3b38ae1bf80b62f0",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13933",
+    "version": "4.0",
+    "base_commit": "42e8cf47c7ee2db238bf91197ea398126c546741",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-11276",
+    "version": "3.0",
+    "base_commit": "28d5262fa3315690395f04e3619ed554dbaf725b",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-9229",
+    "version": "4.1",
+    "base_commit": "876fa81e0a038cda466925b85ccf6c5452e0f685",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13821",
+    "version": "3.2",
+    "base_commit": "e64c1d8055a3e476122633da141f16b50f0c4a2d",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13810",
+    "version": "3.2",
+    "base_commit": "429d089d0a8fbd400e0c010708df4f0d16218970",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13590",
+    "version": "3.2",
+    "base_commit": "755dbf39fcdc491fe9b588358303e259c7750be4",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13794",
+    "version": "3.2",
+    "base_commit": "fe886eee36be8022f34cfe59aa61ff1c21fe01d9",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13786",
+    "version": "3.2",
+    "base_commit": "bb64b99b78a579cb2f6178011a4cf9366e634438",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-15875",
+    "version": "1.4",
+    "base_commit": "b506169ad727ee39cb3d60c8b3ff5e315d443d8e",
+    "host": "llm-router-2",
+    "image": "sha256:38f122d257b6cc7dbd14e195ae26f3c42d8a0627b7bb8bccfdf70178ecec34f7",
+    "split": "profile"
+  },
+  {
+    "issue": "astropy__astropy-14369",
+    "version": "5.1",
+    "base_commit": "fa4e8d1cd279acf9b24560813c8652494ccd5922",
+    "host": "llm-router-1",
+    "image": "sha256:ba6a17ac704562c63d361457c25320d5dcf60b0d1592568e9264bbd148025140",
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-10466",
+    "version": "5.0",
+    "base_commit": "cab2d93076d0cca7c53fac885f927dde3e2a5fec",
+    "host": "llm-router-4",
+    "image": "sha256:c02edca2a92a3353e0780dcd1b1a3ba2349245d7aa4e5fc6bc8f2a5327691452",
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-20154",
+    "version": "1.7",
+    "base_commit": "bdb49c4abfb35554a3c8ce761696ffff3bb837fe",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-19346",
+    "version": "1.7",
+    "base_commit": "94fb720696f5f5d12bad8bc813699fd696afd2fb",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13012",
+    "version": "3.2",
+    "base_commit": "22a59c01c00cf9fbefaee0e8e67fab82bbaf1fd2",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13212",
+    "version": "3.2",
+    "base_commit": "f4e93919e4608cfc50849a1f764fd856e0917401",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13837",
+    "version": "3.2",
+    "base_commit": "415f50298f97fb17f841a9df38d995ccf347dfcc",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13807",
+    "version": "3.2",
+    "base_commit": "89fc144dedc737a79929231438f035b1d4a993c9",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-14531",
+    "version": "1.1",
+    "base_commit": "205da797006360fc629110937e39a19c9561313e",
+    "host": "llm-router-2",
+    "image": "sha256:a70916f3989475b80ef1fca53c98413f49b33efba421e7430ea8ef5b057e5e4e",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-14631",
+    "version": "4.0",
+    "base_commit": "84400d2e9db7c51fee4e9bb04c028f665b8e7624",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-15349",
+    "version": "1.4",
+    "base_commit": "768da1c6f6ec907524b8ebbf6bf818c92b56101b",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-7889",
+    "version": "3.2",
+    "base_commit": "ec9af606c6cfa515f946d74da9b51574f2f9b16f",
+    "host": "llm-router-4",
+    "image": "sha256:be4adfd4fe5feac14be9feb4fb576a6eb748e12533a30d0ff532421abc62f378",
+    "split": "profile"
+  },
+  {
+    "issue": "astropy__astropy-7671",
+    "version": "1.3",
+    "base_commit": "a7141cd90019b62688d507ae056298507678c058",
+    "host": "llm-router-2",
+    "image": "sha256:ea67d17c5e1832979ba972feb18531110a4ae0bb86e8cbaf951d34aae99598e3",
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-11618",
+    "version": "1.0",
+    "base_commit": "360290c4c401e386db60723ddb0109ed499c9f6e",
+    "host": "llm-router-2",
+    "image": "sha256:2d0ca7d28c1bf67dbe138aed09b35cc52f3afcdec31ba5359ab86bf4903843e8",
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-7748",
+    "version": "3.1",
+    "base_commit": "9988d5ce267bf0df4791770b469431b1fb00dcdd",
+    "host": "llm-router-2",
+    "image": "sha256:135d6c1cbce932b6897e0e625564f32c39abd3c42e061854a5857bd8321cffea",
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-17655",
+    "version": "1.5",
+    "base_commit": "f5e965947af2410ded92cfad987aaf45262ea434",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "pytest-dev__pytest-7432",
+    "version": "5.4",
+    "base_commit": "e6e300e729dd33956e5448d8be9a0b1540b4e53a",
+    "host": "llm-router-2",
+    "image": "sha256:0e556e33eec3eb68e7737ea264268a758197718006336b84bb5f0c99187cf066",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13410",
+    "version": "3.2",
+    "base_commit": "580a4341cb0b4cbfc215a70afc004875a7e815f4",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13658",
+    "version": "3.2",
+    "base_commit": "0773837e15bb632afffb6848a58c59a791008fa1",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-21612",
+    "version": "1.9",
+    "base_commit": "b4777fdcef467b7132c055f8ac2c9a5059e6a145",
+    "host": "llm-router-2",
+    "image": "sha256:689024e8a43de562fa754cc1766e73dc4f4abb39b5e11dd01ce177addec4eb47",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-11265",
+    "version": "3.0",
+    "base_commit": "21aa2a5e785eef1f47beb1c3760fdd7d8915ae09",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13516",
+    "version": "3.2",
+    "base_commit": "b7da588e883e12b8ac3bb8a486e654e30fc1c6c8",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13343",
+    "version": "3.2",
+    "base_commit": "ece18207cbb64dd89014e279ac636a6c9829828e",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13551",
+    "version": "3.2",
+    "base_commit": "7f9e4524d6b23424cf44fbe1bf1f4e70f6bb066e",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-13798",
+    "version": "1.1",
+    "base_commit": "7121bdf1facdd90d05b6994b4c2e5b2865a4638a",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13363",
+    "version": "3.2",
+    "base_commit": "76e0151ea0e0f56dca66cee846a78b89346d2c4c",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-18211",
+    "version": "1.6",
+    "base_commit": "b4f1aa3540fe68d078d76e78ba59d022dd6df39f",
+    "host": "llm-router-2",
+    "image": "sha256:c92da16cfc8ba1c304c3fd0bf991aba569cc5eaa99a85fb3953c60f09de2c7ca",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-11728",
+    "version": "3.0",
+    "base_commit": "05457817647368be4b019314fcc655445a5b4c0c",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-18763",
+    "version": "1.5",
+    "base_commit": "70381f282f2d9d039da860e391fe51649df2779d",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-7462",
+    "version": "3.1",
+    "base_commit": "b3e26a6c851133b82b50f4b68b53692076574d13",
+    "host": "llm-router-4",
+    "image": "sha256:f253f2f59251a79ad044a4d84b461f4be0be10eb6ff53279a83d142616377c7e",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13089",
+    "version": "3.2",
+    "base_commit": "27c09043da52ca1f02605bf28600bfd5ace95ae4",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-13757",
+    "version": "1.1",
+    "base_commit": "a5e6a101869e027e7930e694f8b1cfb082603453",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-9320",
+    "version": "4.1",
+    "base_commit": "e05cef574b8f23ab1b57f57e7da6dee509a4e230",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13315",
+    "version": "3.2",
+    "base_commit": "36bc47069ce071e80c8129500de3b8664d2058a7",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-10914",
+    "version": "3.0",
+    "base_commit": "e7fd69d051eaa67cb17f172a39b57253e9cb831a",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-13647",
+    "version": "1.1",
+    "base_commit": "67e3c956083d0128a621f65ee86a7dacd4f9f19f",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13028",
+    "version": "3.2",
+    "base_commit": "78ad4b4b0201003792bfdbf1a7781cbc9ee03539",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-20590",
+    "version": "1.7",
+    "base_commit": "cffd4e0f86fefd4802349a9f9b19ed70934ea354",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-13877",
+    "version": "1.1",
+    "base_commit": "1659712001810f5fc563a443949f8e3bb38af4bd",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13417",
+    "version": "3.2",
+    "base_commit": "71ae1ab0123582cc5bfe0f7d5f4cc19a9412f396",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-13878",
+    "version": "1.1",
+    "base_commit": "7b127bdf71a36d85216315f80c1b54d22b060818",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13195",
+    "version": "3.2",
+    "base_commit": "156a2138db20abc89933121e4ff2ee2ce56a173a",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-14672",
+    "version": "4.0",
+    "base_commit": "00ea883ef56fb5e092cbe4a6f7ff2e7470886ac4",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13344",
+    "version": "3.2",
+    "base_commit": "e39e727ded673e74016b5d3658d23cbe20234d11",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-10673",
+    "version": "5.2",
+    "base_commit": "f35d2a6cc726f97d0e859ca7a0e1729f7da8a6c8",
+    "host": "llm-router-4",
+    "image": "sha256:4654890cc32945f5021445040ad6f2efd3b651f1c9efe679021d3b3da5375eb0",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13112",
+    "version": "3.2",
+    "base_commit": "09914ccf688974e068941f55412b930729bafa06",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-10614",
+    "version": "7.2",
+    "base_commit": "ac2b7599d212af7d04649959ce6926c63c3133fa",
+    "host": "llm-router-4",
+    "image": "sha256:455d642453b0c1ace5e25dd27f661d22c52a1d5d698b8344de1b5ebe40c077f8",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-16597",
+    "version": "1.5",
+    "base_commit": "6fd65310fa3167b9626c38a5487e171ca407d988",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-10435",
+    "version": "5.0",
+    "base_commit": "f1061c012e214f16fd8790dec3c283d787e3daa8",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13670",
+    "version": "3.2",
+    "base_commit": "c448e614c60cc97c6194c62052363f4f501e0953",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13121",
+    "version": "3.2",
+    "base_commit": "ec5aa2161d8015a3fe57dcbbfe14200cd18f0a16",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-8056",
+    "version": "3.2",
+    "base_commit": "e188d56ed1248dead58f3f8018c0e9a3f99193f7",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-21930",
+    "version": "1.9",
+    "base_commit": "de446c6d85f633271dfec1452f6f28ea783e293f",
+    "host": "llm-router-2",
+    "image": "sha256:22630e622f894c9f3c620e2a3aafc9d077ef23cf701f01694fa3c568e6b45410",
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-7757",
+    "version": "3.1",
+    "base_commit": "212fd67b9f0b4fae6a7c3501fdf1a9a5b2801329",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-22456",
+    "version": "1.10",
+    "base_commit": "a3475b3f9ac662cd425157dd3bdb93ad7111c090",
+    "host": "llm-router-2",
+    "image": "sha256:6c9b0a8431c7e8f1aaeee850822a66bc95ab7bbb50e53b177f895cc030f3aa85",
+    "split": "test"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-8459",
+    "version": "3.4",
+    "base_commit": "68aa4fb29e7dfe521749e1e14f750d7afabb3481",
+    "host": "llm-router-4",
+    "image": "sha256:e9d2f0f12549045c3ba48800c1fda5af40062926fc2e1a80de7a7b3ef54acc88",
+    "split": "profile"
+  },
+  {
+    "issue": "astropy__astropy-14508",
+    "version": "5.1",
+    "base_commit": "a3f4ae6cd24d5ecdf49f213d77b3513dd509a06c",
+    "host": "llm-router-1",
+    "image": "sha256:1cb2289905723e150cf6b4d0645a10062f27e1c79266d2574e25d7630fe3fe26",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13023",
+    "version": "3.2",
+    "base_commit": "f83b44075dafa429d59e8755aa47e15577cc49f9",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13297",
+    "version": "3.2",
+    "base_commit": "8954f255bbf5f4ee997fd6de62cb50fc9b5dd697",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-17318",
+    "version": "1.5",
+    "base_commit": "d4e0231b08147337745dcf601e62de7eefe2fb2d",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "pylint-dev__pylint-6528",
+    "version": "2.14",
+    "base_commit": "273a8b25620467c1e5686aa8d2a1dbb8c02c78d0",
+    "host": "llm-router-4",
+    "image": "sha256:ee4012ea99c9f90c3ce7c55c22a8eef7993f6776deb55402296811c071019924",
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-8551",
+    "version": "3.4",
+    "base_commit": "57ed10c68057c96491acbd3e62254ccfaf9e3861",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-15345",
+    "version": "1.4",
+    "base_commit": "9ef28fba5b4d6d0168237c9c005a550e6dc27d81",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-19495",
+    "version": "1.7",
+    "base_commit": "25fbcce5b1a4c7e3956e6062930f4a44ce95a632",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-8035",
+    "version": "3.2",
+    "base_commit": "5e6da19f0e44a0ae83944fb6ce18f18f781e1a6e",
+    "host": "llm-router-4",
+    "image": "sha256:6b18ecef25e5593f57a92958e0fd84c21f2cab5394e02d87ccd64b03c08a9da2",
+    "split": "profile"
+  },
+  {
+    "issue": "pylint-dev__pylint-4661",
+    "version": "2.10",
+    "base_commit": "1d1619ef913b99b06647d2030bddff4800abdf63",
+    "host": "llm-router-4",
+    "image": "sha256:2fb1911236a244d73f8a26dc3eca0b4c3b669a95bc42919e135e042303c8bcde",
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-7590",
+    "version": "3.1",
+    "base_commit": "2e506c5ab457cba743bb47eb5b8c8eb9dd51d23d",
+    "host": "llm-router-4",
+    "image": "sha256:1518e4ea72ffff0ec1dddd3713ac9a99cd87ca225cdcb01ee5f34c12acb6d31c",
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13568",
+    "version": "3.2",
+    "base_commit": "ede9fac75807fe5810df66280a60e7068cc97e4a",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-19783",
+    "version": "1.7",
+    "base_commit": "586a43201d0357e92e8c93548d69a9f42bf548f4",
+    "host": "llm-router-2",
+    "image": "sha256:6a2b612909911b6406a70a85b02182754ff19195d711d38b824f94bd34136c3e",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-16450",
+    "version": "1.5",
+    "base_commit": "aefdd023dc4f73c441953ed51f5f05a076f0862f",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13401",
+    "version": "3.2",
+    "base_commit": "453967477e3ddae704cd739eac2449c0e13d464c",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-17139",
+    "version": "1.5",
+    "base_commit": "1d3327b8e90a186df6972991963a5ae87053259d",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "astropy__astropy-7166",
+    "version": "1.3",
+    "base_commit": "26d147868f8a891a6009a25cd6a8576d2e1bd747",
+    "host": "llm-router-2",
+    "image": "sha256:4b46c92697326df9440868e8990289755954dd739a1ff27a4ad1371da6a63ce2",
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13158",
+    "version": "3.2",
+    "base_commit": "7af8f4127397279d19ef7c7899e93018274e2f9b",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-7454",
+    "version": "3.0",
+    "base_commit": "aca3f825f2e4a8817190f3c885a242a285aa0dba",
+    "host": "llm-router-4",
+    "image": "sha256:affb5d1b27c24d95d739507e958b7939e3a9472bc69c68f10e3f5ccf35217b30",
+    "split": "test"
+  },
+  {
+    "issue": "pylint-dev__pylint-4604",
+    "version": "2.9",
+    "base_commit": "1e55ae64624d28c5fe8b63ad7979880ee2e6ef3f",
+    "host": "llm-router-2",
+    "image": "sha256:e24d647f8421c551d60da005ce2272910c0aae8bb37f9de870b10c5e70b840ce",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-16792",
+    "version": "1.5",
+    "base_commit": "09786a173e7a0a488f46dd6000177c23e5d24eed",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-13091",
+    "version": "1.1",
+    "base_commit": "d1320814eda6549996190618a21eaf212cfd4d1e",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-11179",
+    "version": "3.0",
+    "base_commit": "19fc6376ce67d01ca37a91ef2f55ef769f50513a",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-8265",
+    "version": "3.3",
+    "base_commit": "b428cd2404675475a5c3dc2a2b0790ba57676202",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-12754",
+    "version": "3.2",
+    "base_commit": "18759b2209ff556aed7f20d83cbf23e3d234e41c",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-16886",
+    "version": "1.5",
+    "base_commit": "c50643a49811e9fe2f4851adff4313ad46f7325e",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "scikit-learn__scikit-learn-13328",
+    "version": "0.21",
+    "base_commit": "37b0e66c871e8fb032a9c7086b2a1d5419838154",
+    "host": "llm-router-1",
+    "image": "sha256:bf8c3425ac315ced20986def6adcd580ce4536ded6247d80f99d4c4352c85dab",
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-7985",
+    "version": "3.2",
+    "base_commit": "f30284ef926ebaf04b176f21b421e2dffc679792",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "astropy__astropy-7606",
+    "version": "1.3",
+    "base_commit": "3cedd79e6c121910220f8e6df77c54a0b344ea94",
+    "host": "llm-router-2",
+    "image": "sha256:45c4f681fac75f6fe1a6e8d17220f60b4ae64d3d19e637501b0dd1f9ef61b6c7",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-17630",
+    "version": "1.5",
+    "base_commit": "58e78209c8577b9890e957b624466e5beed7eb08",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-16766",
+    "version": "1.5",
+    "base_commit": "b8fe457a02cc24b3470ff678d0099c350b7fef43",
+    "host": "llm-router-2",
+    "image": "sha256:70dcf2c5f915ffc3e74ff92720d0318df561ec4bb86a8101bd04fc472e23ad1d",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-12965",
+    "version": "3.2",
+    "base_commit": "437196da9a386bd4cc62b0ce3f2de4aba468613d",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-13372",
+    "version": "1.1",
+    "base_commit": "30379ea6e225e37833a764ac2da7b7fadf5fe374",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-10880",
+    "version": "3.0",
+    "base_commit": "838e432e3e5519c5383d12018e6c78f8ec7833c1",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13820",
+    "version": "3.2",
+    "base_commit": "98ad327864aed8df245fd19ea9d2743279e11643",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "pylint-dev__pylint-4551",
+    "version": "2.9",
+    "base_commit": "99589b08de8c5a2c6cc61e13a37420a868c80599",
+    "host": "llm-router-4",
+    "image": "sha256:f0f898ca4ef3fec27a985b1c2c6ca6ed3cb8fbf5be393e0bb6caf4aaf1512c8c",
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-10323",
+    "version": "5.0",
+    "base_commit": "31eba1a76dd485dc633cae48227b46879eda5df4",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "scikit-learn__scikit-learn-13135",
+    "version": "0.21",
+    "base_commit": "a061ada48efccf0845acae17009553e01764452b",
+    "host": "llm-router-1",
+    "image": "sha256:e6b69936164722ed6f40a00564dbae2ecf5aef71c1870b0e38ed94b6e28a780d",
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-9258",
+    "version": "4.1",
+    "base_commit": "06107f838c28ab6ca6bfc2cc208e15997fcb2146",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-11510",
+    "version": "7.2",
+    "base_commit": "6cb783c0024a873722952a67ebb9f41771c8eb6d",
+    "host": "llm-router-4",
+    "image": "sha256:01bf15e77e5d0f6988c8107bf81a5091900228ca0d160bf677d9b07dd17e1a0f",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13279",
+    "version": "3.2",
+    "base_commit": "6e9c5ee88fc948e05b4a7d9f82a8861ed2b0343d",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-8269",
+    "version": "3.3",
+    "base_commit": "1e2ccd8f0eca0870cf6f8fce6934e2da8eba9b72",
+    "host": "llm-router-4",
+    "image": "sha256:a1f5a3dcde6461a718cbb0140c383c05671dec90b570502cc02e746ff76fa320",
+    "split": "profile"
+  },
+  {
+    "issue": "pylint-dev__pylint-6903",
+    "version": "2.15",
+    "base_commit": "ca80f03a43bc39e4cc2c67dc99817b3c9f13b8a6",
+    "host": "llm-router-4",
+    "image": "sha256:9c7e997eb1256599688e4c66193f1281e2b8223578cc8064e2936d6f1a30b45f",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13513",
+    "version": "3.2",
+    "base_commit": "6599608c4d0befdcb820ddccce55f183f247ae4f",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-19637",
+    "version": "1.7",
+    "base_commit": "63f8f465d48559fecb4e4bf3c48b75bf15a3e0ef",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13512",
+    "version": "3.2",
+    "base_commit": "b79088306513d5ed76d31ac40ab3c15f858946ea",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13406",
+    "version": "3.2",
+    "base_commit": "84609b3205905097d7d3038d32e6101f012c0619",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "astropy__astropy-7336",
+    "version": "1.3",
+    "base_commit": "732d89c2940156bdc0e200bb36dc38b5e424bcba",
+    "host": "llm-router-2",
+    "image": "sha256:7cc2c89f47d69a8dae0b20eb543336b8f25917ca8d54c77c3e625543238cfcc6",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-20801",
+    "version": "1.8",
+    "base_commit": "e11d3fed782146eebbffdc9ced0364b223b84b6c",
+    "host": "llm-router-2",
+    "image": "sha256:c2a2bea936145e76f1674773b1174a7f71bf5a498889e8242bb4e9f7c76e8237",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-13852",
+    "version": "1.1",
+    "base_commit": "c935e1d106743efd5bf0705fbeedbd18fadff4dc",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13128",
+    "version": "3.2",
+    "base_commit": "2d67222472f80f251607ae1b720527afceba06ad",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-11445",
+    "version": "7.1",
+    "base_commit": "71db08c05197545944949d5aa76cd340e7143627",
+    "host": "llm-router-4",
+    "image": "sha256:fec58c84a7ccc38fdceb65528bfb6fb923f038cb1dc95de1f79c0a85e2dde4f2",
+    "split": "profile"
+  },
+  {
+    "issue": "matplotlib__matplotlib-25122",
+    "version": "3.6",
+    "base_commit": "5ec2bd279729ff534719b8bf238dbbca907b93c5",
+    "host": "llm-router-1",
+    "image": "sha256:7dac4e6faa3be2af10d4cf48d8d53cd765191df5584a1f2b2ec139e7221ff742",
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-9230",
+    "version": "4.1",
+    "base_commit": "567ff22716ac258b9edd2c1711d766b440ac0b11",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-13551",
+    "version": "1.1",
+    "base_commit": "9476425b9e34363c2d9ac38e9f04aa75ae54a775",
+    "host": "llm-router-2",
+    "image": "sha256:fbedc1f2698e3d205eb1abcd43a4f1d2f38d6b8a40909a925eaa0a17342c56a7",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-11239",
+    "version": "3.0",
+    "base_commit": "d87bd29c4f8dfcdf3f4a4eb8340e6770a2416fe3",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-19040",
+    "version": "1.6",
+    "base_commit": "b9179e80d2daa1bb6cba1ffe35ca9e6612e115c9",
+    "host": "llm-router-2",
+    "image": "sha256:b09d1d63e03df79891abfa5ae962095b84588f939b1dc42ef2ab88f0d50d48d9",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-14248",
+    "version": "1.1",
+    "base_commit": "9986b38181cdd556a3f3411e553864f11912244e",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-7910",
+    "version": "3.2",
+    "base_commit": "27ac10de04697e2372d31db5548e56a7c6d9265d",
+    "host": "llm-router-4",
+    "image": "sha256:db46b5daeddfbb1b80724b4dbd8c32ad86124373ac80987e74c2d1491ad9774f",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-19954",
+    "version": "1.7",
+    "base_commit": "6f54459aa0248bf1467ad12ee6333d8bc924a642",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-7440",
+    "version": "3.0",
+    "base_commit": "9bb204dcabe6ba0fc422bf4a45ad0c79c680d90b",
+    "host": "llm-router-4",
+    "image": "sha256:7c5c736aa232a1581a602993ff5c2483f9d2a9879fdf9a2518954262085fd6b4",
+    "split": "profile"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-9281",
+    "version": "4.1",
+    "base_commit": "8ec06e9a1bd862cd713b9db748e039ccc7b3e15b",
+    "host": "llm-router-4",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sphinx-doc__sphinx-8548",
+    "version": "3.4",
+    "base_commit": "dd1615c59dc6fff633e27dbb3861f2d27e1fb976",
+    "host": "llm-router-4",
+    "image": "sha256:cd774ce3e168ff6eab9aaa110952b2a6f039d45336b532768eb9431a063d7985",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-14711",
+    "version": "1.1",
+    "base_commit": "c6753448b5c34f95e250105d76709fe4d349ca1f",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "sympy__sympy-22714",
+    "version": "1.10",
+    "base_commit": "3ff4717b6aef6086e78f01cdfa06f64ae23aed7e",
+    "host": "llm-router-2",
+    "image": "sha256:f8f6b7d2e72a05ea8c4ec8143b5da6cefd6f5fd7e679d74257e25a59c082a15d",
+    "split": "profile"
+  },
+  {
+    "issue": "astropy__astropy-14539",
+    "version": "5.1",
+    "base_commit": "c0a24c1dc957a3b565294213f435fefb2ec99714",
+    "host": "llm-router-1",
+    "image": "sha256:ed6b8fa262a734159bb7171934ad5d03dff520de439555bf3b6f41470a09bc4c",
+    "split": "profile"
+  },
+  {
+    "issue": "sympy__sympy-13974",
+    "version": "1.1",
+    "base_commit": "84c125972ad535b2dfb245f8d311d347b45e5b8a",
+    "host": "llm-router-2",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13033",
+    "version": "3.2",
+    "base_commit": "a59de6e89e8dc1f3e71c9a5a5bbceb373ea5247e",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  },
+  {
+    "issue": "django__django-13741",
+    "version": "3.2",
+    "base_commit": "d746f28949c009251a8741ba03d156964050717f",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "astropy__astropy-14598",
+    "version": "5.2",
+    "base_commit": "80c3854a5f4f4a6ab86c03d9db7854767fcd83c1",
+    "host": "llm-router-1",
+    "image": "sha256:e6a7291cea12126cd739997769070d60e4ebac363af4065261073750cb617bf3",
+    "split": "profile"
+  },
+  {
+    "issue": "scikit-learn__scikit-learn-13124",
+    "version": "0.21",
+    "base_commit": "9f0b959a8c9195d1b6e203f08b698e052b426ca9",
+    "host": "llm-router-1",
+    "image": "sha256:bdeb5e17bf55616082bf65f2b83de5cfc92556f3548fb38f4095ed1f802a7ec0",
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-13109",
+    "version": "3.2",
+    "base_commit": "fbe82f82555bc25dccb476c749ca062f0b522be3",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "profile"
+  },
+  {
+    "issue": "django__django-11138",
+    "version": "3.0",
+    "base_commit": "c84b91b7603e488f7171fdff8f08368ef3d6b856",
+    "host": "llm-router-3",
+    "image": null,
+    "split": "test"
+  }
+]
