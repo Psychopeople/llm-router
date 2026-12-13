@@ -22,8 +22,20 @@ directory=study.out
 phase=sys.argv[1]
 hashfile=directory/"freeze.sha256"
 artifacts=[directory/"profiles.npz",directory/"frozen.json",root/"cases.json"]
+alt=directory/"timeout"
+artifacts.extend([alt/"profiles.npz",alt/"frozen.json"])
 if phase=="freeze":
     assert not counts["test"] and not hashfile.exists()
+    study.freeze(Path(sys.argv[2]))
+    # Sensitivity only. Low timed out in official grading s6-low-473c53d14134.
+    # Medium and High passed in s6-medium-04e2c5ea65f5 and s6-high-a92e06a57a04.
+    y,c=study.labels("profile")
+    j=study.support.index("sympy__sympy-12489")
+    study.support[j]="sympy__sympy-13877"
+    y[j]=[0,1,1]
+    c[j]=[2992265,6995270,4484005]
+    study.labels=lambda name:(y,c)
+    study.out=alt
     study.freeze(Path(sys.argv[2]))
     hashfile.write_text(fingerprint(artifacts))
 else:
@@ -32,4 +44,6 @@ else:
     profile=np.load(artifacts[0])
     y,nano=study.labels("profile")
     assert np.array_equal(profile["solved"],y) and np.array_equal(profile["cost_nano"],nano)
+    study.results()
+    study.out=alt
     study.results()

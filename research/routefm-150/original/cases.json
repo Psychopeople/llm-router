@@ -472,9 +472,9 @@
     "split": "test"
   },
   {
-    "issue": "sympy__sympy-13877",
-    "version": "1.1",
-    "base_commit": "1659712001810f5fc563a443949f8e3bb38af4bd",
+    "issue": "sympy__sympy-12489",
+    "version": "1.0",
+    "base_commit": "aa9780761ad8c3c0f68beeef3a0ce5caac9e100b",
     "host": "llm-router-2",
     "image": null,
     "split": "profile"

@@ -40,6 +40,7 @@ def collect():
     for path in sorted(local.glob('llm-router-*.json')):
         for row in json.loads(path.read_bytes()):
             t,a=row['task'],row['arm']
+            if t=='sympy__sympy-13877' and t not in cases:continue
             assert (t,a) not in table and a in arms and cases[t]['host']==path.stem
             assert row['resolved']==(row['outcome']=='passed') and row['ids']
             session=hashlib.sha256(f'routefm150-original/{a}/{t}'.encode()).hexdigest()[:32]

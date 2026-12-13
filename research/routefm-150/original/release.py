@@ -9,7 +9,7 @@ def docker(*args):
     return sp.check_output(['docker',*args],text=True).strip()
 for line in Path('logs/staged.jsonl').read_text().splitlines():
     t,ident,ref,name=json.loads(line)
-    if cases[t]['image'] or ident!='sha256:'+pins[t]:continue
+    if t not in pins or cases[t]['image'] or ident!='sha256:'+pins[t]:continue
     repo="swebench/sweb.eval.x86_64."+t.replace("__","_1776_")
     if name!=repo+':latest' or ref!='docker.1ms.run/'+repo+'@'+ident:continue
     if not all((Path('scores')/a/(t+'.json')).is_file() for a in ('low','medium','high')):continue
