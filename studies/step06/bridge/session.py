@@ -52,7 +52,8 @@ def feedback(group, directory, kind, identity, payload):
 
 def episode_feedback(group, directory, instance_id, trajectory, verdict, total_cost, total_tokens):
     if type(verdict.get("resolved")) is not bool or verdict.get("issue") != instance_id or (
-            verdict.get("arm") != group.config["group"] or verdict.get("outcome") not in ("passed", "failed", "empty")
+            verdict.get("arm") != group.config["group"] or verdict.get("outcome") not in ("passed", "failed")
+            or not verdict.get("grade_id") or trajectory["group"] != group.config["group"]
             or verdict["resolved"] != (verdict["outcome"] == "passed")):
         raise ValueError("No final SWE-bench verdict for this task/group")
     identity = [trajectory[k] for k in ("experiment_id", "group", "session_id")] + [instance_id]

@@ -65,7 +65,9 @@ def test_separate_attempt_and_commit_state(tmp_path):
 def test_feedback_and_isolation(tmp_path):
     group, session = setup(tmp_path)
     perform(session, 1)
-    verdict = dict(issue="iid", arm="g", resolved=True, outcome="passed")
+    verdict = dict(issue="iid", arm="g", resolved=True, outcome="passed", grade_id="judge-1")
+    with pytest.raises(ValueError):
+        episode_feedback(group, tmp_path, "iid", session.ids, dict(verdict, grade_id=None), 0.01, 13)
     with pytest.raises(ValueError):
         episode_feedback(group, tmp_path, "iid", session.ids, {}, 0.01, 13)
     for _ in range(2):

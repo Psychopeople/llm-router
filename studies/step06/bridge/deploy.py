@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 from shutil import copyfile
 
@@ -58,6 +59,12 @@ def main():
              for c in json.loads(args.cases.read_text(encoding="utf-8-sig"))]
     if not cases or len({c["issue"] for c in cases}) != len(cases):
         raise ValueError("Empty or duplicate task allocation")
+    for case in cases:
+        if (not re.fullmatch(r"[\w.-]+__[\w.-]+-\d+", case["issue"], re.ASCII)
+                or not re.fullmatch(r"[a-f0-9]{40}", case["base_commit"])
+                or not re.fullmatch(r"sha256:[a-f0-9]{64}", case["image"])
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", case["host"])):
+            raise ValueError("Invalid SWE-bench allocation")
     install(args.destination, args.source)
     spec = dict(experiment_id=args.destination.resolve().name, groups=configs, cases=cases)
     (args.destination / "experiment.json").write_text(json.dumps(spec, indent=2), encoding="utf8")
