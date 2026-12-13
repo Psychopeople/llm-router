@@ -17,6 +17,8 @@ PORT = 23569
 def main(args):
     cases = read(HOME / "pilot/cases.json")
     if args.stage == "gateway":
+        from native.gateway import prepare
+        prepare(HOME)
         pilot.PORT = PORT
         return pilot.gateway(cases)
     from holdout.worker import verify, score, identity
