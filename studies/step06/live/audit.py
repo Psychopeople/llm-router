@@ -35,7 +35,7 @@ def score(home, arm, iid, patch, logs=None):
     details = grade["tests_status"]
     checks = {test: [len(details[test]["success"]), sum(len(details[test][k]) for k in ("success", "failure"))]
               for test in ("FAIL_TO_PASS", "PASS_TO_PASS")}
-    require(checks == item["tests"] and all(n > 0 for _, n in checks.values())
+    require(checks == item["tests"] and checks["FAIL_TO_PASS"][1] > 0
             and item["resolved"] == grade["resolved"] == all(n == k for k, n in checks.values()), "Wrong test counts")
     return item["resolved"]
 

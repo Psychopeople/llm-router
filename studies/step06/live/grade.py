@@ -57,7 +57,9 @@ def check_tests(spec, report):
     counts = {}
     for name, targets in (("FAIL_TO_PASS", spec.FAIL_TO_PASS), ("PASS_TO_PASS", spec.PASS_TO_PASS)):
         ok, fail = (tests[name][key] for key in ("success", "failure"))
-        require(targets and sorted(ok+fail) == sorted(targets), "Missing test IDs")
+        # Some official Verified specifications (e.g. pylint-4661) contain no regression targets.
+        require(targets is not None and (name == "PASS_TO_PASS" or targets)
+                and sorted(ok+fail) == sorted(targets), "Missing test IDs")
         counts[name] = [len(ok), len(targets)]
     require(report["resolved"] == all(a == b for a, b in counts.values()), "Inconsistent official decision")
     return counts
