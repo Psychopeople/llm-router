@@ -40,7 +40,7 @@ def fixed_model(plan,directory,port):
     cfg=ex.official()['model']
     cfg['model_name']=a
     cfg['model_kwargs'].update(api_base=f'http://127.0.0.1:{port}/v1',api_key=Path('.transport').read_text().strip(),
-                    custom_llm_provider='openai',max_completion_tokens=16384,timeout=240,num_retries=0)
+                    custom_llm_provider='openai',max_completion_tokens=16384,timeout=430,num_retries=0)
     # The relay omits cache billing details. Compare all arms at the same flat reference price.
     profile=worker_profile(plan,a).model_copy(update=dict(cache_write_per_1m=None,
                                           cache_write_12h_per_1m=None,cache_discount=1.0))
@@ -80,11 +80,11 @@ def run_case(c):
             ex.episode(home,plan,instances[iid],pin,a,port)
         result=read(path/'result.json')
         assert result['model_calls'] and result['status'] in ('Submitted','LimitsExceeded','TimeExceeded','RepeatedFormatError'),result
-    with ThreadPoolExecutor(3) as pool:
+    with ThreadPoolExecutor(2) as pool:
         list(pool.map(run,arms))
     print('GENERATED',iid,flush=True)
 
-with ThreadPoolExecutor(2) as pool:
+with ThreadPoolExecutor(1) as pool:
     jobs=[pool.submit(run_case,c) for c in batch]
     for c,j in zip(batch,jobs):
         try:j.result()

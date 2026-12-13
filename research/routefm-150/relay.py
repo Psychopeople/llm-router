@@ -1,5 +1,5 @@
 """Loopback-only experimental transport. No upstream key on the workers."""
-import getpass, http.server, json, os, threading, time, secrets, subprocess, sys
+import getpass, http.server, json, threading, time, secrets, subprocess, random
 from pathlib import Path
 from urllib.error import HTTPError
 from probe import request, MODEL, ARMS
@@ -13,7 +13,16 @@ cases = json.loads((root/"cases.json").read_bytes())
 sessions = {sha256(f"routefm150-v1/{a}/{c['issue']}".encode()).hexdigest()[:32]: (a,c['issue'])
             for c in cases for a in ARMS}
 lock = threading.Lock()
-slots = threading.BoundedSemaphore(18)
+slots = threading.BoundedSemaphore(5)
+next_request = 0.0
+
+
+def pace():
+    global next_request
+    with lock:
+        start = max(time.monotonic(), next_request)
+        next_request = start + 2.6
+    time.sleep(max(0,start-time.monotonic()))
 
 
 def record(row):
@@ -41,17 +50,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
         meta = dict(session=session,task=issue,effort=arm,step=self.headers.get("X-Agent-Step"),
                     request=self.headers.get("X-Router-Calibration-Id"),
                     digest=sha256(json.dumps(data).encode()).hexdigest())
-        for retry in range(3):
+        began = time.monotonic()
+        for retry in range(8):
             t = time.time()
             try:
                 with slots:
+                    pace()
                     response = request(key, data)
             except Exception as e:
                 code = e.code if isinstance(e, HTTPError) else type(e).__name__
                 record(dict(meta,retry=retry,error=code,ts=t,duration=time.time()-t))
-                if code in (400,401,403,404,422) or retry==2 or time.time()-t>100:
+                if code in (400,401,403,404,422) or retry==7 or time.monotonic()-began>235:
                     return self.send_error(502)
-                time.sleep(2**retry)
+                delay = e.headers.get("Retry-After","") if isinstance(e,HTTPError) else ""
+                pause = float(delay) if delay.isdigit() else min(60, 6*2**retry)
+                if pause + time.monotonic()-began > 235:
+                    return self.send_error(502)
+                time.sleep(pause+random.uniform(0.2,3))
                 continue
             usage = response.get("usage") or {}
             record(dict(meta,retry=retry,ts=t,duration=time.time()-t,model=response.get("model"),
@@ -79,7 +94,7 @@ if __name__=="__main__":
                    "-o","ServerAliveInterval=15","-o","ServerAliveCountMax=3",
                    "-R",f"127.0.0.1:{PORT}:127.0.0.1:{PORT}",
                    "-R","127.0.0.1:28473:127.0.0.1:28472",host,
-                   "cd /root/workspace/routefm150-v1 && umask 077 && cat > .transport && sleep 43200"]
+                   "cd /root/workspace/routefm150-v1 && umask 077 && cat > .transport.tmp && mv .transport.tmp .transport && sleep 43200"]
             proc = subprocess.Popen(cmd,stdin=subprocess.PIPE)
             proc.stdin.write(secret.encode())
             proc.stdin.close()
