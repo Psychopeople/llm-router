@@ -1,0 +1,5 @@
+{
+  "group": "luna-routefm-task",
+  "mode": "external_task",
+  "router": {"factory": "research.routefm-effort.adapter:EffortRouter"}
+}
