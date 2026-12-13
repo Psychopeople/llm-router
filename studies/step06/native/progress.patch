@@ -1,0 +1,85 @@
+--- a/app/state.py
++++ b/app/state.py
+@@ -29,4 +29,6 @@
+     effort_history_length: int = 0
+     effort_history_digest: bytes = b""
++    # An incomplete generation advances only the progress correlation cursor.
++    pending_progress_step: int | None = None
+     last_attempt_id: str | None = None
+     last_attempt_index: int | None = None
+--- a/app/main.py
++++ b/app/main.py
+@@ -210,5 +210,7 @@
+                 key = calibration_id(request)
+                 _, delta = receive_progress(
+-                    request.headers.get("x-router-progress"), previous, session=session, key=key,
++                    request.headers.get("x-router-progress"),
++                    replace(previous, step_index=previous.pending_progress_step or previous.step_index),
++                    session=session, key=key,
+                     step=step_index(request), attempt=attempt_index(request, key),
+                 )
+@@ -252,8 +254,11 @@
+             previous = await request.state.lifetime.enter_async_context(sessions.turn(session))
+             audit.session_wait_ms = (perf_counter() - wait_started) * 1000
++            committed = previous
+             if config.collect_progress:
+                 progress_started = perf_counter()
+                 status, delta = receive_progress(
+-                    request.headers.get("x-router-progress"), previous, session=session,
++                    request.headers.get("x-router-progress"),
++                    replace(previous, step_index=previous.pending_progress_step or previous.step_index),
++                    session=session,
+                     key=audit.calibration_id, step=audit.step_index, attempt=audit.attempt_index,
+                 )
+@@ -265,9 +270,11 @@
+                 # facts clear the old evidence without changing the routing policy.
+                 linked = status in ("initial", "accepted")
+-                previous = replace(previous, progress=delta, last_attempt_id=audit.calibration_id if linked else None,
++                previous = replace(previous, pending_progress_step=None, progress=delta,
++                                   last_attempt_id=audit.calibration_id if linked else None,
+                                    last_attempt_index=audit.attempt_index if linked else None)
+                 audit.progress_ms = (perf_counter() - progress_started) * 1000
+             elif previous.last_attempt_id is not None or previous.progress is not None:
+-                previous = replace(previous, progress=None, last_attempt_id=None, last_attempt_index=None)
++                previous = replace(previous, progress=None, pending_progress_step=None,
++                                   last_attempt_id=None, last_attempt_index=None)
+             decision, context = await route(
+                 engine, body, previous, request.headers, upstream_base_url=base_url, incremental=incremental, audit=audit,
+@@ -348,4 +355,13 @@
+                 sessions.remember_response(response_id, session, profile.base_url)
+
++        def incomplete() -> None:
++            # The response was delivered, so the worker will report a new attempt.
++            # Preserve the last completed model, cache history, counters and cooldown.
++            if audit.http_status_code == 200 and audit.progress_status in ("initial", "accepted"):
++                sessions.commit(session, replace(
++                    committed, pending_progress_step=audit.step_index, progress=previous.progress,
++                    last_attempt_id=audit.calibration_id, last_attempt_index=audit.attempt_index,
++                ))
++
+         return await forward_chat(
+             app.state.upstream,
+@@ -353,5 +369,5 @@
+             prepared,
+             responses=native,
+-            on_success=commit,
++            on_success=commit, on_incomplete=incomplete,
+             headers=headers,
+             audit=audit,
+--- a/app/adapters/upstream.py
++++ b/app/adapters/upstream.py
+@@ -194,4 +194,5 @@
+     client: httpx.AsyncClient, profile: ModelProfile, prepared: tuple[httpx.Request, int] | Response,
+     *, headers: dict[str, str], audit: AuditRecord, logger: AuditLogger, on_success: OnSuccess, responses: bool = False,
++    on_incomplete: Callable[[], None] | None = None,
+ ) -> Response:
+     if isinstance(prepared, Response):
+@@ -234,4 +235,8 @@
+             response_id = body.get("id") if responses else None
+             commit = partial(on_success, response_id if isinstance(response_id, str) else None)
++        elif (response.status_code == 200 and bridge and body.get("error") is None
++              and body.get("status") == "incomplete"):
++            # Only a valid, buffered Responses -> Chat reply, after successful ASGI delivery.
++            commit = on_incomplete
+     response.headers.update(headers)
+     return _BufferedResponse(response, audit, logger, commit)
