@@ -1,0 +1,638 @@
+{
+  "excluded": [
+    "astropy__astropy-12907",
+    "astropy__astropy-13033",
+    "astropy__astropy-13236",
+    "astropy__astropy-13398",
+    "astropy__astropy-13453",
+    "astropy__astropy-13579",
+    "astropy__astropy-13977",
+    "astropy__astropy-14096",
+    "astropy__astropy-14182",
+    "astropy__astropy-14309",
+    "astropy__astropy-14365",
+    "astropy__astropy-14369",
+    "astropy__astropy-14508",
+    "astropy__astropy-14539",
+    "astropy__astropy-14598",
+    "astropy__astropy-14995",
+    "astropy__astropy-7166",
+    "astropy__astropy-7336",
+    "astropy__astropy-7606",
+    "astropy__astropy-7671",
+    "matplotlib__matplotlib-24637",
+    "matplotlib__matplotlib-24870",
+    "matplotlib__matplotlib-24970",
+    "matplotlib__matplotlib-25122",
+    "matplotlib__matplotlib-25287",
+    "matplotlib__matplotlib-25311",
+    "matplotlib__matplotlib-25332",
+    "matplotlib__matplotlib-25479",
+    "matplotlib__matplotlib-25775",
+    "matplotlib__matplotlib-25960",
+    "matplotlib__matplotlib-26113",
+    "matplotlib__matplotlib-26208",
+    "matplotlib__matplotlib-26291",
+    "matplotlib__matplotlib-26342",
+    "matplotlib__matplotlib-26466",
+    "pydata__xarray-2905",
+    "pydata__xarray-3095",
+    "pydata__xarray-3151",
+    "pydata__xarray-3305",
+    "pydata__xarray-3677",
+    "pydata__xarray-3993",
+    "pydata__xarray-4075",
+    "pydata__xarray-4094",
+    "pydata__xarray-4356",
+    "pydata__xarray-4629",
+    "pydata__xarray-4687",
+    "pydata__xarray-4695",
+    "pydata__xarray-4966",
+    "pydata__xarray-6461",
+    "pydata__xarray-6599",
+    "pydata__xarray-6721",
+    "pydata__xarray-6744",
+    "pydata__xarray-6938",
+    "pydata__xarray-6992",
+    "pydata__xarray-7229",
+    "pydata__xarray-7233",
+    "pydata__xarray-7393",
+    "pylint-dev__pylint-4551",
+    "pylint-dev__pylint-4604",
+    "pylint-dev__pylint-4661",
+    "pylint-dev__pylint-4970",
+    "pylint-dev__pylint-6528",
+    "pylint-dev__pylint-6903",
+    "pylint-dev__pylint-7277",
+    "pylint-dev__pylint-8898",
+    "pytest-dev__pytest-10051",
+    "pytest-dev__pytest-10081",
+    "pytest-dev__pytest-10356",
+    "pytest-dev__pytest-5787",
+    "pytest-dev__pytest-5809",
+    "pytest-dev__pytest-5840",
+    "pytest-dev__pytest-6197",
+    "pytest-dev__pytest-6202",
+    "pytest-dev__pytest-7205",
+    "pytest-dev__pytest-7236",
+    "pytest-dev__pytest-7324",
+    "pytest-dev__pytest-7432",
+    "pytest-dev__pytest-7490",
+    "pytest-dev__pytest-7521",
+    "pytest-dev__pytest-7571",
+    "pytest-dev__pytest-7982",
+    "pytest-dev__pytest-8399",
+    "scikit-learn__scikit-learn-10297",
+    "scikit-learn__scikit-learn-10844",
+    "scikit-learn__scikit-learn-10908",
+    "scikit-learn__scikit-learn-11310",
+    "scikit-learn__scikit-learn-11578",
+    "scikit-learn__scikit-learn-12585",
+    "scikit-learn__scikit-learn-12682",
+    "scikit-learn__scikit-learn-12973",
+    "scikit-learn__scikit-learn-13124",
+    "scikit-learn__scikit-learn-13135",
+    "scikit-learn__scikit-learn-13142",
+    "scikit-learn__scikit-learn-13328",
+    "scikit-learn__scikit-learn-13439",
+    "scikit-learn__scikit-learn-13496",
+    "scikit-learn__scikit-learn-13779",
+    "scikit-learn__scikit-learn-14053",
+    "scikit-learn__scikit-learn-14087",
+    "scikit-learn__scikit-learn-14141",
+    "scikit-learn__scikit-learn-14496",
+    "scikit-learn__scikit-learn-14629",
+    "scikit-learn__scikit-learn-14710",
+    "scikit-learn__scikit-learn-14894",
+    "scikit-learn__scikit-learn-14983",
+    "scikit-learn__scikit-learn-15100",
+    "scikit-learn__scikit-learn-25102",
+    "scikit-learn__scikit-learn-25232",
+    "scikit-learn__scikit-learn-25747",
+    "scikit-learn__scikit-learn-25931",
+    "scikit-learn__scikit-learn-25973",
+    "scikit-learn__scikit-learn-26194",
+    "scikit-learn__scikit-learn-26323",
+    "scikit-learn__scikit-learn-9288",
+    "sphinx-doc__sphinx-10323",
+    "sphinx-doc__sphinx-10435",
+    "sphinx-doc__sphinx-10449",
+    "sphinx-doc__sphinx-10466",
+    "sphinx-doc__sphinx-10614",
+    "sphinx-doc__sphinx-10673",
+    "sphinx-doc__sphinx-11445",
+    "sphinx-doc__sphinx-11510",
+    "sphinx-doc__sphinx-7440",
+    "sphinx-doc__sphinx-7454",
+    "sphinx-doc__sphinx-7462",
+    "sphinx-doc__sphinx-7590",
+    "sphinx-doc__sphinx-7748",
+    "sphinx-doc__sphinx-7757",
+    "sphinx-doc__sphinx-7889",
+    "sphinx-doc__sphinx-7910",
+    "sphinx-doc__sphinx-7985",
+    "sphinx-doc__sphinx-8035",
+    "sphinx-doc__sphinx-8056",
+    "sphinx-doc__sphinx-8120",
+    "sphinx-doc__sphinx-8265",
+    "sphinx-doc__sphinx-8269",
+    "sphinx-doc__sphinx-8459",
+    "sphinx-doc__sphinx-8475",
+    "sphinx-doc__sphinx-8548",
+    "sphinx-doc__sphinx-8551",
+    "sphinx-doc__sphinx-8593",
+    "sphinx-doc__sphinx-8595",
+    "sphinx-doc__sphinx-8621",
+    "sphinx-doc__sphinx-8638",
+    "sphinx-doc__sphinx-8721",
+    "sphinx-doc__sphinx-9229",
+    "sphinx-doc__sphinx-9230",
+    "sphinx-doc__sphinx-9258",
+    "sphinx-doc__sphinx-9281",
+    "sphinx-doc__sphinx-9320",
+    "sphinx-doc__sphinx-9367",
+    "sphinx-doc__sphinx-9461",
+    "sphinx-doc__sphinx-9591",
+    "sphinx-doc__sphinx-9602",
+    "sphinx-doc__sphinx-9658",
+    "sphinx-doc__sphinx-9673",
+    "sphinx-doc__sphinx-9698",
+    "sphinx-doc__sphinx-9711",
+    "sympy__sympy-11618",
+    "sympy__sympy-12096",
+    "sympy__sympy-12419",
+    "sympy__sympy-13031",
+    "sympy__sympy-13480",
+    "sympy__sympy-13551",
+    "sympy__sympy-13757",
+    "sympy__sympy-14248",
+    "sympy__sympy-14531",
+    "sympy__sympy-14976",
+    "sympy__sympy-15349",
+    "sympy__sympy-15875",
+    "sympy__sympy-15976",
+    "sympy__sympy-16766",
+    "sympy__sympy-17318",
+    "sympy__sympy-18189",
+    "sympy__sympy-18211",
+    "sympy__sympy-19040",
+    "sympy__sympy-19495",
+    "sympy__sympy-19783",
+    "sympy__sympy-19954",
+    "sympy__sympy-20438",
+    "sympy__sympy-20801",
+    "sympy__sympy-20916",
+    "sympy__sympy-21612",
+    "sympy__sympy-21847",
+    "sympy__sympy-21930",
+    "sympy__sympy-22080",
+    "sympy__sympy-22456",
+    "sympy__sympy-22714",
+    "sympy__sympy-22914",
+    "sympy__sympy-23262",
+    "sympy__sympy-23413",
+    "sympy__sympy-23534",
+    "sympy__sympy-23824",
+    "sympy__sympy-23950",
+    "sympy__sympy-24066",
+    "sympy__sympy-24213",
+    "sympy__sympy-24443",
+    "sympy__sympy-24539",
+    "sympy__sympy-24562",
+    "sympy__sympy-24661"
+  ],
+  "cases": [
+    {
+      "issue": "django__django-13658",
+      "version": "3.2",
+      "base_commit": "0773837e15bb632afffb6848a58c59a791008fa1",
+      "host": "llm-router-1",
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "django__django-13516",
+      "version": "3.2",
+      "base_commit": "b7da588e883e12b8ac3bb8a486e654e30fc1c6c8",
+      "host": "llm-router-1",
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "django__django-13346",
+      "version": "3.2",
+      "base_commit": "9c92924cd5d164701e2514e1c2d6574126bd7cc2",
+      "host": "llm-router-1",
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "django__django-13012",
+      "version": "3.2",
+      "base_commit": "22a59c01c00cf9fbefaee0e8e67fab82bbaf1fd2",
+      "host": "llm-router-1",
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    },
+    {
+      "issue": "django__django-13212",
+      "version": "3.2",
+      "base_commit": "f4e93919e4608cfc50849a1f764fd856e0917401",
+      "host": "llm-router-1",
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "django__django-13820",
+      "version": "3.2",
+      "base_commit": "98ad327864aed8df245fd19ea9d2743279e11643",
+      "host": "llm-router-1",
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "django__django-13279",
+      "version": "3.2",
+      "base_commit": "6e9c5ee88fc948e05b4a7d9f82a8861ed2b0343d",
+      "host": "llm-router-1",
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "django__django-12965",
+      "version": "3.2",
+      "base_commit": "437196da9a386bd4cc62b0ce3f2de4aba468613d",
+      "host": "llm-router-1",
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    },
+    {
+      "issue": "sympy__sympy-17655",
+      "version": "1.5",
+      "base_commit": "f5e965947af2410ded92cfad987aaf45262ea434",
+      "host": "llm-router-2",
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "sympy__sympy-17630",
+      "version": "1.5",
+      "base_commit": "58e78209c8577b9890e957b624466e5beed7eb08",
+      "host": "llm-router-2",
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "sympy__sympy-16597",
+      "version": "1.5",
+      "base_commit": "6fd65310fa3167b9626c38a5487e171ca407d988",
+      "host": "llm-router-2",
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "sympy__sympy-18763",
+      "version": "1.5",
+      "base_commit": "70381f282f2d9d039da860e391fe51649df2779d",
+      "host": "llm-router-2",
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    },
+    {
+      "issue": "sympy__sympy-16886",
+      "version": "1.5",
+      "base_commit": "c50643a49811e9fe2f4851adff4313ad46f7325e",
+      "host": "llm-router-2",
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "sympy__sympy-17139",
+      "version": "1.5",
+      "base_commit": "1d3327b8e90a186df6972991963a5ae87053259d",
+      "host": "llm-router-2",
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "sympy__sympy-16450",
+      "version": "1.5",
+      "base_commit": "aefdd023dc4f73c441953ed51f5f05a076f0862f",
+      "host": "llm-router-2",
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "sympy__sympy-16792",
+      "version": "1.5",
+      "base_commit": "09786a173e7a0a488f46dd6000177c23e5d24eed",
+      "host": "llm-router-2",
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    },
+    {
+      "issue": "matplotlib__matplotlib-23476",
+      "version": "3.5",
+      "base_commit": "33a0599711d26dc2b79f851c6daed4947df7c167",
+      "host": "llm-router-3",
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "matplotlib__matplotlib-23412",
+      "version": "3.5",
+      "base_commit": "f06c2c3abdaf4b90285ce5ca7fedbb8ace715911",
+      "host": "llm-router-3",
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "matplotlib__matplotlib-23314",
+      "version": "3.5",
+      "base_commit": "97fc1154992f64cfb2f86321155a7404efeb2d8a",
+      "host": "llm-router-3",
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "matplotlib__matplotlib-22871",
+      "version": "3.5",
+      "base_commit": "a7b7260bf06c20d408215d95ce20a1a01c12e5b1",
+      "host": "llm-router-3",
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    },
+    {
+      "issue": "matplotlib__matplotlib-24026",
+      "version": "3.6",
+      "base_commit": "14c96b510ebeba40f573e512299b1976f35b620e",
+      "host": "llm-router-3",
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "matplotlib__matplotlib-24149",
+      "version": "3.6",
+      "base_commit": "af39f1edffcd828f05cfdd04f2e59506bb4a27bc",
+      "host": "llm-router-3",
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "matplotlib__matplotlib-24570",
+      "version": "3.6",
+      "base_commit": "8f0003ae902952372824c9917975fb372c026a42",
+      "host": "llm-router-3",
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "matplotlib__matplotlib-24627",
+      "version": "3.6",
+      "base_commit": "9d22ab09d52d279b125d8770967569de070913b2",
+      "host": "llm-router-3",
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    },
+    {
+      "issue": "psf__requests-2317",
+      "version": "2.4",
+      "base_commit": "091991be0da19de9108dbe5e3752917fea3d7fdc",
+      "host": "llm-router-3",
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "psf__requests-2931",
+      "version": "2.9",
+      "base_commit": "5f7a3a74aab1625c2bb65f643197ee885e3da576",
+      "host": "llm-router-3",
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "psf__requests-1921",
+      "version": "2.3",
+      "base_commit": "3c88e520da24ae6f736929a750876e7654accc3d",
+      "host": "llm-router-3",
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "psf__requests-1766",
+      "version": "2.0",
+      "base_commit": "847735553aeda6e6633f2b32e14ba14ba86887a4",
+      "host": "llm-router-3",
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    },
+    {
+      "issue": "django__django-14915",
+      "version": "4.1",
+      "base_commit": "903aaa35e5ceaa33bfc9b19b7f6da65ce5a91dd4",
+      "host": "llm-router-4",
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "django__django-15554",
+      "version": "4.1",
+      "base_commit": "59ab3fd0e9e606d7f0f7ca26609c06ee679ece97",
+      "host": "llm-router-4",
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "django__django-15525",
+      "version": "4.1",
+      "base_commit": "fbacaa58ffc5a62456ee68b90efa13957f761ce4",
+      "host": "llm-router-4",
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "django__django-15368",
+      "version": "4.1",
+      "base_commit": "e972620ada4f9ed7bc57f28e133e85c85b0a7b20",
+      "host": "llm-router-4",
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    },
+    {
+      "issue": "django__django-15315",
+      "version": "4.1",
+      "base_commit": "652c68ffeebd510a6f59e1b56b3e007d07683ad8",
+      "host": "llm-router-4",
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "django__django-15128",
+      "version": "4.1",
+      "base_commit": "cb383753c0e0eb52306e1024d32a782549c27e61",
+      "host": "llm-router-4",
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "django__django-15098",
+      "version": "4.1",
+      "base_commit": "2c7846d992ca512d36a73f518205015c88ed088c",
+      "host": "llm-router-4",
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "django__django-15278",
+      "version": "4.1",
+      "base_commit": "0ab58c120939093fea90822f376e1866fc714d1f",
+      "host": "llm-router-4",
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    }
+  ]
+}
