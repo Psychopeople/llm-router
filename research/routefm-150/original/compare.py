@@ -8,7 +8,9 @@ spec=importlib.util.spec_from_file_location("study",root.parent/"evaluate.py")
 study=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(study)
 study.root=root
-study.support=[t for t,c in cases.items() if c["split"]=="profile"]
+study.cases=list(cases.values())
+study.support=study.ids("profile")
+assert len(set(study.support))==100 and set(study.support).isdisjoint(study.test)
 assert len(study.support)==100 and set(study.test)=={t for t,c in cases.items() if c["split"]=="test"}
 study.out=root/"results"
 def fingerprint(paths):
