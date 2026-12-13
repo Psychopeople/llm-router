@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Step 06 · 补丁预览与搜索提示</title>
+<style>
+:root{--ink:#112b39;--muted:#496573;--line:#d7e2e4;--teal:#007265;--soft:#e1f4ec;--neg:#ae492c;--salmon:#fff0e6;--blue:#265788}
+*{box-sizing:border-box}body{margin:0;background:#f1f5f6;color:var(--ink);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1210px;margin:22px auto;padding:0 16px}section{padding:30px 36px;margin-bottom:16px;background:white;border:1px solid var(--line);border-radius:15px}
+.head,.line,.flex{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.eyebrow{font:700 12px/1.4 system-ui;letter-spacing:1.3px;color:var(--teal);margin-bottom:8px}
+h1,h2,h3,p{margin:0}h1{font-size:29px;letter-spacing:-.5px;line-height:1.3}h2{font-size:22px}h3{font-size:17px}
+p,small{color:var(--muted)}small,.note{font-size:13px}.meta{margin-top:8px}
+nav{display:flex;flex-wrap:wrap;gap:4px;background:#ecf2f4;padding:4px;border-radius:10px}
+button,select{cursor:pointer;color:var(--muted);border:0;border-radius:7px;font:inherit;font-size:14px;padding:7px 13px;background:transparent}
+select{border:1px solid var(--line);color:var(--ink)}button[aria-pressed=true]{background:var(--ink);color:white}
+button:hover:not([aria-pressed=true]){background:white}
+.metrics{display:grid;grid-template-columns:1.1fr 1.1fr 1fr 1fr;margin:22px 0 24px;background:#f3f7f8;border:1px solid #e4edef;border-radius:12px}
+.metric{padding:18px 22px;display:grid;align-content:start;gap:4px}.metric+.metric{border-left:1px solid var(--line)}
+.big{font-size:31px;line-height:1.35;font-weight:680;letter-spacing:-.8px}.sub{color:var(--muted);font-size:13px}
+.good{color:var(--teal)}.bad{color:var(--neg)}.positive{color:var(--teal);background:var(--soft)}.negative{color:var(--neg);background:var(--salmon)}
+.legend{font-size:13px;color:var(--muted);display:flex;gap:16px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:#3576a3}.out{background:#7acbb6}
+.wrap{overflow-x:auto;margin-top:8px}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:14px}
+th{font-weight:500;color:var(--muted);font-size:13px}td,th{padding:10px 9px;border-bottom:1px solid #e4edef}td:first-child,th:first-child{text-align:left;padding-left:0}
+td:last-child,th:last-child{padding-right:0}.bar{display:flex;height:12px;border-radius:3px;overflow:hidden;width:100%;background:#f2f6f7}
+.bar i{background:#3576a3}.bar b{background:#7acbb6}.dist{width:19%}.group{font-weight:600}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px}
+.split h3{margin-bottom:6px}.split p{font-size:14px}.callout{border-left:3px solid #63a8a0;padding-left:13px}
+.foot{margin-top:19px;border-top:1px solid var(--line);padding-top:14px}.note b{color:var(--ink)}
+.pill{padding:3px 8px;border-radius:5px;font-size:13px;display:inline-block;min-width:57px;text-align:center}
+#items td{padding-top:6px;padding-bottom:6px}#items td:first-child{font-weight:600}#items td:nth-child(2),#items td:nth-child(3){font-size:13px}
+details{margin-top:13px}summary{cursor:pointer;font-weight:600}#testRows td{font-size:13px}a{color:var(--teal)}
+@media(max-width:900px){main{padding:0 8px;margin:8px auto}section{padding:20px 16px}.metrics{grid-template-columns:1fr 1fr}.metric{padding:12px}.metric+.metric{border:0}.split{grid-template-columns:1fr;gap:14px}h1{font-size:23px}.big{font-size:24px}.dist{min-width:105px}nav{gap:0}button{padding:7px 9px}}
+@media print{body{background:#fff}section{break-inside:avoid;border:none;page-break-after:always}main{margin:0;padding:0}body{print-color-adjust:exact}}
+</style></head><body>
+<main>
+<section id="overview">
+<div class="head"><div><div class="eyebrow">AGENT ROUTER　/　STEP 06　　2026.12.13</div><h1>补丁预览与搜索提示，能省多少？</h1></div>
+<nav aria-label="选取统计范围"><button data-mode="complete">补齐后</button><button data-mode="first">首次运行</button><button data-mode="intact">无中断子集</button></nav></div>
+<p id="meta" class="meta"></p>
+<div class="metrics" id="metrics" aria-live="polite"></div>
+<div class="line"><h3>同一批任务，四种设置</h3><div class="legend"><span><i class="dot"></i>输入费用</span><span><i class="dot out"></i>输出费用</span></div></div>
+<div class="wrap"><table><thead><tr><th>设置</th><th class="dist">成本构成</th><th>已知费用</th><th>节省率</th><th>请求数</th><th>通过</th><th>通过率</th><th>每解决一题</th><th>新增 / 丢失</th></tr></thead><tbody id="arms"></tbody></table></div>
+<div class="split"><div class="callout"><h3>导出补丁时预览</h3><p id="review"></p></div><div class="callout"><h3>查明可用的搜索工具</h3><p id="tools"></p></div></div>
+<p class="foot note" id="limits"></p><p class="note" id="account"></p>
+</section>
+<section id="pairview">
+<div class="head"><div><div id="slice" class="eyebrow"></div><h2>逐题比较</h2></div>
+<div class="flex"><label>对比基线　<select id="arm" aria-label="对比实验组"><option value="both">两项同时开</option><option value="review">只改预览</option><option value="tools">只加提示</option></select></label>
+<label>排序　<select id="sort" aria-label="排序"><option value="change">费用差绝对值</option><option value="result">通过变化</option><option value="issue">按题号</option></select></label></div></div>
+<p id="pairSummary" class="meta"></p>
+<div class="wrap"><table><thead><tr><th>任务</th><th>基线结果</th><th>实验组结果</th><th>基线费用</th><th>实验组费用</th><th>节省金额</th><th>请求数变化</th><th>通过变化</th></tr></thead><tbody id="items"></tbody></table></div>
+<p class="note foot">带 * 的结果来自中断后的独立补跑。金额为美元，按每次请求的实际用量和统一实验价表计算。费用减少为正，增加为负。未返回用量的请求不计价。</p></section>
+<section id="evidence"><div class="eyebrow">EVIDENCE　/　SWE-BENCH VERIFIED</div><h2>测试与费用核验</h2><p id="verify" class="meta"></p>
+<details><summary>查看逐题的修复测试与回归测试</summary><div class="wrap"><table>
+<thead><tr><th>任务</th><th>设置</th><th>判定</th><th>修复测试</th><th>回归测试</th><th>缓存读占比</th><th>请求数</th><th>已知费用</th></tr></thead><tbody id="testRows"></tbody></table></div></details>
+<p class="note foot">每题各组均独立运行。模型自行决定提交，30 步到限或没有补丁均计失败。每解决一题的费用计入失败任务。区间采用按仓库分层的 20,000 次配对自助抽样，不能证明通过率等效。18 题来自已有的开发样本，结果只适用于这次测量。</p></section>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id), D=JSON.parse($('data').textContent), S=D.summary;
+const names={base:"原始基线",review:"只改预览",tools:"只加提示",both:"两项同时开"}, codes=Object.keys(names);
+const modes={complete:"补齐后",first:"首次运行",intact:"无中断子集"};
+let mode='complete',rows=[];
+const interrupted=new Set(D.episodes.filter(r=>r.transport).map(r=>r.issue));
+const usd=(nano,n=6)=>nano==null?'—':'$'+(nano/1e9).toFixed(n), signed=(x,n=1)=> (x>0?'+':'')+x.toFixed(n);
+const pc=(x,n=1)=>signed(x,n)+'%', color=x=>x>0?'good':x<0?'bad':'';
+const iid=r=>r.issue.split('__')[0].replace('sphinx-doc','Sphinx').replace('astropy','Astropy')+' #'+r.issue.split('-').pop();
+const status=r=>(r.transport?'连接中断':r.resolved?'通过':r.submitted?'测试未过':r.status==='LimitsExceeded'?'达上限':'无提交')+(r.iteration?' *':'');
+const tr=items=>'<tr>'+items.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+const stat=(k,v,n,c='')=>'<div class="metric"><span class="sub">'+k+'</span><div class="big '+c+'">'+v+'</div><div class="sub">'+n+'</div></div>';
+const interval=(v,unit)=>v?'95% 区间 '+signed(v[0])+' 至 '+signed(v[1])+unit:'存在缺失费用，未计算区间';
+function refresh(){
+ document.querySelectorAll('button[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+ rows=D.episodes.map((r,i)=>({...r,t:D.tests[i]})).filter(r=>mode==='first'?!r.iteration:mode==='intact'?!interrupted.has(r.issue):!r.transport);
+ const f=S[mode],a=f.arms,b=a.base,t=a.both,x=f.differences.both,w=x.intervals;
+ $('meta').textContent='SWE-bench Verified　·　'+f.paired_tasks+' 题 × 4 组　·　'+D.model+'　·　auto-progress v2　·　'+modes[mode];
+ $('metrics').innerHTML=stat('两项同时开 · 费用节省率',pc(x.saving_pct,2),interval(w?.saving_pct,'%'),color(x.saving_pct))+
+ stat('通过率变化',signed(x.pass_pp)+' 个百分点',interval(w?.pass_pp,' 个百分点'),color(x.pass_pp))+
+ stat('请求数',b.calls+' → '+t.calls,'相对基线 '+pc(100*(t.calls/b.calls-1)),color(x.calls))+
+ stat('解决题数',b.resolved+' → '+t.resolved,'新增 '+x.gains.length+' 题，丢失 '+x.losses.length+' 题');
+ const max=Math.max(...Object.values(a).map(g=>g.nano));
+ $('arms').innerHTML=codes.map(k=>{
+ const g=a[k],y=f.differences[k];
+ const bar='<div class="bar"><i style="width:'+100*g.input_nano/max+'%"></i><b style="width:'+100*g.output_nano/max+'%"></b></div>';
+ return tr(['<span class="group">'+names[k]+'</span>',bar,usd(g.nano),y?'<b class="'+color(y.saving_pct)+'">'+pc(y.saving_pct,2)+'</b>':'—',g.calls,g.resolved+' / '+g.episodes,(100*g.rate).toFixed(1)+'%',usd(g.per_solve,5),y?y.gains.length+' / '+y.losses.length:'—'])}).join('');
+ const sum=(keys,field)=>keys.reduce((n,k)=>n+a[k][field],0),on=['review','both'],off=['base','tools'];
+ $('review').textContent='开启后，独立查看由 '+sum(off,'separate')+' 次变成 '+sum(on,'separate')+' 次。模型自行合并导出与查看 '+sum(on,'model_combined')+' 次，执行器自动附加完整预览 '+sum(on,'attached')+' 次。';
+ $('tools').textContent='开启后，共提示 '+(a.tools.hint+t.hint)+' 次。rg 缺失报错从 '+(b.rg_missing+a.review.rg_missing)+' 次变成 '+(a.tools.rg_missing+t.rg_missing)+' 次。每次任务只在开始时探测一次。';
+ $('limits').textContent=mode==='first'?'首轮保留所有中断，缺少用量的请求无法计价。各组中断数不均，费用和通过率会同时偏低。':mode==='intact'?'剔除四组中任一组有传输中断的整道题，其余题保留所有失败和空提交。':'只补齐传输中断。到限、空提交和测试失败均保留。区间反映这批题的波动，每题每组只有一次有效运行。';
+ $('account').textContent='全实验合计 '+S.ledger.episodes+' 次运行，已知费用 '+usd(S.ledger.known_nano,9)+'，含中断前已计费的 '+usd(Object.values(S.outlay).reduce((n,r)=>n+r.interrupted_nano,0),9)+'。另有 '+S.ledger.missing+' 个请求无回执。';
+ $('verify').textContent='官方环境判分。llm-router-3 已从测试原始日志独立复核全部 '+D.verified+' 份非空提交。当前范围有 '+rows.filter(r=>r.submitted).length+' 份非空提交。';
+ $('testRows').innerHTML=rows.map(r=>tr([iid(r),names[r.arm],status(r),r.t.FAIL_TO_PASS||'—',r.t.PASS_TO_PASS||'—',r.prompt?(100*r.cached/r.prompt).toFixed(1)+'%':'—',r.calls,usd(r.nano,9)])).join('');
+ pairs();
+}
+function pairs(){
+ const k=$('arm').value,d=S[mode].differences[k],rank=$('sort').value;
+ const group=rows.filter(x=>x.arm==='base').map(b=>{let t=rows.find(x=>x.issue===b.issue&&x.arm===k);return {b,t,c:b.nano-t.nano,d:Number(t.resolved)-Number(b.resolved)}});
+ group.sort((a,z)=>rank==='issue'?iid(a.b).localeCompare(iid(z.b),'en',{numeric:true}):(rank==='result'?z.d-a.d:0)||Math.abs(z.c)-Math.abs(a.c));
+ $('slice').textContent=modes[mode]+'　/　'+names[k]+' 与基线';
+ $('pairSummary').textContent=group.length+' 题中，'+d.cheaper+' 题更便宜，'+d.gains.length+' 题由失败变通过，'+d.losses.length+' 题由通过变失败。配对精确检验 p = '+d.pass_exact_p.toFixed(3)+'。';
+ $('items').innerHTML=group.map(({b,t,c,d})=>tr([iid(b),status(b),status(t),usd(b.nano),usd(t.nano),'<b class="'+color(c)+'">'+(c<0?'−':c>0?'+':'')+usd(Math.abs(c))+'</b>',b.calls+' → '+t.calls,'<span class="pill '+(d>0?'positive':d<0?'negative':'')+'">'+(d>0?'新增':d<0?'丢失':'不变')+'</span>'])).join('');
+}
+document.querySelectorAll('button[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;refresh()});
+$('arm').onchange=$('sort').onchange=pairs;
+refresh();
+</script></body></html>
