@@ -2,8 +2,19 @@ import zipfile
 
 import pytest
 
-from .release import verify_archive
+from .release import exposed_issues, verify_archive
 from training.effort_pilot.prepare import sha
+
+
+def test_exclusion_ids_include_interruptions_and_deduplicate_previous_pilot():
+    pilot = [{"task": "old"}, {"task": "pilot"}]
+    generations = [
+        {"case": {"iid": "train"}, "interruptions": [{"case": {"iid": "interrupted"}}]},
+        {"case": {"iid": "validation"}},
+    ]
+    assert exposed_issues(["old", "previous"], pilot, generations) == [
+        "interrupted", "old", "pilot", "previous", "train", "validation",
+    ]
 
 
 def test_detect_wrong_or_unlisted_release_content(tmp_path):

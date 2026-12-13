@@ -8,7 +8,8 @@ import zipfile
 from training.effort_pilot.prepare import check, read, sha
 from .assessment import assess
 from .bench import verified_benchmark
-from .dataset import load_split
+from .dataset import legacy, load_split
+from .design import plan_at
 from .quality import quality
 from .matrix import TABLE, load_matrix
 
@@ -16,6 +17,19 @@ RESULT_FILES = ("training.json","refit_checks.json","router.json","deltas.json",
                 "example_features.json","validation_predictions.json","decisions.csv","choice_reasons.csv","train.csv","validation.csv",
                 "final_info.json","quality.json","weights/schema.json")
 SOURCE = Path(__file__).resolve().parents[2]
+
+
+EXCLUSIONS = SOURCE/"training/effort_expand/data/exclude_issues.txt"
+
+
+def exposed_issues(previous, pilot, generations):
+    """Known development IDs. Keep interrupted cases, leave unused reserves alone."""
+    issues = set(previous)
+    issues.update(row["task"] for row in pilot)
+    for run in generations:
+        issues.add(run["case"]["iid"])
+        issues.update(event["case"]["iid"] for event in run.get("interruptions", []))
+    return sorted(issues)
 
 
 def members(root):
@@ -34,7 +48,12 @@ def members(root):
         report = assess(root,d,verify=True)
         check(quality(root,primary_only="cohorts" not in report) == read(d/"quality.json"), "Audit mismatch")
         if run == "run_1":
-            samples = [r for split in ("train","validation") for r in load_split(root,split)[0]]
+            splits = [load_split(root, part) for part in ("train", "validation")]
+            generations = [job for _, group in splits for job in group.values()]
+            expected = exposed_issues(plan_at(root)["exclude"], legacy(root), generations)
+            check(EXCLUSIONS.read_text(encoding="utf-8").splitlines() == expected,
+                  "Benchmark exclusion list differs from recorded exposure")
+            samples = [row for rows, _ in splits for row in rows]
             verified_benchmark(read(root/"results/bench.json"), report["new_checkpoints"], samples)
         names.extend("results/"+run+"/"+f for f in RESULT_FILES)
         names.extend("results/"+run+"/weights/"+k+"_"+str(s)+".cbm" for k in ("cost","quality") for s in (17,29,43))
@@ -49,6 +68,7 @@ def members(root):
     load_matrix()
     check(TABLE.read_bytes() == (root/"results/run_1/train.csv").read_bytes(), "Different Git training matrix")
     result[TABLE.relative_to(SOURCE).as_posix()] = TABLE
+    result[EXCLUSIONS.relative_to(SOURCE).as_posix()] = EXCLUSIONS
     for f in ("router.json","deltas.json","example_features.json"):
         folder_path = SOURCE/"training/effort_expand/checkpoint"/f
         check(folder_path.is_file()
