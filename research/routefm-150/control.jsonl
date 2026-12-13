@@ -1,0 +1,15 @@
+{"i": 0, "effort": "low", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 5, "total_tokens": 122}, "finish": "stop", "correct": false}
+{"i": 1, "effort": "low", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 5, "total_tokens": 122}, "finish": "stop", "correct": false}
+{"i": 2, "effort": "low", "error": "URLError"}
+{"i": 4, "effort": "low", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 896, "total_tokens": 1013, "completion_tokens_details": {"reasoning_tokens": 889}}, "finish": "stop", "correct": false}
+{"i": 1, "effort": "medium", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 857, "total_tokens": 974, "completion_tokens_details": {"reasoning_tokens": 850}}, "finish": "stop", "correct": false}
+{"i": 3, "effort": "medium", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 597, "total_tokens": 714, "completion_tokens_details": {"reasoning_tokens": 516}}, "finish": "tool_calls", "correct": false}
+{"i": 2, "effort": "high", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 2678, "total_tokens": 2795, "completion_tokens_details": {"reasoning_tokens": 2671}}, "finish": "stop", "correct": false}
+{"i": 0, "effort": "medium", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 787, "total_tokens": 904, "completion_tokens_details": {"reasoning_tokens": 717}}, "finish": "tool_calls", "correct": false}
+{"i": 3, "effort": "high", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 2934, "total_tokens": 3051, "completion_tokens_details": {"reasoning_tokens": 2927}}, "finish": "stop", "correct": false}
+{"i": 3, "effort": "low", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 554, "total_tokens": 671, "completion_tokens_details": {"reasoning_tokens": 471}}, "finish": "tool_calls", "correct": false}
+{"i": 1, "effort": "high", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 1032, "total_tokens": 1149, "completion_tokens_details": {"reasoning_tokens": 1025}}, "finish": "stop", "correct": false}
+{"i": 2, "effort": "medium", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 469, "total_tokens": 586, "completion_tokens_details": {"reasoning_tokens": 379}}, "finish": "tool_calls", "correct": false}
+{"i": 0, "effort": "high", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 4998, "total_tokens": 5115, "completion_tokens_details": {"reasoning_tokens": 4991}}, "finish": "stop", "correct": false}
+{"i": 4, "effort": "medium", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 1199, "total_tokens": 1316, "completion_tokens_details": {"reasoning_tokens": 1192}}, "finish": "stop", "correct": true}
+{"i": 4, "effort": "high", "model": "gpt-6-luna", "usage": {"prompt_tokens": 117, "completion_tokens": 1970, "total_tokens": 2087, "completion_tokens_details": {"reasoning_tokens": 1963}}, "finish": "stop", "correct": true}
