@@ -2,19 +2,44 @@
 import getpass, http.server, json, threading, time, secrets, subprocess, random
 from pathlib import Path
 from urllib.error import HTTPError
-from probe import request, MODEL, ARMS
+import http.client, queue
+from urllib.parse import urlsplit
+from probe import MODEL, ARMS, URL
 from hashlib import sha256
 
 root = Path(__file__).resolve().parent
 work = root/"local"
 work.mkdir(exist_ok=True)
-PORT = 28471
+PORT = 28475
 cases = json.loads((root/"cases.json").read_bytes())
 sessions = {sha256(f"routefm150-v1/{a}/{c['issue']}".encode()).hexdigest()[:32]: (a,c['issue'])
             for c in cases for a in ARMS}
 lock = threading.Lock()
 slots = threading.BoundedSemaphore(5)
 next_request = 0.0
+endpoint = urlsplit(URL)
+connections = queue.LifoQueue()
+
+
+def request(key, data):
+    try:
+        conn = connections.get_nowait()
+    except queue.Empty:
+        conn = http.client.HTTPSConnection(endpoint.hostname, timeout=150)
+    try:
+        conn.request("POST", endpoint.path, json.dumps(data), {
+            "Authorization": "Bearer "+key, "Content-Type": "application/json"})
+        reply = conn.getresponse()
+        content = reply.read()
+        if reply.status != 200:
+            raise HTTPError(URL,reply.status,reply.reason,reply.headers,None)
+        result = json.loads(content)
+    except Exception:
+        conn.close()
+        raise
+    if not reply.will_close:
+        connections.put(conn)
+    return result
 
 
 def pace():
@@ -89,23 +114,23 @@ if __name__=="__main__":
     server = http.server.ThreadingHTTPServer(("127.0.0.1",PORT),Handler)
     server.timeout=1
     def tunnel(host):
-        while not (work/"stop").exists():
+        while not (work/"stop-persistent").exists():
             cmd = ["ssh","-o","BatchMode=yes","-o","ExitOnForwardFailure=yes",
                    "-o","ServerAliveInterval=15","-o","ServerAliveCountMax=3",
                    "-R",f"127.0.0.1:{PORT}:127.0.0.1:{PORT}",
-                   "-R","127.0.0.1:28473:127.0.0.1:28472",host,
-                   "cd /root/workspace/routefm150-v1 && umask 077 && cat > .transport.tmp && mv .transport.tmp .transport && sleep 43200"]
+                   "-R","127.0.0.1:28476:127.0.0.1:28472",host,
+                   "cd /root/workspace/routefm150-v1 && umask 077 && cat > .persistent.tmp && mv .persistent.tmp .persistent && sleep 43200"]
             proc = subprocess.Popen(cmd,stdin=subprocess.PIPE)
             proc.stdin.write(secret.encode())
             proc.stdin.close()
             while proc.poll() is None:
-                if (work/"stop").exists():
+                if (work/"stop-persistent").exists():
                     proc.terminate()
                     return
                 time.sleep(2)
             time.sleep(5)
     for host in sorted(set(c["host"] for c in cases)):
         threading.Thread(target=tunnel,args=(host,),daemon=True).start()
-    while not (work/"stop").exists():
+    while not (work/"stop-persistent").exists():
         server.handle_request()
     time.sleep(3)

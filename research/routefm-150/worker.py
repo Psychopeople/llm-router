@@ -7,7 +7,7 @@ from types import SimpleNamespace
 home=Path.cwd()
 sys.path[:0]=[str(home/'code'),str(home)]
 os.umask(0o077)
-port=28471
+port=28475
 arms=['low','medium','high']
 def read(p):return json.loads(Path(p).read_bytes())
 cases=read('cases.json')
@@ -39,7 +39,7 @@ def fixed_model(plan,directory,port):
     a=directory.parent.name
     cfg=ex.official()['model']
     cfg['model_name']=a
-    cfg['model_kwargs'].update(api_base=f'http://127.0.0.1:{port}/v1',api_key=Path('.transport').read_text().strip(),
+    cfg['model_kwargs'].update(api_base=f'http://127.0.0.1:{port}/v1',api_key=Path('.persistent').read_text().strip(),
                     custom_llm_provider='openai',max_completion_tokens=16384,timeout=430,num_retries=0)
     # The relay omits cache billing details. Compare all arms at the same flat reference price.
     profile=worker_profile(plan,a).model_copy(update=dict(cache_write_per_1m=None,

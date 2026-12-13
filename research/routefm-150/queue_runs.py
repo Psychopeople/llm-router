@@ -19,7 +19,7 @@ def get(c):
         return True
     if c["image"] or shutil.disk_usage(".").free<2400*1024**2:
         return False
-    refs = ["127.0.0.1:"+port+"/"+name for port in ("28472","28473")]
+    refs = ["127.0.0.1:"+port+"/"+name for port in ("28472","28476")]
     if not docker_id(refs[0]):
         with open("logs/"+t+".pull","ab") as log:
             for n in range(3):

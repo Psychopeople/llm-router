@@ -18,7 +18,7 @@ def remote(i):
         command="tar xzf - && sha256sum worker.py queue_runs.py"
     elif stage in ('profile','test'):
         command=f"""set -e
-test -s .transport
+test -s .persistent
 test -s queue_runs.py
 if test -e pause; then mv pause logs/pause-$(date +%s); fi
 nohup python3 -Bu queue_runs.py {host} {stage} </dev/null >>logs/queue_run 2>&1 &
