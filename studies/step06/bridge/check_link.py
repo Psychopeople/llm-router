@@ -77,6 +77,9 @@ def worker(home, port):
             assert [r["recommended_effort"] for r in rows] == ["low","medium","high"]
             assert [r["upstream_effort"] for r in rows] == expected
             assert rows[-1]["previous_effort"] == "low" and result["total_tokens"] == 360
+            assert rows[1]["switch_requested"] == (not constraint) and not rows[1]["switched"]
+            assert rows[2]["switched"] == (not constraint)
+            assert rows[2]["cache_before"] == rows[2]["cache_after"] == dict(read=40, write=50)
             assert result["status"] == "Submitted" and result["model_calls"] == 3
             print("PASS mock gateway link", group_name, expected, result["cost"])
 

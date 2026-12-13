@@ -102,6 +102,18 @@ def main():
             session = f"{i+50:032x}"
             assert send(i, mode, 1, 1)["baseline_effort"] == mode
         assert len(payloads) == 9
+    # The cache update flag belongs to the deployment. Recheck a switch without it.
+    for profile in config["profiles"]:
+        profile["use_configuration_update"] = False
+    path.write_text(yaml.safe_dump(config))
+    session = "f"*32
+    messages = messages[:2]
+    with TestClient(instrument(path, root, "off", transport=httpx.MockTransport(respond))) as client:
+        send(10, "medium", 1, 1)
+        messages.append({"role":"user", "content":"again"})
+        off = send(11, "high", 2, 1, (10, 1, 1, "observation"))
+        assert off["baseline_effort"] == "high" and off["updates"] == []
+        assert len(payloads) == 11
     print("PASS gateway: forced profiles, auto, history replay, usage, isolation and incomplete/error commits")
 
 

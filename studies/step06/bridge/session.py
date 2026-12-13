@@ -135,10 +135,11 @@ class Session:
         price = receipt.get("estimated_cost_usd")
         after = dict(read=usage["cached_tokens"], write=usage["cache_write_tokens"])
         before = dict(read=self.cache["last_read"], write=self.cache["last_write"])
-        switched = self.previous is not None and gateway is not None and gateway != self.previous
+        changed = self.previous is not None and gateway is not None and gateway != self.previous
         event = dict(decision, recommended_effort=(decision["decision"] or {}).get("effort",
                          receipt.get("recommended_profile")), gateway_effort=gateway, upstream_effort=wire,
-                     previous_effort=self.previous, switched=switched, cache_before=before, cache_after=after,
+                     previous_effort=self.previous, switch_requested=changed,
+                     switched=changed and status == "completed", cache_before=before, cache_after=after,
                      gateway_reason=receipt.get("reason"), status=status, receipt=receipt, usage=usage, cost=price,
                      outcome=attempt["outcome"], finish=attempt.get("finish"),
                      error_class=attempt.get("error_class"), response=response)
