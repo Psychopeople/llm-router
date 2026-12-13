@@ -1,0 +1,179 @@
+{
+  "independently_parsed": 144,
+  "extra_evaluations": 17,
+  "repeats": [
+    {
+      "host": "llm-router-1",
+      "issue": "django__django-12965",
+      "arm": "base",
+      "patch": "aa58e3c4a07ab141346f46e1ca91d33a0b3004b16700b69ae07817dab44da9d1",
+      "extra": 1,
+      "script": "3bb118831e237ecf95a8282524728b21da6512270f9bca39d3cd685e44d37bfb",
+      "report": "43e8e097d5b429649ad9f22da1cd5149f2ad169e738fc10d6a04cc7c15eecf26"
+    },
+    {
+      "host": "llm-router-1",
+      "issue": "django__django-13279",
+      "arm": "base",
+      "patch": "1e8d9b09894781bb24c80ef188ec678e03281852abdab74aa4bcd68514280895",
+      "extra": 1,
+      "script": "866a6b03fab379a077e860eb8254a57f6e20caf611bd06fad638ed5f9b5d405b",
+      "report": "2dacbf585d068de1c7a7d41adf24143dda07ea08e49a62b7f852b8ded105ed20"
+    },
+    {
+      "host": "llm-router-1",
+      "issue": "django__django-13820",
+      "arm": "base",
+      "patch": "98ebe7aa12b06434be47d4863840f9fafefba70db5ec3ffbe095f5cd3bd0a8b7",
+      "extra": 1,
+      "script": "4d052c12bbb9c5fd08f13fd852195ada4ffc7b1a74429b6081662931b9bd5153",
+      "report": "ba167d50bba7dcc9ac8b9476d987a06beb96566a7cf0df9a1aae6e3623976786"
+    },
+    {
+      "host": "llm-router-1",
+      "issue": "django__django-13279",
+      "arm": "both",
+      "patch": "925d87a573f061036ceee40bc9503fd47d34672ebc2fe84c7485e94e5cc9eebb",
+      "extra": 1,
+      "script": "866a6b03fab379a077e860eb8254a57f6e20caf611bd06fad638ed5f9b5d405b",
+      "report": "2dacbf585d068de1c7a7d41adf24143dda07ea08e49a62b7f852b8ded105ed20"
+    },
+    {
+      "host": "llm-router-1",
+      "issue": "django__django-13820",
+      "arm": "both",
+      "patch": "5451fd135dd8865bdf7bfc3a4e7df8c5579a0218c25ccb56096a974f28129e18",
+      "extra": 1,
+      "script": "4d052c12bbb9c5fd08f13fd852195ada4ffc7b1a74429b6081662931b9bd5153",
+      "report": "ba167d50bba7dcc9ac8b9476d987a06beb96566a7cf0df9a1aae6e3623976786"
+    },
+    {
+      "host": "llm-router-1",
+      "issue": "django__django-12965",
+      "arm": "both",
+      "patch": "11836185f0a4cbff7058f919fa5e059f571dc18a57dc0f438838a2d0721b9ee5",
+      "extra": 1,
+      "script": "3bb118831e237ecf95a8282524728b21da6512270f9bca39d3cd685e44d37bfb",
+      "report": "ff21abe58adfc5113f481a7db0eb1e251d0c401fc1cc9eeada113d107e3954e3"
+    },
+    {
+      "host": "llm-router-1",
+      "issue": "django__django-13279",
+      "arm": "review",
+      "patch": "c828939aa9edb84c8ce5f3abb6622e8dd480193c7afaabd9e2617565f7fb97e1",
+      "extra": 1,
+      "script": "866a6b03fab379a077e860eb8254a57f6e20caf611bd06fad638ed5f9b5d405b",
+      "report": "2dacbf585d068de1c7a7d41adf24143dda07ea08e49a62b7f852b8ded105ed20"
+    },
+    {
+      "host": "llm-router-1",
+      "issue": "django__django-12965",
+      "arm": "review",
+      "patch": "9362f28260a46957ae44dc4076aa2f918e46aa2bd2a507345e458ad25d75b684",
+      "extra": 1,
+      "script": "3bb118831e237ecf95a8282524728b21da6512270f9bca39d3cd685e44d37bfb",
+      "report": "ff21abe58adfc5113f481a7db0eb1e251d0c401fc1cc9eeada113d107e3954e3"
+    },
+    {
+      "host": "llm-router-1",
+      "issue": "django__django-13279",
+      "arm": "tools",
+      "patch": "431dff4d13004f575937bbe1126f0bc392437a3e9b45343adc349f6685f30460",
+      "extra": 1,
+      "script": "866a6b03fab379a077e860eb8254a57f6e20caf611bd06fad638ed5f9b5d405b",
+      "report": "2dacbf585d068de1c7a7d41adf24143dda07ea08e49a62b7f852b8ded105ed20"
+    },
+    {
+      "host": "llm-router-1",
+      "issue": "django__django-12965",
+      "arm": "tools",
+      "patch": "9362f28260a46957ae44dc4076aa2f918e46aa2bd2a507345e458ad25d75b684",
+      "extra": 1,
+      "script": "3bb118831e237ecf95a8282524728b21da6512270f9bca39d3cd685e44d37bfb",
+      "report": "ff21abe58adfc5113f481a7db0eb1e251d0c401fc1cc9eeada113d107e3954e3"
+    },
+    {
+      "host": "llm-router-2",
+      "issue": "sympy__sympy-16450",
+      "arm": "base",
+      "patch": "54b3c23885468af3fe650acc248d99d6ac27e197263a635c9c92ae2cec4f38d3",
+      "extra": 1,
+      "script": "5d153a00e3015b997ea673a197be66a1f5acbad3f164e88a5517dc45cd5c2fab",
+      "report": "9a7203fd5aa228787a5611d501f5259980e5e1e6fb6736092265189d5b507683"
+    },
+    {
+      "host": "llm-router-2",
+      "issue": "sympy__sympy-16450",
+      "arm": "both",
+      "patch": "68d0ee72ddbd60ca5d71a6d7b877e0c81b1c918fe3598f1c070b9e0fdb3c9bb2",
+      "extra": 1,
+      "script": "5d153a00e3015b997ea673a197be66a1f5acbad3f164e88a5517dc45cd5c2fab",
+      "report": "9a7203fd5aa228787a5611d501f5259980e5e1e6fb6736092265189d5b507683"
+    },
+    {
+      "host": "llm-router-2",
+      "issue": "sympy__sympy-16450",
+      "arm": "review",
+      "patch": "331be421ab6fcf90f6e6004d554bd7f47c0e6dc0c5c115e22f509359ab68733f",
+      "extra": 1,
+      "script": "5d153a00e3015b997ea673a197be66a1f5acbad3f164e88a5517dc45cd5c2fab",
+      "report": "9a7203fd5aa228787a5611d501f5259980e5e1e6fb6736092265189d5b507683"
+    },
+    {
+      "host": "llm-router-2",
+      "issue": "sympy__sympy-16450",
+      "arm": "tools",
+      "patch": "928b01ca6ac1af3869bc0f46b1566de00af41201e6faf03ae11cd00ec5ee0dcf",
+      "extra": 1,
+      "script": "5d153a00e3015b997ea673a197be66a1f5acbad3f164e88a5517dc45cd5c2fab",
+      "report": "9a7203fd5aa228787a5611d501f5259980e5e1e6fb6736092265189d5b507683"
+    },
+    {
+      "host": "llm-router-4",
+      "issue": "django__django-15278",
+      "arm": "base",
+      "patch": "e9a9ee4deb4c293136b3573e045c58643666af5c891abb5bb4ceecba5f8510c3",
+      "extra": 1,
+      "script": "e386261990f981e5f712e9c6bd97da71da7a96d4e50843e7740a36bb6085c5d1",
+      "report": "3e303ac2ecc771133cd3395b3e4ff425cc3d5c0bc84d3c10155cb6a298fe79ad"
+    },
+    {
+      "host": "llm-router-4",
+      "issue": "django__django-15278",
+      "arm": "review",
+      "patch": "e9a9ee4deb4c293136b3573e045c58643666af5c891abb5bb4ceecba5f8510c3",
+      "extra": 1,
+      "script": "e386261990f981e5f712e9c6bd97da71da7a96d4e50843e7740a36bb6085c5d1",
+      "report": "3e303ac2ecc771133cd3395b3e4ff425cc3d5c0bc84d3c10155cb6a298fe79ad"
+    },
+    {
+      "host": "llm-router-4",
+      "issue": "django__django-15278",
+      "arm": "tools",
+      "patch": "014ec56c47fba2eb0e061359c8866bee4fa4e9ca53026cc783cdcbb9c5952912",
+      "extra": 1,
+      "script": "e386261990f981e5f712e9c6bd97da71da7a96d4e50843e7740a36bb6085c5d1",
+      "report": "3e303ac2ecc771133cd3395b3e4ff425cc3d5c0bc84d3c10155cb6a298fe79ad"
+    }
+  ],
+  "certificate_error": {
+    "psf__requests-1766": [
+      "base",
+      "both",
+      "review",
+      "tools"
+    ],
+    "psf__requests-1921": [
+      "base",
+      "both",
+      "review",
+      "tools"
+    ],
+    "psf__requests-2317": [
+      "base",
+      "both",
+      "review",
+      "tools"
+    ]
+  }
+}

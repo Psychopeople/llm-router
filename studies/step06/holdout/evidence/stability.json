@@ -1,0 +1,322 @@
+{
+  "shift_interval": {
+    "review": {
+      "saving_pp": [
+        -39.189853046133685,
+        9.061425036130755
+      ],
+      "pass_pp": [
+        -22.22222222222222,
+        16.666666666666664
+      ]
+    },
+    "tools": {
+      "saving_pp": [
+        -40.48471067735178,
+        8.026998459467048
+      ],
+      "pass_pp": [
+        -19.444444444444446,
+        8.333333333333334
+      ]
+    },
+    "both": {
+      "saving_pp": [
+        -53.28218591154684,
+        -6.784545292858667
+      ],
+      "pass_pp": [
+        -19.444444444444446,
+        27.77777777777778
+      ]
+    }
+  },
+  "holdout": {
+    "django": {
+      "base": {
+        "n": 16,
+        "pass_count": 13,
+        "cost": 57560095,
+        "calls": 236,
+        "saving_pct": 0.0
+      },
+      "review": {
+        "n": 16,
+        "pass_count": 12,
+        "cost": 60248630,
+        "calls": 226,
+        "saving_pct": -4.67083141541027
+      },
+      "tools": {
+        "n": 16,
+        "pass_count": 14,
+        "cost": 54641235,
+        "calls": 218,
+        "saving_pct": 5.070978426981398
+      },
+      "both": {
+        "n": 16,
+        "pass_count": 13,
+        "cost": 58805300,
+        "calls": 215,
+        "saving_pct": -2.163312968819797
+      }
+    },
+    "matplotlib": {
+      "base": {
+        "n": 8,
+        "pass_count": 6,
+        "cost": 21703275,
+        "calls": 92,
+        "saving_pct": 0.0
+      },
+      "review": {
+        "n": 8,
+        "pass_count": 7,
+        "cost": 19336910,
+        "calls": 83,
+        "saving_pct": 10.90326229566736
+      },
+      "tools": {
+        "n": 8,
+        "pass_count": 7,
+        "cost": 22429645,
+        "calls": 92,
+        "saving_pct": -3.346822080999301
+      },
+      "both": {
+        "n": 8,
+        "pass_count": 7,
+        "cost": 16466180,
+        "calls": 63,
+        "saving_pct": 24.130436535499822
+      }
+    },
+    "psf": {
+      "base": {
+        "n": 4,
+        "pass_count": 0,
+        "cost": 9978430,
+        "calls": 45,
+        "saving_pct": 0.0
+      },
+      "review": {
+        "n": 4,
+        "pass_count": 1,
+        "cost": 9880315,
+        "calls": 46,
+        "saving_pct": 0.9832709153644426
+      },
+      "tools": {
+        "n": 4,
+        "pass_count": 0,
+        "cost": 8550125,
+        "calls": 39,
+        "saving_pct": 14.313925136519467
+      },
+      "both": {
+        "n": 4,
+        "pass_count": 1,
+        "cost": 8833025,
+        "calls": 39,
+        "saving_pct": 11.478809792722899
+      }
+    },
+    "sympy": {
+      "base": {
+        "n": 8,
+        "pass_count": 6,
+        "cost": 19779360,
+        "calls": 88,
+        "saving_pct": 0.0
+      },
+      "review": {
+        "n": 8,
+        "pass_count": 4,
+        "cost": 15973775,
+        "calls": 76,
+        "saving_pct": 19.24018269549672
+      },
+      "tools": {
+        "n": 8,
+        "pass_count": 4,
+        "cost": 22399315,
+        "calls": 94,
+        "saving_pct": -13.24590381084121
+      },
+      "both": {
+        "n": 8,
+        "pass_count": 5,
+        "cost": 21815820,
+        "calls": 79,
+        "saving_pct": -10.295884194432992
+      }
+    }
+  },
+  "previous": {
+    "astropy": {
+      "base": {
+        "n": 9,
+        "pass_count": 8,
+        "cost": 26396040,
+        "calls": 100,
+        "saving_pct": 0.0
+      },
+      "review": {
+        "n": 9,
+        "pass_count": 7,
+        "cost": 20849790,
+        "calls": 84,
+        "saving_pct": 21.011674478444498
+      },
+      "tools": {
+        "n": 9,
+        "pass_count": 8,
+        "cost": 26148825,
+        "calls": 91,
+        "saving_pct": 0.9365609386862594
+      },
+      "both": {
+        "n": 9,
+        "pass_count": 7,
+        "cost": 24938590,
+        "calls": 79,
+        "saving_pct": 5.521472160217977
+      }
+    },
+    "sphinx-doc": {
+      "base": {
+        "n": 9,
+        "pass_count": 4,
+        "cost": 71409565,
+        "calls": 188,
+        "saving_pct": 0.0
+      },
+      "review": {
+        "n": 9,
+        "pass_count": 5,
+        "cost": 59642515,
+        "calls": 154,
+        "saving_pct": 16.478254698792803
+      },
+      "tools": {
+        "n": 9,
+        "pass_count": 5,
+        "cost": 55434275,
+        "calls": 152,
+        "saving_pct": 22.371358794861727
+      },
+      "both": {
+        "n": 9,
+        "pass_count": 5,
+        "cost": 40560070,
+        "calls": 118,
+        "saving_pct": 43.20078829775815
+      }
+    }
+  },
+  "sensitivity": {
+    "review": {
+      "without_repo": {
+        "django": {
+          "issues": 20,
+          "saving_pct": 12.184094907480059,
+          "pass_diff": 0
+        },
+        "matplotlib": {
+          "issues": 28,
+          "saving_pct": 1.3916564745011906,
+          "pass_diff": -2
+        },
+        "psf": {
+          "issues": 32,
+          "saving_pct": 3.51708298024499,
+          "pass_diff": -2
+        },
+        "sympy": {
+          "issues": 28,
+          "saving_pct": -0.25106508385084325,
+          "pass_diff": 1
+        }
+      },
+      "without_top_two": {
+        "issues": 34,
+        "saving_pct": -3.4754413946439966,
+        "pass_diff": 0
+      },
+      "top_two": [
+        "django__django-13346",
+        "django__django-15098"
+      ],
+      "median_pct": 6.227672903475934
+    },
+    "tools": {
+      "without_repo": {
+        "django": {
+          "issues": 20,
+          "saving_pct": -3.7271284610996602,
+          "pass_diff": -1
+        },
+        "matplotlib": {
+          "issues": 28,
+          "saving_pct": 1.9780712737144324,
+          "pass_diff": -1
+        },
+        "psf": {
+          "issues": 32,
+          "saving_pct": -0.4315965442390324,
+          "pass_diff": 0
+        },
+        "sympy": {
+          "issues": 28,
+          "saving_pct": 4.057285935514521,
+          "pass_diff": 2
+        }
+      },
+      "without_top_two": {
+        "issues": 34,
+        "saving_pct": -3.579946888129637,
+        "pass_diff": 0
+      },
+      "top_two": [
+        "django__django-13346",
+        "django__django-15098"
+      ],
+      "median_pct": 4.987843049713336
+    },
+    "both": {
+      "without_repo": {
+        "django": {
+          "issues": 20,
+          "saving_pct": 8.445297430202814,
+          "pass_diff": 1
+        },
+        "matplotlib": {
+          "issues": 28,
+          "saving_pct": -2.446532002006241,
+          "pass_diff": 0
+        },
+        "psf": {
+          "issues": 32,
+          "saving_pct": 1.9743296655897913,
+          "pass_diff": 0
+        },
+        "sympy": {
+          "issues": 28,
+          "saving_pct": 5.756601726993404,
+          "pass_diff": 2
+        }
+      },
+      "without_top_two": {
+        "issues": 34,
+        "saving_pct": -1.7658278279154116,
+        "pass_diff": 1
+      },
+      "top_two": [
+        "django__django-15098",
+        "django__django-13346"
+      ],
+      "median_pct": 21.030876594284038
+    }
+  }
+}
