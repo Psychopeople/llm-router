@@ -36,8 +36,8 @@ def table(rows):
 
 
 def total(rows):
-    keys = ["resolved", "submitted", "nano", "unknown", "calls", "reads", "read_nano", "exports", "attached",
-            "fallback", "equals_final", "hint", "rg_missing", "rg_only", "timeout", "low", "medium", "high",
+    keys = ["resolved", "submitted", "nano", "unknown", "transport", "format_errors", "format_nano", "calls", "reads", "read_nano", "exports", "attached",
+            "fallback", "equals_final", "hint", "visible_final", "combined_final", "rg_only_nano", "rg_missing", "rg_only", "timeout", "low", "medium", "high",
             "probe_ms", "preview_ms", "seconds", "model_combined", "separate", "separate_nano", "after_attach", "output", "reasoning", "prompt", "cached", "writes", "extended"]
     counts = {k: sum(x.get(k, 0) for x in rows) for k in keys}
     counts.update(episodes=len(rows), rate=counts["resolved"]/len(rows),

@@ -20,14 +20,14 @@ def fingerprint(p):
     return sha256(p.read_bytes()).hexdigest()
 
 
-def score(home, arm, iid, patch):
+def score(home, arm, iid, patch, logs=None):
     item = read(home/"scores"/arm/(iid+".json"))
     require(item["issue"] == iid and item["arm"] == arm and item["patch_sha256"] == digest(patch),
             "Prediction differs from grade")
     if not patch.strip():
         require(item["outcome"] == "empty" and not item["resolved"] and not item["grade_id"], "Empty patch score")
         return False
-    log = home/"evaluation"/"logs"/"run_evaluation"/item["grade_id"]/arm/iid
+    log = (logs or home)/"evaluation"/"logs"/"run_evaluation"/item["grade_id"]/arm/iid
     require(fingerprint(log/"patch.diff") == item["patch_sha256"] and fingerprint(log/"test_output.txt") == item["output"]
             and fingerprint(log/"eval.sh") == item["script"], "Report attachment mismatch")
     grade = read(log/"report.json")[iid]
@@ -70,7 +70,14 @@ def verify_task(manifest, arm, opts, messages):
     return digest(actual.split("</pr_description>")[0])
 
 
-def receipts(home, manifest, case, arm, routes):
+def lost_reply(attempt, step, messages, patch):
+    return (attempt["outcome"] == "error" and attempt.get("http_status") == 500
+            and attempt.get("error_class") == "InternalServerError" and not attempt.get("usage")
+            and attempt.get("estimate") is None and not patch and "RemoteProtocolError" in str(messages[-1])
+            and step["outcome"] == "error" and not step["changed"] and step["version"] == step["previous_version"])
+
+
+def receipts(home, manifest, case, arm, routes, *, logs=None):
     iid = case["issue"]
     folder = home/"runs"/arm/iid
     out = read(folder/"result.json")
@@ -79,16 +86,21 @@ def receipts(home, manifest, case, arm, routes):
     session = digest(f'{manifest["run_id"]}-{arm}/{GROUP}/{iid}')[:32]
     require(read(folder/"environment.json") == case["environment"] and pred["instance_id"] == iid
             and out["patch_sha256"] == digest(patch) and out["session"] == session, "Wrong session, image or patch")
-    resolved = score(home, arm, iid, patch)
+    resolved = score(home, arm, iid, patch, logs)
     opts = read(folder/"options.json")
     traj = folder/(iid+".traj.json")
     messages = read(traj)["messages"]
     task = verify_task(manifest, arm, opts, messages)
     attempts = lines(folder/"attempts.jsonl")
-    actions = index(lines(folder/"actions.jsonl"))
+    actions = index(lines(folder/"actions.jsonl")) if (folder/"actions.jsonl").exists() else {}
     steps = lines(folder/"progress.jsonl")
     good = [a for a in attempts if a["outcome"] != "format_error"]
-    accepted = iter(describe(folder, traj, good, patch, validate_observation=True)["items"])
+    if not (folder/"actions.jsonl").exists():
+        require(len(attempts) == len(steps) == 1 and lost_reply(attempts[0], steps[0], messages, patch),
+                "Missing action ledger")
+        accepted = iter([dict(action="request_error")])
+    else:
+        accepted = iter(describe(folder, traj, good, patch, validate_observation=True)["items"])
     rejected = {m["extra"]["calibration_id"] for m in messages if m.get("extra", {}).get("interrupt_type") == "FormatError"}
     require(rejected == {a["calibration_id"] for a in attempts if a["outcome"] == "format_error"}, "Missing retry")
     seen = [dict(action="format_error") if a["calibration_id"] in rejected else next(accepted) for a in attempts]
@@ -106,12 +118,21 @@ def receipts(home, manifest, case, arm, routes):
     records = []
     for a, step, obs in zip(attempts, steps, seen, strict=True):
         key = a["calibration_id"]
-        r = routes.pop(key)
-        require(a["session"] == r["session_id"] == step["session"] == session
-                and step["calibration_id"] == key and r["step_index"] == step["step"] == a["step"]
-                and r["attempt_index"] == step["attempt"] == a["attempt"]
+        r = routes.pop(key, None)
+        require(a["session"] == step["session"] == session and step["calibration_id"] == key
+                and step["step"] == a["step"] and step["attempt"] == a["attempt"]
                 and step["previous_version"] == version, "Mismatched progress or attempts")
         version = step["version"]
+        if r is None:
+            require(a is attempts[-1] and key not in actions and out["status"] == "InternalServerError"
+                    and lost_reply(a, step, messages, patch), "Missing receipt without a transport failure")
+            counters.update(calls=1, unknown=1, transport=1)
+            records.append(dict(arm=arm, issue=iid, request=digest(key), step=a["step"], attempt=a["attempt"],
+                                effort=None, status=500, progress=None, action="request_error", detail="transport",
+                                changed=False, review=None, rg_missing=None, timeout=None, nano=None))
+            continue
+        require(r["session_id"] == session and r["step_index"] == a["step"]
+                and r["attempt_index"] == a["attempt"], "Mismatched receipt")
         require(r["experiment_tag"] == GROUP and r["upstream_model"] == manifest["model"]
                 and r["progress_policy"]["version"] == "v2" and r["progress_policy"]["mode"] == "active"
                 and r["target_effort"] in ("low", "medium", "high")
@@ -157,6 +178,13 @@ def receipts(home, manifest, case, arm, routes):
         for flag in ("rg_missing", "rg_only", "timeout"):
             if obs.get(flag):
                 counters[flag] += 1
+        content = tools.get(ids.get(key), {}).get("content", "")
+        visible = bool(patch and not obs.get("submitted") and patch in content)
+        if visible:
+            counters["visible_final"] = 1
+            counters["combined_final"] |= int(detail == "combined")
+        if obs.get("rg_only"):
+            counters["rg_only_nano"] += bill["nano"]
         info = shown.pop(key, {})
         if info:
             require(tag == "export" and obs["success"], "Review without export")
@@ -169,7 +197,7 @@ def receipts(home, manifest, case, arm, routes):
                 counters["equals_final"] += int(info["digest"] == digest(patch))
         records.append(dict(arm=arm, issue=iid, request=digest(key), step=a["step"], attempt=a["attempt"],
                             effort=r["target_effort"], status=r["status_code"], progress=r["progress_status"],
-                            action=tag, detail=detail, changed=step["changed"], review=info.get("outcome"),
+                            action=tag, detail=detail, visible_final=visible, changed=step["changed"], review=info.get("outcome"),
                             rg_missing=obs.get("rg_missing"), timeout=obs.get("timeout"), **bill))
     require(not shown and not actions and counters["calls"] == out["model_calls"]
             and counters["nano"] == nano(out["cost"]), "Unbalanced ledger")
@@ -177,19 +205,24 @@ def receipts(home, manifest, case, arm, routes):
                submitted=bool(patch.strip()), patch=digest(patch), seconds=out["duration_s"],
                hint=bool(opts.get("hint")), problem=task, probe_ms=opts.get("probe", {}).get("elapsed_ms", 0),
                preview_ms=round(sum(x["elapsed_ms"] for x in previews), 3))
-    for k in FIELDS + ("calls", "unknown", "reads", "read_nano", "separate", "separate_nano", "after_attach",
+    for k in FIELDS + ("calls", "unknown", "transport", "reads", "read_nano", "separate", "separate_nano", "after_attach",
                        "model_combined", "format_errors", "format_nano", "exports", "attached", "fallback", "equals_final",
-                       "rg_missing", "rg_only", "timeout", "low", "medium", "high"):
+                       "visible_final", "combined_final", "rg_only_nano", "rg_missing", "rg_only", "timeout", "low", "medium", "high"):
         row[k] = counters[k]
     return row, records
 
 
-def collect(home, *, partial=False):
+def settings(home):
     manifest = read(home/"manifest.json")
     spec = read_plan(REF)
     require(manifest["config_sha256"] == CONFIG and manifest["public_targets"] == {}
             and manifest["model"] == spec["model"] and manifest["limits"] == spec["limits"]
             and manifest["output_limit"] == spec["output_limit"], "Different baseline")
+    return manifest, spec
+
+
+def collect(home, *, partial=False):
+    manifest, spec = settings(home)
     routes = index(lines(home/"routing.jsonl"))
     data, events = [], []
     for c in spec["cases"]:
