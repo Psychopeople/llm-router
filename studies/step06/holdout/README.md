@@ -1,5 +1,7 @@
 # Step 06　36 道新题的四组复验
 
+> 本页历史实验使用 `legacy`。新实验在网关生成清单时选择 [提示词版本](../live/PROMPTS.md)，所有节点沿用该清单。
+
 [本轮结果](RESULTS.md) · [原 18 题开发集](../live/RESULTS.md) · [冻结分组](allocation.json) · [题库元数据](population.csv) · [核算表](evidence/)
 
 ## 要验证什么

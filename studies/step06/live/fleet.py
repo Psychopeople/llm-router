@@ -10,10 +10,12 @@ import time
 from types import SimpleNamespace
 
 if __package__:
+    from . import prompting
     from .experiment import check, read, require, save, verify_image, worker
     from .design import GROUP
 else:
     from experiment import check, read, require, save, verify_image, worker
+    from live import prompting
     from live.design import GROUP
 
 
@@ -32,7 +34,8 @@ def serve(home, spec, port):
 
     plan, cfg = plan_for(home.name, mode="effort", strategies=[GROUP], progress_version="v2",
                          cases={c["issue"]: c["target"] for c in spec["cases"]})
-    require(plan == read(home/"manifest.json"), "Different gateway parameters")
+    manifest = read(home/"manifest.json")
+    require(prompting.configure(plan, prompting.validate(manifest)) == manifest, "Different gateway parameters")
     log = home/"fleet"
     log.mkdir(exist_ok=True)
     settings = log/"settings.yaml"

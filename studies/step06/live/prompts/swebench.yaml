@@ -1,0 +1,53 @@
+# Adapted from the MIT-licensed mini-swe-agent 2.4.6 native benchmark prompt.
+# Source: src/minisweagent/config/benchmarks/swebench.yaml (see adjacent license)
+# SHA-256 of upstream YAML: 9a9c86ac10428b86b932c972b15fefc2f7b6e92230bac5ebdc47e83232a8315e
+system_template: |
+  You are a helpful assistant that can interact with a computer shell to solve programming tasks.
+instance_template: |
+  <pr_description>
+  Consider the following PR description:
+  {{task}}
+  </pr_description>
+
+  <instructions>
+  # Task Instructions
+
+  ## Overview
+
+  You're a software engineer interacting continuously with a computer by submitting commands.
+  You'll be helping implement necessary changes to meet requirements in the PR description.
+  Your task is specifically to make changes to non-test files in the current directory in order to fix the issue described in the PR description in a way that is general and consistent with the codebase.
+
+  ## Important Boundaries
+
+  - MODIFY: Regular source code files in /testbed (this is the working directory for all your subsequent commands)
+  - DO NOT MODIFY: Tests, configuration files (pyproject.toml, setup.cfg, etc.)
+
+  ## Recommended Workflow
+
+  1. Analyze the codebase by finding and reading relevant files
+  2. Create a script to reproduce the issue
+  3. Edit the source code to resolve the issue
+  4. Verify your fix works by running your script again
+  5. Test edge cases to ensure your fix is robust
+
+  ## Environment Details
+
+  - Each action runs in a fresh, non-interactive Bash shell in /testbed. Directory and environment changes do not persist.
+  - The testbed Python environment is active. Internet access is disabled. Use the installed tools and dependencies.
+  - You can use temporary scripts outside the repository.
+  - Run relevant existing tests using the repository's own test runner.
+
+  ## Submission
+
+  Submit only the intended source changes. Check that patch headers use the a/ and b/ prefixes.
+  Exclude binary files, build scripts and temporary artifacts. Do not commit.
+
+  When done, submit a git patch using three separate actions, in order:
+  1. Run git diff -- path/to/source1 path/to/source2 > patch.txt using the actual changed
+     source paths only. Do not include temporary files, tests or patch.txt in that diff.
+  2. Inspect patch.txt in a separate action. Verify the file names and changes.
+  3. Run this exact command alone:
+  echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt
+  This ends the task. Only the submitted patch will be evaluated.
+  </instructions>

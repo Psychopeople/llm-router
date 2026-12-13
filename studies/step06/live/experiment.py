@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from live import review, search
+from live import prompting, review, search
 from live.design import ARMS, CONFIG, GROUP, SOURCE, read
 
 
@@ -63,6 +63,9 @@ def launch(home, design, opt):
     env = dict(worker_env(home), HF_DATASETS_OFFLINE="1", HF_HUB_OFFLINE="1")
     require("OPENAI_API_KEY" not in env, "Unexpected worker credentials")
     manifest = home/"manifest.json"
+    previous = read(manifest) if manifest.exists() else None
+    profile = opt.prompt_profile or (prompting.validate(previous) if previous else prompting.DEFAULT)
+    plan = prompting.configure(plan, profile)
     if not manifest.exists():
         save(manifest, plan)
     require(read(manifest) == plan, "Changed plan")
@@ -117,6 +120,7 @@ def probe(agent, home, case, instance, plan, port):
 
 
 def episode(agent, home, case, instance, template, port, arm):
+    profile = prompting.validate(template)
     iid = case["issue"]
     folder = home/"runs"/arm/iid
     folder.mkdir(parents=True, exist_ok=False)
@@ -137,6 +141,8 @@ def episode(agent, home, case, instance, template, port, arm):
             task = review.instructions(task)
             review.attach(model, lambda paths: review.snapshot(agent.docker, env, actual["python"], paths),
                           lambda row: agent.append(folder/"review.jsonl", row))
+        if profile != "legacy":
+            flags.update(prompt_profile=profile, prompt_sha256=prompting.fingerprint(plan, task))
         save(folder/"options.json", dict(**flags, template=task, session=model.session))
         runner = agent.MeasuredAgent(model, env, system_template=plan["system"] + plan["action"][model.protocol],
                                      instance_template=task, output_path=folder/(iid+".traj.json"), **plan["limits"])
@@ -164,6 +170,9 @@ def worker(home, design, opt):
     require(versions == {"mini-swe-agent": "2.4.6", "swebench": "5.0.2", "litellm": "1.113.2",
                          "datasets": "5.2.0"}, "Dependencies drifted")
     plan = read(home/"manifest.json")
+    profile = prompting.validate(plan)
+    if getattr(opt, "prompt_profile", None):
+        require(opt.prompt_profile == profile, "Worker prompt differs from manifest")
     instances = agent.select(plan)
     cases = design["cases"]
     if opt.probe:
@@ -204,6 +213,7 @@ if __name__ == "__main__":
     parser.add_argument("--start", type=int, default=1)
     parser.add_argument("--end", type=int, default=18)
     parser.add_argument("--probe", action="store_true")
+    prompting.add_argument(parser)
     args = parser.parse_args()
     require(1 <= args.start <= args.end <= 18, "Invalid case range")
     folder = args.out_dir.resolve()

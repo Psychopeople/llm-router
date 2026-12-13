@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ..observations import describe, digest, index, lines, read, require
 from ..records import metered, nano, price
-from . import review, search
+from . import prompting, review, search
 from .design import ARMS, CONFIG, GROUP, read as read_plan
 
 REF = Path(__file__).with_name("plan.json")
@@ -55,6 +55,7 @@ def action_details(command):
 
 
 def verify_task(manifest, arm, opts, messages):
+    profile = prompting.validate(manifest)
     template = manifest["task"]
     require(opts["review"] == (arm in ("both", "review")) and opts["tools"] == (arm in ("both", "tools")),
             "Wrong treatment")
@@ -62,12 +63,19 @@ def verify_task(manifest, arm, opts, messages):
         template = search.instructions(template, opts["probe"])
     if opts["review"]:
         template = review.instructions(template)
+    if profile != "legacy":
+        require(opts.get("prompt_profile") == profile and opts.get("prompt_sha256") ==
+                prompting.fingerprint(manifest, template), "Unexpected effective prompt")
     require(opts["template"] == template and messages[1]["role"] == "user", "Wrong prompt template")
     actual = messages[1]["content"]
-    require(actual.rstrip().endswith(template.split("</pr_description>")[1].rstrip())
+    prefix, suffix = template.rstrip().split("{{task}}")
+    require(actual.startswith(prefix) and actual.rstrip().endswith(suffix)
+            and messages[0]["role"] == "system"
             and messages[0]["content"].rstrip() == (manifest["system"]+manifest["action"]["native"]).rstrip(),
             "Rendered task instructions do not match")
-    return digest(actual.split("</pr_description>")[0])
+    # Keep the original issue hash comparable even when the prompt adds a preamble.
+    problem = actual.rstrip()[len(prefix):-len(suffix)]
+    return digest("<pr_description>\n" + problem + "\n")
 
 
 def lost_reply(attempt, step, messages, patch):

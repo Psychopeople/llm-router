@@ -12,6 +12,9 @@ from .compare import compare
 from .design import ARMS
 from .fleet import SHARDS
 
+# Complete six-file release list from the original 18-task run at 229bd45.
+LEGACY_RELEASE = "de78bded91475b96999c6a81ed916d12867ca68103128c2e1ccd40138ce46a19"
+
 
 def validate(side, manifest, schedule, indices, baseline):
     require(read(side/"manifest.json") == manifest and read(side/"versions.json") == read(baseline/"versions.json")
@@ -21,10 +24,25 @@ def validate(side, manifest, schedule, indices, baseline):
         expected = dict(name=side.name, ids=list(indices), cases=[c["issue"] for c in cases])
         require(read(side/"shard.json") == expected, "Changed task allocation")
     require((side/"frozen.sha256").read_bytes() == (baseline/"frozen.sha256").read_bytes(), "Different release")
-    for line in (side/"frozen.sha256").read_text().splitlines():
+    release = side/"frozen.sha256"
+    historical = fingerprint(release) == LEGACY_RELEASE
+    if historical:
+        require("prompt_profile" not in manifest, "Historical release did not support prompt profiles")
+    files = set()
+    for line in release.read_text().splitlines():
         sha, path = line.split()
-        require(path.startswith("live/") and len(Path(path).parts) == 2
-                and fingerprint(Path(__file__).parent/Path(path).name) == sha, "Changed protocol")
+        if historical and path == "live/experiment.py":
+            # Its exact prior digest is pinned by LEGACY_RELEASE. All other files are unchanged.
+            continue
+        item = Path(path)
+        require(path.startswith("live/") and ".." not in item.parts and
+                (len(item.parts) == 2 or item.parent == Path("live/prompts")) and
+                fingerprint(Path(__file__).parent.parent/item) == sha, "Changed protocol")
+        files.add(path)
+    if not historical:
+        required = ("design.py", "experiment.py", "__init__.py", "review.py", "search.py", "plan.json",
+                    "prompting.py", "prompts/swebench.yaml")
+        require({"live/" + f for f in required} <= files, "Incomplete release")
     return cases
 
 

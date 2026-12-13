@@ -5,6 +5,7 @@ import argparse
 from pathlib import Path
 import json
 from ..live.audit import receipts, read, index, lines, require, CONFIG, ARMS
+from ..live import prompting
 from ..observations import digest
 from ..live.campaign import cohorts, write_csv
 from ..live.compare import compare, table
@@ -28,7 +29,7 @@ def audit(root, partial=False):
     spec = read(HERE/"allocation.json")
     hub = root/"deepswe"
     manifest = read(hub/"manifest.json")
-    reference = read(hub/"reference.json")
+    reference = prompting.configure(read(hub/"reference.json"), prompting.validate(manifest))
     require(manifest["config_sha256"] == CONFIG and not manifest["public_targets"], "Unrecognized policy")
     for key in ("model", "config_sha256", "public_targets", "limits", "output_limit", "task", "system", "action",
                 "progress_policy", "progress_version", "forecast_rates", "profiles"):
