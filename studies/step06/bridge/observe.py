@@ -83,7 +83,10 @@ def summary(command, output, code, error=None):
     elif not passed and not failures:
         status = "no_tests"
     # Never promote a printed or replayed summary in a compound command to proof.
-    direct = not re.search(r"[|;&\n<>]|\becho\b|\bprintf\b", command[runner.end():])
+    prefix = command[:runner.start()].strip()
+    direct = (prefix in ("", "cd /testbed", "cd /testbed/") and
+              (not prefix or command[runner.start():].startswith("&&")) and
+              not re.search(r"[|;&\n<>\x60$]|\becho\b|\bprintf\b", command[runner.end():]))
     return dict(result, status=status, passed=passed, failed=failures, direct=direct)
 
 
@@ -114,7 +117,7 @@ class History:
                     new_missing.add(tool)
             if test:
                 same = progress["version"] and progress["previous_version"] == progress["version"]
-                self.tests.append(dict(test, step=step, index=index,
+                self.tests.append(dict(test, step=step, index=index, command_sha256=call.get("command_sha256"),
                                        version=progress["version"] if same else None,
                                        evidence="runner_summary" if test.get("direct") else "unverified"))
         for tool in new_missing:

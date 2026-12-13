@@ -25,6 +25,8 @@ def test_runners(command, output, exit_code, status):
 def test_no_false_success_or_hidden_pipeline_error():
     assert analyze("echo '4 passed'", "4 passed in 1.0s", 0)["test"] is None
     assert not analyze("pytest || echo '4 passed in 1.0s'", "4 passed in 1.0s", 0)["test"]["direct"]
+    assert not analyze("echo '1 passed in 1.0s'; pytest", "1 passed in 1.0s", 0)["test"]["direct"]
+    assert analyze("cd /testbed && PYTHONPATH=. pytest", "1 passed in 1.0s", 0)["test"]["direct"]
     error = analyze("rg a | head", "bash: line 1: rg: command not found", 0)
     assert error["error"] == "tool_missing"
     missing = analyze("python -m pytest", "python: No module named pytest", 1)
