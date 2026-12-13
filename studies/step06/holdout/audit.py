@@ -12,6 +12,11 @@ from ..live.publish import checks
 HERE = Path(__file__).parent
 
 
+# Logical batch IDs and the balanced order are frozen in allocation.json. Two whole
+# Matplotlib cases were moved before generation to keep space for the official images.
+PLACEMENT = {"matplotlib__matplotlib-22871":"llm-router-2", "matplotlib__matplotlib-24149":"llm-router-4"}
+
+
 def audit(root, partial=False):
     spec = read(HERE/"allocation.json")
     hub = root/"deepswe"
@@ -28,7 +33,8 @@ def audit(root, partial=False):
     ledger = index(lines(hub/"fleet/routing.jsonl"))
     rows, events, scored = [], [], set()
     for c in cases:
-        host, iid = c["host"], c["issue"]
+        iid = c["issue"]
+        host = PLACEMENT.get(iid, c["host"])
         side = root/host
         if partial and not (side/"pins"/(iid+".json")).is_file():
             continue
