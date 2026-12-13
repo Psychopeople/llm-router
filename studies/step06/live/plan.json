@@ -1,0 +1,378 @@
+{
+  "source": "d6f82f0ebe1a8978cc736fad04c2efd2cf7b86d8936c7389fdab05b2a9acc8b8",
+  "config": "358ca091bf43aef41e22eaefaf5453a56132614d1bf05e546970186bee9f3f57",
+  "model": "gpt-6-luna",
+  "version": "v2",
+  "limits": {
+    "step_limit": 30,
+    "cost_limit": 0.1,
+    "wall_time_limit_seconds": 1800,
+    "max_consecutive_format_errors": 2
+  },
+  "output_limit": 16384,
+  "primary": "both vs base, all paired tasks, total metered dollars and resolved count",
+  "secondary": "review vs base, tools vs base, marginal effects, interaction and cost per solve",
+  "retain": "Keep limits, empty submissions and upstream failures. Missing prices stay unknown.",
+  "cases": [
+    {
+      "issue": "astropy__astropy-14369",
+      "target": "astropy/io/ascii/tests/test_cds.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "7.4.0",
+        "numpy": "1.25.2",
+        "astropy": "5.3.dev478+gfa4e8d1cd.d20260813",
+        "head": "16d94d6e901f64feb032b4008e24ca7929958f62",
+        "base_commit": "fa4e8d1cd279acf9b24560813c8652494ccd5922",
+        "image": "sha256:ba6a17ac704562c63d361457c25320d5dcf60b0d1592568e9264bbd148025140"
+      },
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "sphinx-doc__sphinx-10323",
+      "target": "tests/test_directive_code.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "8.3.3",
+        "head": "6f89f5986d9ac4f153d686d3f4a413bb211bbe34",
+        "base_commit": "31eba1a76dd485dc633cae48227b46879eda5df4",
+        "image": "sha256:b27e055730cb8a826e4e2cf0503d03c6770d537ab29cb6df8caa93ef5db51e8f"
+      },
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "astropy__astropy-14508",
+      "target": "astropy/io/fits/tests/test_header.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "7.4.0",
+        "numpy": "1.25.2",
+        "astropy": "5.3.dev718+ga3f4ae6cd.d20260813",
+        "head": "4521e013b812bf9089bc75f2ec46dcd0caa5262a",
+        "base_commit": "a3f4ae6cd24d5ecdf49f213d77b3513dd509a06c",
+        "image": "sha256:1cb2289905723e150cf6b4d0645a10062f27e1c79266d2574e25d7630fe3fe26"
+      },
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "sphinx-doc__sphinx-10435",
+      "target": "tests/test_build_latex.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "8.3.3",
+        "head": "a62142c7f0eee0beae669736f8d76edbfeebf5f8",
+        "base_commit": "f1061c012e214f16fd8790dec3c283d787e3daa8",
+        "image": "sha256:30d33734839d5f49cb85de2ef78d99a2c8869693b72c9abeb4d999bf1ffc830f"
+      },
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    },
+    {
+      "issue": "astropy__astropy-14539",
+      "target": "astropy/io/fits/tests/test_diff.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "7.4.0",
+        "numpy": "1.25.2",
+        "astropy": "5.3.dev756+gc0a24c1dc.d20260813",
+        "head": "820b5794f1c2183c2e0380dcd53b6f7cc3418721",
+        "base_commit": "c0a24c1dc957a3b565294213f435fefb2ec99714",
+        "image": "sha256:ed6b8fa262a734159bb7171934ad5d03dff520de439555bf3b6f41470a09bc4c"
+      },
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "sphinx-doc__sphinx-10449",
+      "target": "tests/test_ext_autodoc_configs.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "8.3.3",
+        "head": "0351df036bc89b71f5b237b5d8ad2ad4b853e587",
+        "base_commit": "36367765fe780f962bba861bf368a765380bbc68",
+        "image": "sha256:84a2f8f5505d8d0fa39c756c3561240780855aa4da266a92366d25dac2e07846"
+      },
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "astropy__astropy-14598",
+      "target": "astropy/io/fits/tests/test_header.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "7.4.0",
+        "numpy": "1.25.2",
+        "astropy": "5.3.dev940+g80c3854a5.d20260813",
+        "head": "2658144a01766c841bc90ccbcd8fb68c15d471f1",
+        "base_commit": "80c3854a5f4f4a6ab86c03d9db7854767fcd83c1",
+        "image": "sha256:e6a7291cea12126cd739997769070d60e4ebac363af4065261073750cb617bf3"
+      },
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    },
+    {
+      "issue": "sphinx-doc__sphinx-10466",
+      "target": "tests/test_build_gettext.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "8.3.3",
+        "head": "1ff66827e738dd799e32a8dffdad83a493d88de3",
+        "base_commit": "cab2d93076d0cca7c53fac885f927dde3e2a5fec",
+        "image": "sha256:c02edca2a92a3353e0780dcd1b1a3ba2349245d7aa4e5fc6bc8f2a5327691452"
+      },
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "astropy__astropy-14995",
+      "target": "astropy/nddata/mixins/tests/test_ndarithmetic.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "7.4.0",
+        "numpy": "1.25.2",
+        "astropy": "6.0.dev328+gb16c7d12c.d20260815",
+        "head": "9afd2dd503b90f8b392bcb98f4e031dc16ee5f38",
+        "base_commit": "b16c7d12ccbc7b2d20364b89fb44285bcbfede54",
+        "image": "sha256:e1c746371f8f7132c29768bea9cc1380871c87f6e4404a2282d8d3c582786874"
+      },
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "sphinx-doc__sphinx-10614",
+      "target": "tests/test_ext_inheritance_diagram.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "8.3.3",
+        "head": "df2f7c873f01d28107f2f84a055d06a9fc66c50e",
+        "base_commit": "ac2b7599d212af7d04649959ce6926c63c3133fa",
+        "image": "sha256:455d642453b0c1ace5e25dd27f661d22c52a1d5d698b8344de1b5ebe40c077f8"
+      },
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "astropy__astropy-7166",
+      "target": "astropy/utils/tests/test_misc.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "3.3.1",
+        "numpy": "1.16.0",
+        "astropy": "3.1.dev21447",
+        "head": "e4f19c1063ddfd213eb2c215a93ec91fb253a61d",
+        "base_commit": "26d147868f8a891a6009a25cd6a8576d2e1bd747",
+        "image": "sha256:4b46c92697326df9440868e8990289755954dd739a1ff27a4ad1371da6a63ce2"
+      },
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "sphinx-doc__sphinx-10673",
+      "target": "tests/test_toctree.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "8.3.3",
+        "head": "1ce24b9ff92e07a163731bfbf879b95dbd0aecad",
+        "base_commit": "f35d2a6cc726f97d0e859ca7a0e1729f7da8a6c8",
+        "image": "sha256:4654890cc32945f5021445040ad6f2efd3b651f1c9efe679021d3b3da5375eb0"
+      },
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    },
+    {
+      "issue": "astropy__astropy-7336",
+      "target": "astropy/units/tests/test_quantity_decorator.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "3.3.1",
+        "numpy": "1.16.0",
+        "astropy": "3.1.dev21682",
+        "head": "f1bdcc256af128d74589f7adcd59e4929fea5539",
+        "base_commit": "732d89c2940156bdc0e200bb36dc38b5e424bcba",
+        "image": "sha256:7cc2c89f47d69a8dae0b20eb543336b8f25917ca8d54c77c3e625543238cfcc6"
+      },
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    },
+    {
+      "issue": "sphinx-doc__sphinx-11445",
+      "target": "tests/test_util_rst.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "8.3.3",
+        "head": "c4293c6a65504690709bb73d831ec1c93b2a7d6d",
+        "base_commit": "71db08c05197545944949d5aa76cd340e7143627",
+        "image": "sha256:fec58c84a7ccc38fdceb65528bfb6fb923f038cb1dc95de1f79c0a85e2dde4f2"
+      },
+      "order": [
+        "tools",
+        "both",
+        "review",
+        "base"
+      ]
+    },
+    {
+      "issue": "astropy__astropy-7606",
+      "target": "astropy/units/tests/test_units.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "3.3.1",
+        "numpy": "1.16.0",
+        "astropy": "3.1.dev22326",
+        "head": "963492f8ac4c7f524f83520d91bed343b247a2d0",
+        "base_commit": "3cedd79e6c121910220f8e6df77c54a0b344ea94",
+        "image": "sha256:45c4f681fac75f6fe1a6e8d17220f60b4ae64d3d19e637501b0dd1f9ef61b6c7"
+      },
+      "order": [
+        "both",
+        "base",
+        "tools",
+        "review"
+      ]
+    },
+    {
+      "issue": "sphinx-doc__sphinx-11510",
+      "target": "tests/test_events.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "8.3.3",
+        "head": "d5aa7d4f8b3f204303d2836eb84d82ee4f3ee589",
+        "base_commit": "6cb783c0024a873722952a67ebb9f41771c8eb6d",
+        "image": "sha256:01bf15e77e5d0f6988c8107bf81a5091900228ca0d160bf677d9b07dd17e1a0f"
+      },
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "astropy__astropy-7671",
+      "target": "astropy/utils/tests/test_introspection.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "3.3.1",
+        "numpy": "1.16.0",
+        "astropy": "3.1.dev22227",
+        "head": "38ece65105f73dd8546603d0a12549bb43558046",
+        "base_commit": "a7141cd90019b62688d507ae056298507678c058",
+        "image": "sha256:ea67d17c5e1832979ba972feb18531110a4ae0bb86e8cbaf951d34aae99598e3"
+      },
+      "order": [
+        "base",
+        "review",
+        "both",
+        "tools"
+      ]
+    },
+    {
+      "issue": "sphinx-doc__sphinx-7440",
+      "target": "tests/test_domain_std.py",
+      "environment": {
+        "cwd": "/testbed",
+        "python": "/opt/miniconda3/envs/testbed/bin/python",
+        "pytest_path": "/opt/miniconda3/envs/testbed/bin/pytest",
+        "pytest": "8.3.3",
+        "head": "b251ee32ad9db6695e20d9c797922ac05b9a8d9b",
+        "base_commit": "9bb204dcabe6ba0fc422bf4a45ad0c79c680d90b",
+        "image": "sha256:7c5c736aa232a1581a602993ff5c2483f9d2a9879fdf9a2518954262085fd6b4"
+      },
+      "order": [
+        "review",
+        "tools",
+        "base",
+        "both"
+      ]
+    }
+  ]
+}
