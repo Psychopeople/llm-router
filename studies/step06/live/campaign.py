@@ -11,6 +11,7 @@ from .audit import fingerprint, index, lines, read, receipts, settings
 from .compare import compare
 from .design import ARMS
 from .fleet import SHARDS
+from .prompting import GUIDANCE
 
 # Complete six-file release list from the original 18-task run at 229bd45.
 LEGACY_RELEASE = "de78bded91475b96999c6a81ed916d12867ca68103128c2e1ccd40138ce46a19"
@@ -42,8 +43,9 @@ def validate(side, manifest, schedule, indices, baseline):
     if not historical:
         required = ("design.py", "experiment.py", "__init__.py", "review.py", "search.py", "plan.json",
                     "prompting.py", "prompts/swebench.yaml")
-        if manifest.get("prompt_profile") == "official-devskills":
-            required += ("prompts/devskills.txt",)
+        guidance = GUIDANCE.get(manifest.get("prompt_profile"))
+        if guidance:
+            required += ("prompts/" + guidance,)
         require({"live/" + f for f in required} <= files, "Incomplete release")
     return cases
 

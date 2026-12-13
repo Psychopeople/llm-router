@@ -67,13 +67,26 @@ def test_devskills_only_changes_system_advice(baseline):
         prompting.validate(dict(plan, prompt_profile="official"))
 
 
-def test_distributed_release_pins_both_prompt_files(tmp_path, baseline):
-    plan = prompting.configure(baseline, "official-devskills")
+def test_openai_is_independent_of_devskills(baseline):
+    plain = prompting.configure(baseline, "official")
+    plan = prompting.configure(baseline, "official-openai")
+    assert prompting.validate(plan) == "official-openai"
+    assert {k for k in plan if plan[k] != plain[k]} == {"system", "prompt_profile", "prompt_sha256"}
+    assert plan["system"].startswith(plain["system"])
+    assert "## Solving the issue" in plan["system"] and "## Working efficiently" not in plan["system"]
+    assert "boundary conditions" in plan["system"] and "tool call" in plan["system"]
+    assert "pytest" not in plan["system"] and "apply_patch" not in plan["system"]
+    assert prompting.DEFAULT == "official-devskills"
+
+
+@pytest.mark.parametrize("profile", prompting.GUIDANCE)
+def test_distributed_release_pins_both_prompt_files(tmp_path, baseline, profile):
+    plan = prompting.configure(baseline, profile)
     for name, item in (("manifest", plan), ("versions", {}), ("probe", {"ok": True})):
         (tmp_path / (name + ".json")).write_text(json.dumps(item), encoding="utf8")
     live = Path(__file__).parent
     names = ("design.py", "experiment.py", "__init__.py", "review.py", "search.py", "plan.json",
-             "prompting.py", "prompts/swebench.yaml", "prompts/devskills.txt")
+             "prompting.py", "prompts/swebench.yaml", "prompts/" + prompting.GUIDANCE[profile])
     rows = [f"{fingerprint(live / name)}  live/{name}\n" for name in names]
     release = tmp_path / "frozen.sha256"
     release.write_text("".join(rows), encoding="utf8")
@@ -81,7 +94,7 @@ def test_distributed_release_pins_both_prompt_files(tmp_path, baseline):
     release.write_text("".join(rows[:-1]), encoding="utf8")
     with pytest.raises(ValueError, match="Incomplete release"):
         validate_release(tmp_path, plan, [], [], tmp_path)
-    release.write_text("".join(rows[:-1]) + "0" * 64 + "  live/prompts/devskills.txt\n", encoding="utf8")
+    release.write_text("".join(rows[:-1]) + "0" * 64 + "  live/" + names[-1] + "\n", encoding="utf8")
     with pytest.raises(ValueError, match="Changed protocol"):
         validate_release(tmp_path, plan, [], [], tmp_path)
 

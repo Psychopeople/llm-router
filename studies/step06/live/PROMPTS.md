@@ -8,6 +8,7 @@
 | P1 | `auto-tests` | 仅删掉指定 pytest 的短语，保留运行相关测试的要求 |
 | P2 | `official` | 使用适配后的 mini-SWE-agent 2.4.6 原生工具模板 |
 | P3 | `official-devskills` | 在 P2 系统提示词中加入七条 DevSkills 行为建议，任务模板、协议和预算与 P2 相同 |
+| P4 | `official-openai` | 在 P2 系统提示词中加入 OpenAI SWE-bench 指导，与 P3 独立 |
 
 ## 来源与改动
 
@@ -21,6 +22,10 @@
 
 七项内容依次为明确读取目的、复用已有结果、局部编辑、确认测试入口、保存日志、复用复现脚本、终止无效循环。为适配单次工具协议，省略每次读取前的口头说明。保留测试退出码，允许针对不稳定测试做有理由的复测。要求分清环境问题、断言失败和零测试，避免把未验证的结果当作成功。
 
+### OpenAI
+
+[P4 指令](prompts/openai.txt) 根据 [OpenAI GPT-4.1 Prompting Guide 的 SWE-bench Verified 示例](https://developers.openai.com/cookbook/examples/gpt4-1_prompting_guide#sample-prompt-swe-bench-verified) 改写。采用持续执行、工具查证、逐步规划、根据反馈调试和边界验证。保留当前的时间预算、原生 Bash 接口和提交协议，省略示例中的专用编辑工具及显式思考输出要求。模型与 P2、P3 相同。
+
 ## 选择与复核
 
 在 [在线运行目录](README.md#复跑入口) 下使用完整的 `live` 目录，连同 `prompts` 子目录一起部署。分别使用独立的新目录保存不同版本。单机在创建清单时选择版本，例如
@@ -32,7 +37,7 @@ python live/experiment.py --stage probe --out_dir . --prompt-profile official-de
 后续 `--stage generate` 自动读取同一清单。36 题的分布式入口在网关上运行 `python holdout/serve.py --prompt-profile official-devskills`，其余节点复制这份 `manifest.json`。网关仍用原始 `reference.json` 核对基线。18 题多机实验可在运行目录运行以下命令生成新的文件清单，保留历史目录原样。
 
 ```bash
-sha256sum live/design.py live/experiment.py live/__init__.py live/review.py live/search.py live/plan.json live/prompting.py live/prompts/swebench.yaml live/prompts/devskills.txt > frozen.sha256
+sha256sum live/design.py live/experiment.py live/__init__.py live/review.py live/search.py live/plan.json live/prompting.py live/prompts/swebench.yaml live/prompts/devskills.txt live/prompts/openai.txt > frozen.sha256
 ```
 
 每个版本内部保留 `base`、`review`、`tools`、`both` 四组。比较提示词时只比较相同处理组。清单保存基础模板，非历史版本同时保存版本名和哈希。每条轨迹的 `options.json` 记录搜索工具探测和补丁预览改变后的实际模板。复核时重新生成这些变化，并校验系统与用户消息。

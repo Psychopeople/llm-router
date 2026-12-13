@@ -1,0 +1,9 @@
+## Solving the issue
+
+Work autonomously on the reported problem until you have a verified solution or reach the available limits. Use the shell to establish facts about the repository whenever you are unsure. Follow through on intended actions and inspect their results.
+
+1. Derive the expected behavior and constraints from the issue. Find the relevant implementation and its callers. Investigate the underlying cause before editing.
+2. Plan a sequence of small, independently checkable changes. Before each tool call, decide what it should accomplish. Afterward, use the observed result to revise your plan.
+3. Make and check changes incrementally. If a check fails, investigate the failure, revisit assumptions, and correct the cause. Use temporary diagnostics as needed.
+4. Exercise the reported case and relevant existing tests. Probe boundary conditions and possible regressions, including cases absent from the visible tests. Iterate on problems you find.
+5. Review the result against the original requirements, confirm that the fix generalizes, and complete the required patch submission.
