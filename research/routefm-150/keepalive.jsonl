@@ -1,0 +1,9 @@
+{"arm": "low", "warm": false, "usage": {"prompt_tokens": 9, "completion_tokens": 5, "total_tokens": 14}, "model": "gpt-6-luna", "seconds": 6.86}
+{"arm": "medium", "warm": true, "usage": {"prompt_tokens": 9, "completion_tokens": 5, "total_tokens": 14}, "model": "gpt-6-luna", "seconds": 3.7}
+{"arm": "high", "warm": true, "usage": {"prompt_tokens": 9, "completion_tokens": 5, "total_tokens": 14}, "model": "gpt-6-luna", "seconds": 2.36}
+{"arm": "low", "warm": true, "usage": {"prompt_tokens": 9, "completion_tokens": 5, "total_tokens": 14}, "model": "gpt-6-luna", "seconds": 1.86}
+{"arm": "medium", "warm": true, "usage": {"prompt_tokens": 9, "completion_tokens": 5, "total_tokens": 14}, "model": "gpt-6-luna", "seconds": 3.69}
+{"arm": "high", "warm": true, "usage": {"prompt_tokens": 9, "completion_tokens": 5, "total_tokens": 14}, "model": "gpt-6-luna", "seconds": 2.58}
+{"arm": "low", "warm": true, "usage": {"prompt_tokens": 9, "completion_tokens": 5, "total_tokens": 14}, "model": "gpt-6-luna", "seconds": 2.69}
+{"arm": "medium", "warm": true, "usage": {"prompt_tokens": 9, "completion_tokens": 5, "total_tokens": 14}, "model": "gpt-6-luna", "seconds": 2.7}
+{"arm": "high", "warm": true, "usage": {"prompt_tokens": 9, "completion_tokens": 5, "total_tokens": 14}, "model": "gpt-6-luna", "seconds": 2.97}

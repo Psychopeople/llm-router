@@ -1,0 +1,22 @@
+{
+  "trials": 344,
+  "requests": 190,
+  "tasks": [
+    "astropy__astropy-14995",
+    "pylint-dev__pylint-4661",
+    "pylint-dev__pylint-6528",
+    "scikit-learn__scikit-learn-13124",
+    "scikit-learn__scikit-learn-13135",
+    "scikit-learn__scikit-learn-13328",
+    "sympy__sympy-11618",
+    "sympy__sympy-12096"
+  ],
+  "outcomes": {
+    "response": 174,
+    "502": 6,
+    "429": 43,
+    "URLError": 120,
+    "RemoteDisconnected": 1
+  },
+  "received_usage_nano": 96193500
+}
