@@ -5,8 +5,8 @@ import fcntl,json,os,shutil,subprocess as sp,sys,time
 node=int(sys.argv[1])
 queues=[[4,13,29,41,45,1,5,16,24,37,42,46,40],
         [15,35,44,49,8,9,22,10,20,38,39,36,47],
-        [3,6,14,23,26,31,0,7,17,28,43,48,25,34,32],
-        [11,12,19,27,30],
+        [3,6,14,23,26,31,0,7,17,28,43,48,25,34,32,30],
+        [11,12,19,27],
         [2,18,21,33]]
 assert sorted(sum(queues,[]))==list(range(50))
 cases=json.loads(Path('cases.json').read_bytes())
