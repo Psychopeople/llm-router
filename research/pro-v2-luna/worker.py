@@ -1,0 +1,115 @@
+from pathlib import Path
+import sys,os,subprocess as sp,json,yaml,time,hashlib,shutil,fcntl
+home=Path.cwd()
+assert home.name=='pro-v2-luna50-r1'
+sys.path[:0]=[str(home/'code'),str(home)]
+os.environ.update(MSWEA_SILENT_STARTUP='1',MSWEA_GLOBAL_CONFIG_DIR=str(home/'.mini'),LITELLM_LOCAL_MODEL_COST_MAP='True',PYTHON_DOTENV_DISABLED='1',MSWEA_MODEL_RETRY_STOP_AFTER_ATTEMPT='1',NO_PROXY='127.0.0.1,localhost')
+from native.executor import RoutedModel, DefaultAgent
+from minisweagent.environments.docker import DockerEnvironment
+from scripts.run_calibration import plan_for
+from scripts.effort_plan import worker_profile
+from live.resume import fresh_connections
+port=28677
+fresh_connections(port)
+cases=json.loads(Path('cases.json').read_bytes())
+plan,_=plan_for(home.name,mode='effort',strategies=['low','medium','high'],cases={c['id']+'-1':'unused.py' for c in cases})
+profile=worker_profile(plan,'high')
+def setup():
+    c=yaml.safe_load(Path('mini.yaml').read_bytes())
+    c['agent'].pop('mode',None)
+    c['agent']['wall_time_limit_seconds']=2940
+    c['model'].pop('model_class',None)
+    c['model']['model_kwargs'].update(api_base='http://127.0.0.1:28677/v1',api_key='router-local',custom_llm_provider='openai',timeout=240,num_retries=0,max_completion_tokens=16384)
+    return c
+def model(t,d,c):
+    return RoutedModel(profile=profile,output_dir=d,protocol='native',session=hashlib.sha256((home.name+t).encode()).hexdigest()[:32],model_name='high',**c['model'])
+if sys.argv[1]=='check':
+    c=setup()
+    a=DefaultAgent(model('check',home,c),None,**c['agent'])
+    print('READY',profile.upstream_model,c['agent']['step_limit'],profile.cost_in_per_1m)
+    sys.exit()
+def docker(*args,data=None,timeout=300):
+    return sp.run(['docker',*args],input=data,stdout=sp.PIPE,timeout=timeout,check=True).stdout
+def run(t,image,d):
+    c=setup()
+    env=DockerEnvironment(image=image,cwd='/',run_args=['--rm','--network=none','--pull=never','--cpus=1','--memory=4g'],container_timeout='60m',**c['environment'])
+    try:
+        cid=env.container_id
+        wd=docker('exec',cid,'bash','-c','cd /app 2>/dev/null || cd /testbed; git rev-parse --show-toplevel').decode().strip()
+        assert wd in ['/app','/testbed']
+        env.config.cwd=wd
+        m=model(t,d,c)
+        a=DefaultAgent(m,env,output_path=d/'traj.json',**c['agent'])
+        start=time.monotonic()
+        info=a.run((home/'tasks'/t/'instruction.md').read_text())
+        status=info['exit_status']
+        assert status in ('Submitted','LimitsExceeded','TimeExceeded','RepeatedFormatError'),status
+        patch=docker('exec','-w',wd,cid,'bash','-c','git add -A && git diff --cached')
+        (d/'model.patch').write_bytes(patch)
+        row=dict(id=t,session=m.session,status=status,seconds=round(time.monotonic()-start,2),image=image,patch_bytes=len(patch),sha256=hashlib.sha256(patch).hexdigest())
+        (d/'generated.json').write_text(json.dumps(row))
+    finally:env.cleanup()
+
+def verify(t,image,d):
+    cid=docker('run','--rm','-d','--pull=never','--memory=4g','--cpus=1','--ulimit','nofile=65536:65536',image,'sleep','3600').decode().strip()
+    try:
+        docker('cp',str(d/'model.patch'),cid+':/tmp/replay.patch')
+        if (d/'model.patch').stat().st_size:
+            docker('exec',cid,'bash','-c','cd /app 2>/dev/null || cd /testbed;git apply --verbose /tmp/replay.patch || git apply --3way /tmp/replay.patch || patch --fuzz=3 -p1 -i /tmp/replay.patch')
+        docker('cp',str(home/'tasks'/t/'tests'),cid+':/tests')
+        with (d/'verification.log').open('wb') as f:
+            r=sp.run(['docker','exec',cid,'bash','/tests/test.sh'],stdout=f,stderr=sp.STDOUT,timeout=3000)
+        reward=int(docker('exec',cid,'cat','/logs/verifier/reward.txt'))
+        assert reward in (0,1) and (r.returncode==0)==bool(reward)
+        if not reward and b'RESULT: FAILED' not in (d/'verification.log').read_bytes():raise ValueError('manual verifier review')
+        return reward
+    finally:sp.run(['docker','rm','-f',cid],stdout=sp.DEVNULL)
+def measure(t,d):
+    rows=[json.loads(x) for x in (d/'attempts.jsonl').read_bytes().splitlines()]
+    summary=json.loads((d/'generated.json').read_bytes())
+    ids=[]
+    for q in rows:
+        assert q['session']==summary['session'] and q['model']=='gpt-6-luna'
+        ids.append(q['calibration_id'])
+    summary.update(ids=ids,estimated_nano=sum(round(q['estimate']*1e9) for q in rows))
+    return summary
+
+def process(i):
+    t,image=cases[i]['id'],cases[i]['image']
+    d=home/'runs'/t
+    if (d/'done.json').exists():return
+    if d.exists() and (d/'attempts.jsonl').exists() and not (d/'generated.json').exists():raise ValueError('incomplete generation')
+    d.mkdir(exist_ok=True,parents=True)
+    digest=pins[image.split(':')[1]]
+    ref=image.split(':')[0]+'@'+digest
+    mirror=ref.replace('ghcr.io','ghcr.1ms.run')
+    print('PULL',i,t[:24],flush=True)
+    def exists(x):return sp.call(['docker','image','inspect',x],stdout=sp.DEVNULL,stderr=sp.DEVNULL)==0
+    with open('pull.log','ab') as log:
+        if not exists(ref) and not exists(mirror):
+            for k in [mirror,mirror,ref]:
+                if sp.call(['timeout','2700','docker','pull',k],stdout=log,stderr=sp.STDOUT)==0:break
+    use=ref if exists(ref) else mirror
+    assert exists(use) and shutil.disk_usage('.').free>850000000
+    print('READY',i,flush=True)
+    if not (d/'generated.json').exists():
+        sp.run(['curl','-fsS','--max-time','20','http://127.0.0.1:28677/health'],check=True)
+        run(t,use,d)
+    row=measure(t,d)
+    row.update(resolved=verify(t,use,d),index=i)
+    (d/'done.json').write_text(json.dumps(row))
+    with open('records.jsonl','a') as f:print(json.dumps(row),file=f)
+    print('GRADED',i,row['resolved'],flush=True)
+
+lock=open('worker.lock','a')
+fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+pins=json.loads(Path('pins.json').read_text())
+for i in json.loads(Path('queue.json').read_text()):
+    if Path('pause').exists():break
+    try:process(i)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print('BLOCK',i,type(e).__name__,flush=True)
+        break
+
