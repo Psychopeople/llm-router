@@ -59,6 +59,7 @@ def verify(t,image,d):
         docker('cp',str(home/'tasks'/t/'tests'),cid+':/tests')
         with (d/'verification.log').open('wb') as f:
             r=sp.run(['docker','exec',cid,'bash','/tests/test.sh'],stdout=f,stderr=sp.STDOUT,timeout=3000)
+        docker('cp',cid+':/logs/verifier',str(d/'verifier'))
         reward=int(docker('exec',cid,'cat','/logs/verifier/reward.txt'))
         assert reward in (0,1) and (r.returncode==0)==bool(reward)
         if not reward and b'RESULT: FAILED' not in (d/'verification.log').read_bytes():raise ValueError('manual verifier review')
@@ -103,7 +104,7 @@ def process(i,following):
     print('READY',i,flush=True)
     loader=prefetch(following)
     if not (d/'generated.json').exists():
-        sp.run(['curl','-fsS','--max-time','20','http://127.0.0.1:28677/health'],check=True)
+        sp.run(['curl','-fsS','--retry','6','--retry-all-errors','--max-time','20','http://127.0.0.1:28677/health'],check=True)
         run(t,use,d)
     row=measure(t,d)
     row.update(resolved=verify(t,use,d),index=i)
@@ -134,6 +135,21 @@ def release(i):
 lock=open('worker.lock','a')
 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
 pins=json.loads(Path('pins.json').read_text())
+if sys.argv[1]=='review':
+    i=int(sys.argv[2])
+    t=cases[i]['id']
+    original=home/'runs'/t
+    row=json.loads((original/'done.json').read_bytes())
+    image=row['image']
+    assert row['resolved']==0 and image.endswith('@'+pins[t])
+    assert hashlib.sha256((original/'model.patch').read_bytes()).hexdigest()==row['sha256']
+    dest=home/'reviews'/t
+    dest.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(original/'model.patch',dest/'model.patch')
+    docker('pull',image,timeout=2700)
+    print('REVIEW',i,verify(t,image,dest))
+    release(i)
+    sys.exit()
 queue=json.loads(Path('queue.json').read_text())
 for i,following in zip(queue,queue[1:]+[None]):
     if Path('pause').exists():break
