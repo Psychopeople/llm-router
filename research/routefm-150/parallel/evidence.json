@@ -1,0 +1,1272 @@
+{
+  "head": {
+    "medium": [
+      [
+        0,
+        7,
+        0
+      ],
+      1,
+      0.0013187565625
+    ],
+    "stock": [
+      [
+        0,
+        7,
+        0
+      ],
+      1,
+      0.0013187565625
+    ],
+    "tuned": [
+      [
+        0,
+        7,
+        0
+      ],
+      1,
+      0.0013187565625
+    ],
+    "low": [
+      [
+        7,
+        0,
+        0
+      ],
+      1,
+      0.0017136675
+    ],
+    "high": [
+      [
+        0,
+        0,
+        7
+      ],
+      1,
+      0.0017580559375
+    ]
+  },
+  "lite": {
+    "Semantic": [
+      0.6203703703703703,
+      0.0031103659259259257
+    ],
+    "Complexity": [
+      0.6296296296296297,
+      0.003835598842592592
+    ],
+    "Complexity-v2": [
+      0.6388888888888888,
+      0.003064240648148148
+    ],
+    "Quality": [
+      0.6296296296296297,
+      0.003835598842592592
+    ],
+    "Switchyard": [
+      0.6388888888888888,
+      0.0031155975925925925
+    ],
+    "Adaptive": [
+      0.6367910879629629,
+      0.0031569704882812516
+    ],
+    "Jev": [
+      0.6388888888888888,
+      0.0030626770833333335
+    ],
+    "medium": [
+      0.6388888888888888,
+      0.0030667224074074073
+    ]
+  },
+  "validation": {
+    "medium": [
+      [
+        0,
+        22,
+        0
+      ],
+      0.8333333333333334,
+      0.0021960982291666666
+    ],
+    "plain": [
+      [
+        0,
+        22,
+        0
+      ],
+      0.8333333333333334,
+      0.0021960982291666666
+    ],
+    "original_staged": [
+      [
+        0,
+        21,
+        1
+      ],
+      0.8333333333333334,
+      0.002232461979166667
+    ],
+    "staged": [
+      [
+        0,
+        21,
+        1
+      ],
+      0.8333333333333334,
+      0.002232461979166667
+    ],
+    "brief": [
+      [
+        0,
+        21,
+        1
+      ],
+      0.8333333333333334,
+      0.002232461979166667
+    ],
+    "no_cost": [
+      [
+        0,
+        19,
+        3
+      ],
+      0.8333333333333334,
+      0.002270908854166667
+    ]
+  },
+  "jev": {
+    "frozen": {
+      "medium": {
+        "n": 36,
+        "solved": 26,
+        "nano": 108287355,
+        "mix": [
+          0,
+          411,
+          0
+        ]
+      },
+      "staged": {
+        "n": 36,
+        "solved": 27,
+        "nano": 122395850,
+        "mix": [
+          1,
+          382,
+          33
+        ]
+      },
+      "brief": {
+        "n": 36,
+        "solved": 27,
+        "nano": 125867415,
+        "mix": [
+          0,
+          411,
+          20
+        ]
+      }
+    },
+    "online": {
+      "staged": {
+        "n": 12,
+        "solved": 7,
+        "nano": 60686000,
+        "mix": [
+          0,
+          164,
+          12
+        ]
+      },
+      "static_staged": {
+        "n": 12,
+        "solved": 7,
+        "nano": 58745145,
+        "mix": [
+          0,
+          147,
+          33
+        ]
+      },
+      "medium": {
+        "n": 12,
+        "solved": 7,
+        "nano": 48289690,
+        "mix": [
+          0,
+          170,
+          0
+        ]
+      },
+      "brief": {
+        "n": 12,
+        "solved": 7,
+        "nano": 48289690,
+        "mix": [
+          0,
+          170,
+          0
+        ]
+      },
+      "static_brief": {
+        "n": 12,
+        "solved": 7,
+        "nano": 49831095,
+        "mix": [
+          0,
+          169,
+          1
+        ]
+      }
+    },
+    "first_nine": {
+      "n": 9,
+      "solved": 6,
+      "nano": 37877325,
+      "mix": [
+        0,
+        135,
+        0
+      ]
+    },
+    "changed": {
+      "staged": 4,
+      "brief": 1
+    },
+    "follow_paid_nano": 100212220,
+    "follow_receipts": 258
+  },
+  "router": {
+    "frequency": {
+      "task": [
+        0,
+        264,
+        75,
+        0
+      ],
+      "stage": [
+        0,
+        266,
+        73,
+        25
+      ],
+      "step": [
+        0,
+        271,
+        68,
+        43
+      ],
+      "recorded": [
+        25,
+        304,
+        10,
+        31
+      ]
+    },
+    "inputs": {
+      "v1": [
+        0,
+        271,
+        68,
+        43
+      ],
+      "v2": [
+        24,
+        191,
+        124,
+        172
+      ],
+      "v3": [
+        64,
+        266,
+        9,
+        82
+      ],
+      "v4": [
+        108,
+        197,
+        34,
+        71
+      ],
+      "v5": [
+        0,
+        178,
+        161,
+        97
+      ]
+    },
+    "first_file_low": [
+      0,
+      3,
+      1,
+      20,
+      0
+    ]
+  },
+  "pilot": {
+    "tasks": [
+      {
+        "issue": "astropy__astropy-7166",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 2111870,
+            "mix": [
+              0,
+              11,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 2249980,
+            "mix": [
+              2,
+              7,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 1385415,
+            "mix": [
+              5,
+              1,
+              1
+            ],
+            "first": "low"
+          }
+        ]
+      },
+      {
+        "issue": "astropy__astropy-7336",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 1651710,
+            "mix": [
+              0,
+              8,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 1760955,
+            "mix": [
+              1,
+              7,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 988675,
+            "mix": [
+              1,
+              5,
+              0
+            ],
+            "first": "low"
+          }
+        ]
+      },
+      {
+        "issue": "astropy__astropy-7671",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 3359275,
+            "mix": [
+              0,
+              9,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 3165320,
+            "mix": [
+              1,
+              9,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 1446550,
+            "mix": [
+              2,
+              4,
+              0
+            ],
+            "first": "low"
+          }
+        ]
+      },
+      {
+        "issue": "sphinx-doc__sphinx-7454",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 6401875,
+            "mix": [
+              0,
+              13,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 8874620,
+            "mix": [
+              1,
+              18,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 2295215,
+            "mix": [
+              7,
+              2,
+              1
+            ],
+            "first": "low"
+          }
+        ]
+      },
+      {
+        "issue": "sphinx-doc__sphinx-7889",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 2695290,
+            "mix": [
+              0,
+              10,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 3078625,
+            "mix": [
+              2,
+              8,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 1353845,
+            "mix": [
+              6,
+              1,
+              0
+            ],
+            "first": "low"
+          }
+        ]
+      },
+      {
+        "issue": "sphinx-doc__sphinx-7910",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 4228565,
+            "mix": [
+              0,
+              13,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 3106195,
+            "mix": [
+              2,
+              9,
+              1
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 3211285,
+            "mix": [
+              0,
+              5,
+              5
+            ],
+            "first": "high"
+          }
+        ]
+      },
+      {
+        "issue": "sympy__sympy-16766",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 2751340,
+            "mix": [
+              0,
+              10,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 2803465,
+            "mix": [
+              1,
+              8,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 1142560,
+            "mix": [
+              2,
+              5,
+              0
+            ],
+            "first": "low"
+          }
+        ]
+      },
+      {
+        "issue": "sympy__sympy-20801",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 4196890,
+            "mix": [
+              0,
+              11,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 1747420,
+            "mix": [
+              2,
+              5,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 4233975,
+            "mix": [
+              4,
+              9,
+              1
+            ],
+            "first": "low"
+          }
+        ]
+      },
+      {
+        "issue": "sympy__sympy-21612",
+        "arms": [
+          {
+            "passed": 0,
+            "nano": 7845690,
+            "mix": [
+              0,
+              14,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 2575145,
+            "mix": [
+              2,
+              8,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 2550200,
+            "mix": [
+              2,
+              9,
+              0
+            ],
+            "first": "medium"
+          }
+        ]
+      }
+    ],
+    "extra": 418100,
+    "charge": 83630050,
+    "requests": 271,
+    "omitted": []
+  },
+  "repeat": {
+    "tasks": [
+      {
+        "issue": "astropy__astropy-13033",
+        "arms": [
+          {
+            "passed": 0,
+            "nano": 2822665,
+            "mix": [
+              0,
+              9,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 4276250,
+            "mix": [
+              3,
+              7,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 6344160,
+            "mix": [
+              0,
+              13,
+              1
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "astropy__astropy-13236",
+        "arms": [
+          {
+            "passed": 0,
+            "nano": 1866990,
+            "mix": [
+              0,
+              7,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 1863460,
+            "mix": [
+              3,
+              4,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 1915815,
+            "mix": [
+              2,
+              3,
+              2
+            ],
+            "first": "high"
+          }
+        ]
+      },
+      {
+        "issue": "astropy__astropy-13398",
+        "arms": [
+          {
+            "passed": 0,
+            "nano": 6147100,
+            "mix": [
+              0,
+              10,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 6210240,
+            "mix": [
+              2,
+              7,
+              2
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 9305235,
+            "mix": [
+              0,
+              10,
+              6
+            ],
+            "first": "high"
+          }
+        ]
+      },
+      {
+        "issue": "astropy__astropy-13579",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 4871060,
+            "mix": [
+              0,
+              11,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 2300630,
+            "mix": [
+              2,
+              6,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 5055310,
+            "mix": [
+              0,
+              10,
+              1
+            ],
+            "first": "high"
+          }
+        ]
+      },
+      {
+        "issue": "astropy__astropy-14309",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 2053345,
+            "mix": [
+              0,
+              8,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 2188995,
+            "mix": [
+              1,
+              7,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 2515550,
+            "mix": [
+              0,
+              9,
+              1
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "astropy__astropy-14365",
+        "arms": [
+          {
+            "passed": 0,
+            "nano": 1718535,
+            "mix": [
+              0,
+              7,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 1849610,
+            "mix": [
+              3,
+              4,
+              1
+            ],
+            "first": "low"
+          },
+          {
+            "passed": 0,
+            "nano": 2139595,
+            "mix": [
+              0,
+              7,
+              2
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "sphinx-doc__sphinx-11445",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 13571390,
+            "mix": [
+              0,
+              27,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 1804815,
+            "mix": [
+              4,
+              4,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 12778525,
+            "mix": [
+              0,
+              23,
+              2
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "sphinx-doc__sphinx-11510",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 8103240,
+            "mix": [
+              0,
+              12,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 9670575,
+            "mix": [
+              2,
+              14,
+              1
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 9318915,
+            "mix": [
+              0,
+              12,
+              4
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "sphinx-doc__sphinx-7590",
+        "arms": [
+          {
+            "passed": 0,
+            "nano": 7832820,
+            "mix": [
+              0,
+              13,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 10622805,
+            "mix": [
+              2,
+              17,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 11265250,
+            "mix": [
+              0,
+              19,
+              0
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "sphinx-doc__sphinx-8035",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 5861020,
+            "mix": [
+              0,
+              11,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 6347740,
+            "mix": [
+              3,
+              12,
+              1
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 5825925,
+            "mix": [
+              0,
+              7,
+              4
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "sphinx-doc__sphinx-8269",
+        "arms": [
+          {
+            "passed": 0,
+            "nano": 2731770,
+            "mix": [
+              0,
+              10,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 2521115,
+            "mix": [
+              2,
+              6,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 2085980,
+            "mix": [
+              0,
+              9,
+              0
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "sympy__sympy-19783",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 3751365,
+            "mix": [
+              0,
+              10,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 3978820,
+            "mix": [
+              1,
+              8,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 5163890,
+            "mix": [
+              0,
+              15,
+              0
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "sympy__sympy-21930",
+        "arms": [
+          {
+            "passed": 0,
+            "nano": 3412370,
+            "mix": [
+              0,
+              12,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 1602730,
+            "mix": [
+              3,
+              6,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 6335730,
+            "mix": [
+              0,
+              15,
+              0
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "sympy__sympy-22080",
+        "arms": [
+          {
+            "passed": 0,
+            "nano": 8464635,
+            "mix": [
+              0,
+              15,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 10384170,
+            "mix": [
+              1,
+              18,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 0,
+            "nano": 7089845,
+            "mix": [
+              0,
+              13,
+              1
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "sympy__sympy-22456",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 2376050,
+            "mix": [
+              0,
+              11,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 2507260,
+            "mix": [
+              1,
+              8,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 7724710,
+            "mix": [
+              0,
+              16,
+              0
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "sympy__sympy-22714",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 3212470,
+            "mix": [
+              0,
+              11,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 4044025,
+            "mix": [
+              3,
+              9,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 3344195,
+            "mix": [
+              0,
+              10,
+              0
+            ],
+            "first": "medium"
+          }
+        ]
+      },
+      {
+        "issue": "sympy__sympy-22914",
+        "arms": [
+          {
+            "passed": 1,
+            "nano": 1557425,
+            "mix": [
+              0,
+              9,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 2105960,
+            "mix": [
+              2,
+              8,
+              0
+            ],
+            "first": "medium"
+          },
+          {
+            "passed": 1,
+            "nano": 1867855,
+            "mix": [
+              0,
+              6,
+              2
+            ],
+            "first": "medium"
+          }
+        ]
+      }
+    ],
+    "extra": 58468245,
+    "charge": 313178180,
+    "requests": 606,
+    "omitted": [
+      "sphinx-doc__sphinx-10673"
+    ]
+  },
+  "replay": {
+    "pre_edit": [
+      [
+        53,
+        14,
+        18
+      ],
+      [
+        0,
+        79,
+        6
+      ]
+    ],
+    "first_change": [
+      [
+        9,
+        5,
+        3
+      ],
+      [
+        0,
+        15,
+        2
+      ]
+    ]
+  },
+  "after": {
+    "fixed_medium": 31890500,
+    "s1_v3": 32961735,
+    "s1_v4p": 48535560
+  },
+  "overlap": {
+    "jev_system": 7,
+    "profile": 14,
+    "test": 5
+  }
+}
