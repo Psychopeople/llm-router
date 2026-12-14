@@ -1,4 +1,4 @@
-"""Compose chronological chapters around the existing Step06 and RouteFM cards."""
+"""Group independent experiments by intervention and decision unit."""
 from html import escape
 import json
 from pathlib import Path
@@ -93,7 +93,7 @@ def paired(table, study, route_test):
     return table(rows) + block + note
 
 
-def review(parts, table, episodes):
+def review(parts, table, episodes, md):
     assert len(parts) == 15
     # Retain every original fragment even though navigation follows a new reading order.
     cards = {f'e{i}': p[1:] for i,p in enumerate(parts,1)}
@@ -119,7 +119,7 @@ def review(parts, table, episodes):
         rate,cost = lite[k]
         lines.append([label,source,f'{rate:.2%}',f'${cost:.6f}','基线' if k=='medium' else delta(cost,lite['medium'][1])])
     add('lite', '五种 LiteLLM 方案中，哪些信号值得保留？', '单步回放 · 27 题',
-        '扩大到与上轮 Jev 不重合的任务，比较语义、复杂度、质量等级、执行阶段和历史反馈。',
+        '选取与 Jev 初测不重合的任务，比较语义、复杂度、质量等级、执行阶段和历史反馈。',
         '将开源路由方案映射到同一个模型的三个推理档位。49 个状态、73 轮、219 条历史分支。测试期间不更新 Adaptive，随机策略取 256 个种子均值。最后两行是补充对照。',
         table(lines,4),
         '五个主方案都没能在保持解决率的同时降费。Switchyard 持平但贵 1.59%。Adaptive 的历史正反馈会被原题中的致谢触发。后续 Jev 因而借用阶段信息和更新机制，用官方判分及费用作反馈。补充配置不到 0.2% 的平均节省仍需复验。',
@@ -127,7 +127,7 @@ def review(parts, table, episodes):
 
     add('jev-phase', '把执行阶段和真实回报交给 Jev，选择会改变吗？', '历史回放 · 38 题开发，12 题留出',
         '检验阶段信息能否帮助识别值得升档的状态，同时避免把对话中的感谢当成修复成功。',
-        '沿用前面两轮的 50 道历史题，重新划分开发与留出。把阶段、近期命令、改动和失败写入摘要，按判分和剩余费用更新 Jev 自带的共享打分头。仅由 Jev 选择最高分档位。表中是已分析过的 12 题、22 个状态、32 轮。',
+        '沿用此前收集的 50 道历史题，重新划分开发与留出。把阶段、近期命令、改动和失败写入摘要，按判分和剩余费用更新 Jev 自带的共享打分头。仅由 Jev 选择最高分档位。表中是已分析过的 12 题、22 个状态、32 轮。',
         old_rows(table, EV['validation'], [('medium','固定 Medium'),('plain','不加阶段'),('original_staged','原版头＋阶段'),
                  ('staged','完整摘要'),('brief','短摘要'),('no_cost','完整摘要，去掉费用项')]),
         '完整摘要在 22 个状态中仍有 21 次选中档，费用高 1.66%。单步回放把后续都固定为中档，无法观察连续选择是否会改变解题路径。因此再用新题从第一步跑到提交。',
@@ -223,82 +223,108 @@ def review(parts, table, episodes):
         f'首次改动时选低档从 9 次降为 0 次。实跑中 V4+ 在首次改动后花了 {money(after["s1_v4p"])}，中档为 {money(after["fixed_medium"])}，相差约占总额外费用的 {excess:.1%}。分段只描述各自轨迹，无法把差异归因于某次选择。',
         'system1-effort/reports/expand18_replay.json · expand18_sensitivity.json')
 
+    from runpy import run_path
+    from csv import DictReader
+    def rows(path):
+        return list(DictReader(path.read_text(encoding='utf-8-sig').splitlines()))
+    run_path(str(HERE/'fixed.py'))['append_studies'](cards,table,rows,md,episodes)
     return chapters(cards, overlap, sorted(all_ids & route_test))
 
 
 def chapters(cards, overlap, shared):
+    # Codes describe research questions. Stable HTML ids keep existing links working.
+    themes = {
+        'A': ('先看选档空间', '固定整题与只改一步，能获得的收益不同。'),
+        'B': ('四条独立的路由路线', '每条路线只和本轮基线比较。可直接打开任意一条。'),
+        'C': ('执行成本与实验环境', '分别看输入、工具往返、提示词和请求链路。'),
+    }
     groups = [
-        ('single', '早期单步选档', '12.12 — 12.13', '历史分支',
-         '固定工作区和消息前缀，只调整下一步推理档位。先问能否学到差异，再比较可用的输入信号。',
-         ['jev-head', 'lite']),
-        ('execution', '执行效率', '12.13', 'Step06',
-         '另一条路线直接研究执行器。即使不更换档位，减少重复搜索和收尾动作，能省下多少费用？',
-         ['e1','e2','e3','e4']),
-        ('feedback', '阶段与真实反馈', '12.13', 'Jev',
-         '与执行器研究并行。沿用<a href="#lite">五种方案的观察</a>，用 Switchyard 的阶段识别思路组织输入，借鉴 Adaptive 的反馈机制。选档仍由 Jev 单独完成。',
-         ['jev-phase','jev-live','jev-feedback']),
-        ('framework', '提示词与执行框架', '12.13', 'Step06',
-         '先确定提示词与执行循环，再核对外部路由的档位、进度和费用。这一步为新实验提供共同基线。前面的 Jev 实跑使用旧执行器，结果只在各自组内比较。',
-         ['e5','e6','e7','e8']),
-        ('request', '逐请求选档', '12.13 晚', 'System1Router',
-         '直接使用预训练分类器，复用前面<a href="#e7">两轮官方 P2</a> 的 29 道题做离线筛选。先改变重选时机，再改变输入，最后在不同题目上实跑。',
-         ['s1-frequency','s1-inputs','s1-check','s1-pilot']),
-        ('task', '按题选档与网关', '12.13 晚 — 12.14', 'RouteFM',
-         '与 <a href="#s1-repeat">System1Router 的复测</a>同期，RouteFM 从另一端切入。它在开局为整题选择档位，先检验历史画像，再核验网关和多轮执行。',
-         ['e9','e10','e11']),
-        ('replication', '两条路线的扩样复核', '12.13 晚 — 12.14', '并行复测',
-         '逐请求路线保留 V3、修订 V4，检验新增题上的节费。按题路线冻结开局预测，在固定测试集上改变画像规模。两边都与自己的固定中档配对。',
-         ['s1-repeat','s1-preedit','e12','e13','e14','e15']),
+        ('A1','fixed','整题固定档','不同档位能解决哪些不同的题？',
+         '30 题中 Medium 通过 18 题，High 通过 19 题。事后逐题选对最多通过 20 题。',
+         '先看 9 题小样本，再看 30 题扩样，最后估算开局选档和失败重跑的成本。两批共 117 条轨迹进入 <a href="#e12">RouteFM 画像</a>。',['fixed-nine','fixed-thirty','fixed-choice']),
+        ('A2','single','单步选档','只换下一步，能省多少钱？',
+         '五种主要方案都没能在保持解决率时降费。事后最优的节省不能当作实跑收益。',
+         '从相同工作区和消息前缀出发，比较 27 题上的候选信号，再估计已采集分支的上限。费用只含从该状态开始的续跑。',['lite','branch-ceiling']),
+        ('B1','progress','规则路由','靠报错和执行进展，何时该切档？',
+         'v2 在 12 题上切换 20 次，和 Medium 解出相同的 8 题，费用高约 13%。',
+         '十题实跑发现误判风险，回放原始请求检查规则，再分别用 6 题和 12 题验证两版进展策略。各轮预算和题目不同。',['router-ten','router-replay','progress-first','progress-v2']),
+        ('B2','feedback','Open-Jev','题后反馈能改善后续选档吗？',
+         '12 题中，更新版和冻结版都通过 7 题。更新版比冻结版贵 3.30%。',
+         '先用历史分支训练打分头，参考<a href="#lite">单步信号对照</a>加入阶段信息，再用旧执行器跑完整任务。最后一轮以冻结版为对照，单独看题后更新的影响。',['jev-head','jev-phase','jev-live','jev-feedback']),
+        ('B3','request','System1Router','每次请求重选，能否省钱又不丢题？',
+         '17 题复测中，V3 比 Medium 少花 7.56%，也少解 2 题。每解一题反而贵 18.85%。',
+         '复用<a href="#e7">官方 P2 的 29 题</a>回放，依次筛选重选频率和输入，再核对接入。9 题试跑后用另 17 题复测，最后追查首次改动前的降档。',['s1-frequency','s1-inputs','s1-check','s1-pilot','s1-repeat','s1-preedit']),
+        ('B4','task','RouteFM','按题面和历史画像，开局能选对档吗？',
+         '画像扩大至 100 题后，50 题全选 High。与 Medium 各通过 37 题，费用高 52.68%。',
+         '先用<a href="#fixed-thirty">30 题固定档轨迹</a>留出回放，再扩大画像并冻结预测。在独立 50 题上比较画像规模、策略及异常处理。<a href="#gateway">网关试跑</a>单列。',['e9','e12','e13','e14','e15']),
+        ('C1','cache','输入缓存','缓存命中率上升，总费用也会降吗？',
+         '换档后可以读到缓存。六题中共享行号索引的命中率达 96.58%，总费用仍高于原版。',
+         '先检验单会话换档，再单独看同仓库跨题共享和输入清洗。关注未命中量、输出和总费用，不能只看命中率。',['effort-cache','cache-index','cache-tools']),
+        ('C2','execution','工具与收尾','减少重复动作，节省能复现吗？',
+         '预览和搜索提示同时开启，18 题省 33.03%，36 道新题只省 2.84%。',
+         '从历史请求估算可删步骤，用两轮四组实跑验证，再回看重复探索、验证和收尾各占多少费用。',['e1','e2','e3','e4']),
+        ('C3','framework','提示词与执行器','额外指导值得加入默认模板吗？',
+         '官方循环下，两轮合计 P2 和 P3 均过 18/29，P3 多花 4.74%。保留 P2。',
+         '先比较三种提示词，恢复官方执行循环后在原题复测，再对 P2 和 P3 扩样。旧执行器试跑不计入 29 题。',['e5','e6','e7']),
+        ('C4','gateway','接口与网关','选档能否送达，计量是否可信？',
+         '隔离接口验收通过。新网关长轨迹试跑出现中断，正式 RouteFM 扩样沿用原网关。',
+         '第一项用模拟上游验证外部路由接口。后两项实际探测新网关的档位和传输。两种证据不能互相替代。',['e8','e10','e11']),
     ]
-    ordered = [k for *_, ids in groups for k in ids]
+    ordered = [key for *_, ids in groups for key in ids]
     assert len(ordered)==len(set(ordered))==len(cards) and set(ordered)==set(cards)
-    toc, body, jumps = [], [], []
-    index = 0
-    for g,(anchor,title,date,project,intro,ids) in enumerate(groups,1):
-        title_line = f'{g:02d}　{title}'
-        jumps.append(f'<a href="#{anchor}">{title_line}</a>')
-        toc.append(f'<h4><a href="#{anchor}">{title_line}</a></h4>')
-        body.append(f'<div class="chapter" id="{anchor}"><small>{date}　 /　{project}</small>'
-                    f'<h2>{title_line}</h2><p>{intro}</p></div>')
-        for key in ids:
-            index += 1
-            title, mode, why, how, result, conclusion, src = cards[key]
-            toc.append(f'<a href="#{key}">{index:02d}　{title}</a>')
-            if key in ('s1-repeat','e12'):
-                route, question = (('System1Router', '从 9 题到 17 道完整对照') if key=='s1-repeat'
-                                   else ('RouteFM', '从 30 题回放到 100 题画像、50 题检验'))
-                body.append(f'<div class="route-name">{route}　<span>{question}</span></div>')
-            body.append(f'<article id="{key}"><small>实验 {index:02d}　 /　{mode}</small><h3>{title}</h3>'
-                        f'<p><b>目的</b>　{why}</p><p><b>做法</b>　{how}</p>{result}'
-                        f'<aside><b>结论</b>　{conclusion}</aside><footer>数据来源　{src}</footer></article>')
-            if key=='s1-pilot':
-                body.append('<p class="next">沿逐请求路线继续读　<a href="#s1-repeat">查看 V3 与 V4+ 复测 →</a></p>')
-            elif key=='e11':
-                body.append('<p class="next">沿按题路线继续读　<a href="#e12">查看 RouteFM 扩样 →</a></p>')
-
-    # Dates refer to archived reports / commits, not inferred dependencies.
-    overview = f"""
-<article class="guide"><small>阅读说明　 /　{index} 项实验与复核 · {len(groups)} 个章节</small>
-<h3>两条选档路线怎样展开？</h3>
-<p>早期 Jev 研究了从分支结果学习选档。同期 Step06 先优化执行器，随后确定官方 P2 基线。进入统一框架后，两个实验分别研究每步重选和开局选一次。</p>
+    toc=['<a class="quick" href="#top">研究总览</a><a class="quick" href="#all">展开全文</a>']
+    overview, body = [], []
+    for code,anchor,title,question,summary,intro,ids in groups:
+        if code.endswith('1'):
+            label,hint=themes[code[0]]
+            toc.append(f'<h4>{code[0]}　{label}</h4>')
+            target={'A':'baselines','B':'replication','C':'systems'}[code[0]]
+            overview.append(f'<h2 id="{target}">{label}</h2><p>{hint}</p><div class="catalog">')
+        toc.append(f'<div class="navgroup" data-group="{anchor}"><a class="group-link" href="#{anchor}">{code}　{title}</a>')
+        overview.append(f'<a href="#{anchor}"><small>{code}　{title}　↗</small><strong>{question}</strong><span>{summary}</span></a>')
+        if code in ('A2','B4','C4'):
+            overview.append('</div>')
+        steps=[]
+        articles=[]
+        for n,key in enumerate(ids,1):
+            name,mode,why,how,result,conclusion,src=cards[key]
+            steps.append(f'<a href="#{key}">{n}. {name}</a>')
+            articles.append(f'<article id="{key}"><small><a href="#{anchor}">{code}　{title}</a>　 /　第 {n} 项，共 {len(ids)} 项　 /　{mode}</small><h3>{name}</h3>'
+                            f'<p><b>目的</b>　{why}</p><p><b>做法</b>　{how}</p>{result}'
+                            f'<aside><b>结论</b>　{conclusion}</aside><footer>数据来源　{src}</footer>'
+                            f'<div class="return"><a href="#{anchor}">↑ 本组目录</a><a href="#top">全部研究</a></div></article>')
+        if anchor=='task':
+            steps.append('<a href="#cases">附录 · 50 题明细</a>')
+        toc.append('<div class="sub">'+''.join(steps)+'</div></div>')
+        body.append(f'<div class="study" data-study="{anchor}"><div class="chapter" id="{anchor}">'
+                    f'<small>{code}　 /　{themes[code[0]][0]}</small><h2>{title} · {question}</h2>'
+                    f'<aside>{summary}</aside><p>{intro}</p><div class="steps">{"".join(steps)}</div></div>'
+                    +''.join(articles)+'</div>')
+    index=len(cards)
+    overview = '<div class="atlas" id="all">'+''.join(overview)+f"""
+<article class="guide"><small>复核说明　 /　{index} 项实验与复核 · {len(groups)} 个专题</small>
+<h3>哪些数据被复用了？</h3>
+<p>固定档的 9 题和 30 题进入 RouteFM 画像。官方 P2 的 5 题和 24 题用于 System1Router 回放。回放沿用已付费轨迹，不能再计一次费用。</p>
+<details class="scope-note"><summary>查看原始时间线</summary>
 <div class="tracks" aria-label="并行研究时间线">
+<div><strong>规则路由</strong><a href="#effort-cache"><time>12.11　22:43</time>同题缓存复测</a>
+<a href="#router-ten"><time>12.11　23:02</time>十题五组实跑</a><a href="#router-replay"><time>12.12</time>108 条请求回放</a></div>
+<div><strong>固定档对照</strong><a href="#fixed-nine"><time>12.13　21:35</time>9 题试跑</a>
+<a href="#fixed-thirty"><time>12.13　21:53</time>30 题扩样</a><a href="#fixed-choice"><time>同批测算</time>选档与重跑</a></div>
 <div><strong>System1Router</strong><a href="#s1-inputs"><time>12.13　21:58</time>五种输入回放</a>
 <a href="#s1-pilot"><time>12.13　23:05</time>9 题实跑</a><a href="#s1-repeat"><time>12.14　00:57</time>17 题复测</a></div>
 <div><strong>RouteFM</strong><a href="#e9"><time>12.13　23:31</time>30 题回放</a>
 <a href="#e13"><time>12.14　01:32</time>冻结开局预测</a><a href="#e14"><time>12.14　02:04</time>50 题独立测试</a></div>
 </div>
-<p class="ledger">北京时间，按实验记录的提交时间标注。两条路线并行，点击节点可直接跳到对应实验。</p>
+<p class="ledger">北京时间。规则路由与固定档实跑标首次请求记录，回放标核验日期，其余标实验记录提交时间。点击节点跳转。两轮固定档共 39 题、117 条轨迹，已计入<a href="#e12">画像集</a>，费用只算一次。</p></details>
 <details class="scope-note"><summary>比较口径与题号重合　·　两条路线有 {len(shared)} 道相同测试题</summary>
+<p>早期十题与 System1Router 两轮实跑另有五道 Astropy 同题（13033、13236、13398、13579、14309），与 RouteFM 正式画像和测试集均无重合。十题沿用当时的网关价表，费用只在该轮内比较。</p>
 <p>System1Router 两轮保留 26 道不同题，与 RouteFM 的 100 道画像题重合 {overlap["profile"]} 道，与 50 道测试题重合 {len(shared)} 道，也与早期 Jev 的两批实跑重合 {overlap["jev_system"]} 道。RouteFM 自身的画像题与测试题没有交集。</p>
 <p>两边测试题号相同的有 {escape("、".join(shared))}。同题也分别生成、判分，不能将结果当成独立重复，或跨表合计费用。<a href="#cases" data-shared>在 RouteFM 表里查看这 {len(shared)} 题 →</a></p>
 <p>System1Router 与 RouteFM 正式扩样均采用 SWE-bench Verified、mini-SWE-agent 2.4.6、P2、gpt-6-luna 与官方判分。单次求解最多 30 次请求、1,800 秒、$0.10，单次输出上限 16,384 Token。每题每组保留一次结果。</p>
 <p>表中金额为按各轮价表估算的美元模型费，包含未解出题目的已知费用。每解一题成本等于总费用除以通过数。历史回放不增加模型费用，单步回放按题等权。新网关探测单列，旧执行器与新版结果分开解释。</p>
 <p>并行研究的来源路径从各自项目根目录起算。随报告保留的脱敏数据见 research/routefm-150/parallel/evidence.json。</p></details>
-<button onclick="window.print()">打印 / 存为 PDF</button></article>"""
-    quick = ('<a class="quick" href="#top">↑ 概览</a><a class="quick" href="#jev-feedback">Jev 反馈</a>'
-             '<a class="quick" href="#s1-repeat">逐步复测</a><a class="quick" href="#e13">画像扩样</a>'
-             '<a class="quick" href="#e14">独立对比</a><a class="quick" href="#cases">逐题明细</a>')
-    mobile = '<details class="chapters"><summary>按章节浏览</summary>'+''.join(jumps)+'</details>'
-    return dict(toc=quick+mobile+''.join(toc), body=overview+''.join(body), count=index, shared=shared,
+<button onclick="window.print()">打印全部 / 存为 PDF</button></article></div>"""
+    return dict(toc=''.join(toc), body=overview+''.join(body), count=index, shared=shared,
                 css=(HERE/'review.css').read_text(encoding='utf8'),
                 script=(HERE/'review.js').read_text(encoding='utf8'))

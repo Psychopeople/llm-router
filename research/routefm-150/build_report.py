@@ -32,7 +32,7 @@ item(1,'增加开发指导，能让模型少走弯路吗？','实跑 · 5 题 ×
 item(1,'恢复官方循环后，进度能对齐吗？','实跑与重放 · 同 5 题','旧执行器在未完成响应后可能与网关记住不同的尝试位置，干扰下一次选档。需要确认进度同步和三组表现。','使用 mini-SWE-agent 2.4.6 DefaultAgent，单独记录已送达的尝试位置。先重放旧请求，再跑原来五题。首次请求没有上一轮进度。',old('native/README.md')+old('native/README.md',1),'重放未匹配数从 72 降到 0，实跑也为 0。P3 比同轮 P2 少花 6.05% 并多通过 1 题。实跑没有无动作重试，此类修复由离线故障重放验证。','studies/step06/native/README.md')
 item(1,'DevSkills 值得设为默认吗？','实跑 · 24 题 × 2 组','5 题复测中 P3 表现较好。扩大题量，确认提示词收益是否稳定。','原生执行器、auto-progress v2、题面及预算保持一致。合并行含前次官方循环的 5 题，不重复计入旧执行器试跑。',old('wide/README.md',0,1),'本轮 P3 多花 7.30%，少解 1 题。两轮合计同为 18/29，P3 贵 4.74%。保留 P2 官方模板。','studies/step06/wide/README.md')
 item(1,'外部路由接入会破坏执行记录吗？','离线验收 · 模拟上游','外部模型需要可靠的工具证据、档位回执和反馈去重。先排除进度错位、错误计费和反馈重复。','在隔离网关重放 29 题、339 次请求。四种模式各运行一次，检查选择是否符合预期。'+ ' 真实主模型新增费用 $0，无新增通过率。',table([['模式','模拟请求','档位切换','符合预期'],['固定 Medium',339,0,339],['按题',339,0,339],['按阶段',339,25,339],['逐请求',339,43,339]]),'共 1,356 次模拟请求符合预期。验证了接入和记录逻辑，不能据此推断真实缓存收益或通过率。','studies/step06/bridge/ACCEPTANCE.md')
-item(2,'历史题面能帮助 RouteFM 选档吗？','离线回放 · 30 题','先用已有轨迹检验开局选档，避免直接扩大付费实验。同时检查允许少量预测分差再选便宜档的效果。','复用 90 条固定档轨迹。逐题留出排除待测题的三档记录，按仓库留出排除整个仓库。每格为通过题数与 30 题估算美元。分差规则在接近最高分的候选里选历史均价最低者。',md(here.parent/'routefm-effort/README.md',0,5),'逐题留出有 27 题选 High，解出 18 题，与 Medium 持平但更贵。按仓库留出有 29 题选 High。放宽分差能省钱，也有丢题风险。本轮只回放，未新增解题费用。','research/routefm-effort/README.md')
+item(2,'历史题面能帮助 RouteFM 选档吗？','离线回放 · 30 题','先用已有轨迹检验开局选档，避免直接扩大付费实验。同时检查允许少量预测分差再选便宜档的效果。','复用<a href="#fixed-thirty">30 题三档对照</a>的 90 条轨迹。逐题留出排除待测题的三档记录，按仓库留出排除整个仓库。每格为通过题数与 30 题估算美元。分差规则在接近最高分的候选里选历史均价最低者。',md(here.parent/'routefm-effort/README.md',0,5),'逐题留出有 27 题选 High，解出 18 题，与 Medium 持平但更贵。按仓库留出有 29 题选 High。放宽分差能省钱，也有丢题风险。本轮只回放，未新增解题费用。','research/routefm-effort/README.md')
 probes=[['探测场景','成功且有用量','输入 Token','输出 Token','估价 USD']]
 for file,label in [('probe','公开题面'),('tools','首次工具'),('followup','工具返回后'),('control','短答案计算'),('keepalive','连接复用')]:
     u=[json.loads(line).get('usage') for line in read(here/(file+'.jsonl')).splitlines()]
@@ -53,7 +53,7 @@ def sums(split):
         c=sum(int(v['cost_nano']) for v in z)/1e9
         data.append([a.title(),f'{ok}/{len(z)}',f'{ok/len(z):.1%}',usd(c),usd(c/len(z)),usd(c/ok)])
     return table(data)
-item(2,'100 道题构建的画像有什么差别？','实跑与复用 · 100 题','给同一个 gpt-6-luna 的 Low、Medium、High 分别建立历史样本，判断哪一档能力更强、代价多大。','每档用题面向量、是否解决和轨迹费用建画像。复用同配置的 39 道历史题，本轮新增 61 道。三档各自独立会话。原网关小探测的推理 Token 为 29 / 51 / 54，仅作链路检查。',sums('profile'),'High 在画像集多解 5 题，Medium 的单次解决成本更低。完整画像三档合计 $1.347707，含复用轨迹，不能算作本轮新增账单。','research/routefm-150/original/episodes.csv')
+item(2,'100 道题构建的画像有什么差别？','实跑与复用 · 100 题','给同一个 gpt-6-luna 的 Low、Medium、High 分别建立历史样本，判断哪一档能力更强、代价多大。','每档用题面向量、是否解决和轨迹费用建画像。复用<a href="#fixed-nine">首轮 9 题</a>和<a href="#fixed-thirty">扩样 30 题</a>的全部 117 条轨迹，本轮新增 61 道。三档各自独立会话。原网关小探测的推理 Token 为 29 / 51 / 54，仅作链路检查。',sums('profile'),'High 在画像集多解 5 题，Medium 的单次解决成本更低。完整画像三档合计 $1.347707，含复用轨迹，不能算作本轮新增账单。','research/routefm-150/original/episodes.csv')
 metrics=rows(orig/'results/metrics.csv')
 scale=[['画像题数','抽样次数','High 占比','平均通过率','通过数范围','平均成本']]
 for n in [8,16,30,64,100]:
@@ -79,7 +79,7 @@ for label,exclude in [('全部 50 题',[]),('排除网关拒绝 · 49 题',['blo
 item(2,'剔除异常后，结论会改变吗？','敏感性复核 · 无新增请求','排除网关拒绝、空补丁和画像题替换影响结论的可能。','测试集原题保留。SymPy 13974 的 Low 第六次请求被拒，只计前五次已知费用。Sphinx 9229 的 High 达限且补丁为空。主分析均记未解决。下表每格为通过数和费用。',table(sets)+table([['画像处理','High 选择','通过','50 题费用']]+[[label,r['high']+'/50',r['solved']+'/50',usd(float(r['usd_est']))] for label,r in [('同仓库替补',metrics[-1]),('恢复超时题，Low 计未过',rows(orig/'results/timeout/metrics.csv')[-1])]]),'三档都有正式报告的 48 题上，Medium 和 High 仍各通过 37 题。画像集 SymPy 13615 被拒后由 24066 替补，13877 判分超时后由 12489 替补。恢复超时题也没有改变最终选择。','original/results/timeout/metrics.csv · original/verify.py')
 # A published snapshot makes the report reproducible without the other workspaces.
 from runpy import run_path
-extra=run_path(str(here/'parallel/review.py'))['review'](parts,table,episodes)
+extra=run_path(str(here/'parallel/review.py'))['review'](parts,table,episodes,md)
 body,toc=extra['body'],extra['toc']
 detail=[['独立测试题','Low · USD','Medium · USD','High · USD','KNN-5','RouteFM']]
 plan=json.loads(read(orig/'results/frozen.json'))
@@ -108,17 +108,17 @@ input,button,select{font:inherit;color:inherit;border:1px solid #c3d5d9;backgrou
 @media print{nav,button,input,select{display:none}main{display:block;width:100%}header,body{background:white;color:#102c39}header p,header small,section strong,section div,section div:last-child strong{color:#102c39}article{break-inside:avoid;padding:10px}#cases .scroll,.scroll{max-height:none;overflow:visible}th,td,#cases td{white-space:normal;font-size:9pt;padding:4px}tr[hidden]{display:table-row}#cases tr{break-inside:avoid}#cases th{position:static}#cases{break-inside:auto}}
 """+extra['css']+"""
 </style>
-<header id="top"><small>AGENT ROUTER　 /　研究记录　 <span>2026.12.12 — 12.14</span></small><h1>怎样减少执行开销，何时选择推理档位？</h1>
-<p>三种选档策略都没能稳定地在保持解决率的同时降低费用。后续继续用官方 P2 和固定中档作对照。下列费用变化均相对各自同批中档。</p>
-<section aria-label="各组主要实验">
-<a href="#jev-feedback"><span>Jev　·　题后更新，旧执行器</span><strong>7 / 12 通过　<b>+25.67%</b></strong><em>与中档通过数相同 →</em></a>
-<a href="#s1-repeat"><span>System1Router V3　·　逐请求</span><strong>7 / 17 通过　<b>−7.56%</b></strong><em>比中档少解 2 题 →</em></a>
-<a href="#e14"><span>RouteFM 100　·　开局选档</span><strong>37 / 50 通过　<b>+52.68%</b></strong><em>50 题全选 High →</em></a>
-</section></header>
+<header id="top"><small>AGENT ROUTER　 /　实验报告　　 2026.12.11 — 12.14</small>
+<h1>怎样选推理档位，怎样减少执行开销？</h1>
+<p>37 项实验与复核，分为 10 个专题。先看不同档位能解决哪些题，再比较四条选档路线。执行器和网关实验单独评估。</p>
+<section><a href="#baselines"><span>A　基准与上限</span><strong>换档有多少价值？</strong><em>整题与单步对照 →</em></a>
+<a href="#replication"><span>B　路由策略</span><strong>如何做出选择？</strong><em>四条路线各自验证 →</em></a>
+<a href="#systems"><span>C　执行与测量</span><strong>成本花在哪里？</strong><em>缓存、工具与环境 →</em></a></section></header>
+<div class="bar"><a href="#top">← 研究总览</a><b id="current"></b><a href="#all">展开全文</a></div>
 <main><nav aria-label="实验目录">"""+toc+"""</nav><div>"""+body+"""
-<article id="cases"><small>附录　 /　RouteFM 配对轨迹</small><h3>50 道独立测试题</h3><p>浅黄色表示 Medium 和 High 的解题结果不同。费用精确到小数点后六位。筛选同题后，可分别打开 <a href="#pairs-pilot" data-pair="pilot">System1Router 首轮 3 题</a> 和 <a href="#pairs-repeat" data-pair="repeat">复测 2 题</a>。</p>
+<div class="study" data-study="task"><article id="cases"><small>附录　 /　RouteFM 配对轨迹</small><h3>50 道独立测试题</h3><p>浅黄色表示 Medium 和 High 的解题结果不同。费用精确到小数点后六位。筛选同题后，可分别打开 <a href="#pairs-pilot" data-pair="pilot">System1Router 首轮 3 题</a> 和 <a href="#pairs-repeat" data-pair="repeat">复测 2 题</a>。</p>
 <input id="query" aria-label="搜索题号" placeholder="输入仓库名或题号"><select aria-label="筛选结果" id="filter"><option>全部</option><option>Medium 与 High 不同</option><option>三档结果有差异</option><option>拒绝或空补丁</option><option>与 System1Router 同题</option></select> <span id="num">50 题</span>"""+table(detail)+"""
-<footer>RouteFM 计价依据　原网关每百万 Token 的普通输入、读取、短写、长写和输出依次为 $0.10、$0.01、$0.125、$0.25、$0.50。RouteFM 原网关队列已知用量约 $1.436525，含中断和排除尝试。计入正式结果的新增轨迹约 $1.379319。未知费用未估补。<br>复核文件　research/routefm-150/original/verify.py　·　实验记录提交 364bfa5</footer></article>
+<footer>RouteFM 计价依据　原网关每百万 Token 的普通输入、读取、短写、长写和输出依次为 $0.10、$0.01、$0.125、$0.25、$0.50。RouteFM 原网关队列已知用量约 $1.436525，含中断和排除尝试。计入正式结果的新增轨迹约 $1.379319。未知费用未估补。<br>复核文件　research/routefm-150/original/verify.py　·　实验记录提交 364bfa5</footer></article></div>
 </div></main>
 <script>
 const get=id=>document.getElementById(id), q=get('query'), f=get('filter');

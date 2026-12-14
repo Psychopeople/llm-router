@@ -61,11 +61,33 @@ window.addEventListener('hashchange', revealPanel)
 revealPanel()
 
 const nav = document.querySelector('nav')
+function route(){
+  const key=location.hash.slice(1)
+  const target=document.getElementById(key)
+  const group=target?.closest('[data-study]')?.dataset.study
+  const all=key==='all'
+  document.body.classList.toggle('reading',!!group)
+  document.body.classList.toggle('full',all)
+  document.querySelectorAll('[data-study]').forEach(el=>{
+    el.classList.toggle('away',!all && el.dataset.study!==group)
+  })
+  document.querySelectorAll('[data-group]').forEach(el=>{
+    el.classList.toggle('chosen',el.dataset.group===group)
+  })
+  const current=nav.querySelector('.chosen .group-link')
+  document.getElementById('current').textContent=current?.textContent || ''
+  document.title='Agent Router · '+(current?.textContent || '研究总览')
+  if(target)target.scrollIntoView({block:'start'})
+  else window.scrollTo(0,0)
+  active=null
+  highlight()
+}
+window.addEventListener('hashchange',route)
 const content = [...document.querySelectorAll('.chapter[id], article[id]')]
 let active
 function highlight() {
   const threshold = Math.min(innerHeight * 0.3, 205)
-  const item = content.filter(e => e.getBoundingClientRect().top <= threshold).pop()
+  const item = content.filter(e => e.getClientRects().length && e.getBoundingClientRect().top <= threshold).pop()
   const hash = item ? '#' + item.id : '#top'
   if (hash === active) return
   active = hash
@@ -83,7 +105,7 @@ function highlight() {
 }
 window.addEventListener('scroll', highlight, {passive:true})
 window.addEventListener('resize', highlight)
-highlight()
+route()
 
 let openedForPrint = []
 window.addEventListener('beforeprint',() => {

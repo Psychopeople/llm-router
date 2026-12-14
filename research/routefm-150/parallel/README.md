@@ -1,6 +1,12 @@
 # 并行实验的报告数据
 
-[整合报告](../experiments.html) 由 [build_report.py](../build_report.py) 生成。原 Step06 和 RouteFM 的 15 项内容保留 `#e1` 到 `#e15` 的地址。页面顺序和显示编号由 [review.py](review.py) 统一安排。新增实验使用稳定的文字锚点。时间线标的是实验记录提交时刻，章内优先按问题、对照、复测组织。
+[整合报告](../experiments.html) 由 [build_report.py](../build_report.py) 生成。原 Step06 和 RouteFM 的 15 项内容保留 `#e1` 到 `#e15` 的地址。页面顺序和显示编号由 [review.py](review.py) 统一安排。新增实验使用稳定的文字锚点。首页按研究问题导航，原始时间线保留在复核说明中。
+
+- A 组分别衡量整题固定档差异和单步选择空间。
+- B 组分别呈现规则路由、Open-Jev、System1Router 和 RouteFM，每条路线独立对照。
+- C 组分别讨论缓存、工具往返、提示词与执行器、接口与网关。
+
+直接打开 #jev-feedback 等旧链接会显示所属专题。#all 展开完整报告，打印始终包含所有专题。专题按稳定锚点聚合，新增实验证据时同步更新分组和测试。
 
 ## 日常重建
 
