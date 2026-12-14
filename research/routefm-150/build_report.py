@@ -77,15 +77,10 @@ for label,exclude in [('全部 50 题',[]),('排除网关拒绝 · 49 题',['blo
         line.append(str(sum(int(r['solved']) for r in z))+' 题 / '+usd(sum(int(r['cost_nano']) for r in z)/1e9))
     sets.append(line)
 item(2,'剔除异常后，结论会改变吗？','敏感性复核 · 无新增请求','排除网关拒绝、空补丁和画像题替换影响结论的可能。','测试集原题保留。SymPy 13974 的 Low 第六次请求被拒，只计前五次已知费用。Sphinx 9229 的 High 达限且补丁为空。主分析均记未解决。下表每格为通过数和费用。',table(sets)+table([['画像处理','High 选择','通过','50 题费用']]+[[label,r['high']+'/50',r['solved']+'/50',usd(float(r['usd_est']))] for label,r in [('同仓库替补',metrics[-1]),('恢复超时题，Low 计未过',rows(orig/'results/timeout/metrics.csv')[-1])]]),'三档都有正式报告的 48 题上，Medium 和 High 仍各通过 37 题。画像集 SymPy 13615 被拒后由 24066 替补，13877 判分超时后由 12489 替补。恢复超时题也没有改变最终选择。','original/results/timeout/metrics.csv · original/verify.py')
-groups=['执行效率','提示词与执行框架','RouteFM 与网关']
-body=''
-toc=''
-for i,(g,title,mode,why,how,result,conclusion,src) in enumerate(parts,1):
-    if i==1 or g!=parts[i-2][0]:
-        toc+=f'<h4>0{g+1}　{groups[g]}</h4>'
-        body+=f'<h2>0{g+1}　{groups[g]}</h2>'
-    toc+=f'<a href="#e{i}">{i:02d}　{title}</a>'
-    body+=f'<article id="e{i}"><small>实验 {i:02d}　 /　{mode}</small><h3>{title}</h3><p><b>目的</b>　{why}</p><p><b>做法</b>　{how}</p>{result}<aside><b>结论</b>　{conclusion}</aside><footer>数据来源　{src}</footer></article>'
+# A published snapshot makes the report reproducible without the other workspaces.
+from runpy import run_path
+extra=run_path(str(here/'parallel/review.py'))['review'](parts,table,episodes)
+body,toc=extra['body'],extra['toc']
 detail=[['独立测试题','Low · USD','Medium · USD','High · USD','KNN-5','RouteFM']]
 plan=json.loads(read(orig/'results/frozen.json'))
 for i,t in enumerate(plan['tasks']):
@@ -111,27 +106,30 @@ p{margin:10px 0;color:#405965}b{color:#0a6b5a}aside{padding:13px 16px;background
 input,button,select{font:inherit;color:inherit;border:1px solid #c3d5d9;background:#fff;padding:6px 11px;border-radius:6px;max-width:100%;margin:4px}button{cursor:pointer}#cases .scroll{max-height:650px}#cases th{position:sticky;top:0}#cases td{font-size:13px}#cases td:first-child{white-space:normal;min-width:175px}#cases tr.diff{background:#fff4de}
 @media(max-width:950px){main{display:block}nav{position:static;height:auto;padding-bottom:0}nav a:not(.quick),nav h4{display:none}nav a.quick{display:inline-block}section{gap:9px}section strong{font-size:22px}section div{font-size:12px}}
 @media print{nav,button,input,select{display:none}main{display:block;width:100%}header,body{background:white;color:#102c39}header p,header small,section strong,section div,section div:last-child strong{color:#102c39}article{break-inside:avoid;padding:10px}#cases .scroll,.scroll{max-height:none;overflow:visible}th,td,#cases td{white-space:normal;font-size:9pt;padding:4px}tr[hidden]{display:table-row}#cases tr{break-inside:avoid}#cases th{position:static}#cases{break-inside:auto}}
+"""+extra['css']+"""
 </style>
-<header id="top"><small>AGENT ROUTER　 /　研究记录　　 2026.12.13 — 12.14</small><h1>减少执行开销，怎样选思考档位？</h1>
-<p>执行器优化在新题上的节省缩小，附加提示词也没有带来稳定收益。独立测试中，RouteFM 对 50 题全部选择 High。按本批数据，保留 P2 官方模板和固定 Medium 作为后续对照更合适。</p>
-<section><div>固定 Medium 通过<strong>37 / 50</strong>总成本 $0.230917</div><div>RouteFM 100 通过<strong>37 / 50</strong>总成本 $0.352573</div><div>相对 Medium 的成本变化<strong>+52.68%</strong>两种方法各独赢 1 题</div></section></header>
-<main><nav><a class="quick" href="#top">↑ 概览</a><a class="quick" href="#e13">画像扩样</a><a class="quick" href="#e14">独立对比</a><a class="quick" href="#cases">逐题明细</a>"""+toc+"""</nav><div>
-<article style="margin-top:30px"><small>阅读说明　 /　15 项实验与复核</small><p>仅汇总本轮负责的 Step06 与 RouteFM 工作。其他团队的训练、路由策略和缓存研究未纳入。历史固定档轨迹只作为回放和画像来源。</p>
-<p>金额为美元估价，含未解出题目的已知模型费用。每解一题成本按总费用除以通过数计算。历史回放展示所选轨迹费用，未重复调用主模型。不同批次题目、计价和执行配置存在差异，请在同一表内比较，不要跨表累加。</p>
-<p>正式扩样使用 SWE-bench Verified、mini-SWE-agent 2.4.6、官方 P2、gpt-6-luna 和官方判分。每题上限 30 次请求、1,800 秒、预算 $0.10，单次最多输出 16,384 Token。100 题画像与 50 题测试按题号隔离，仓库有重叠。每题每档一次，结果不能证明档位等效。</p>
-<button onclick="window.print()">打印 / 存为 PDF</button></article>"""+body+"""
-<article id="cases"><small>附录　 /　配对轨迹</small><h3>50 道独立测试题</h3><p>浅黄色表示 Medium 和 High 的解题结果不同。费用精确到小数点后六位。</p>
-<input id="query" aria-label="搜索题号" placeholder="输入仓库名或题号"><select aria-label="筛选结果" id="filter"><option>全部</option><option>Medium 与 High 不同</option><option>三档结果有差异</option><option>拒绝或空补丁</option></select> <span id="num">50 题</span>"""+table(detail)+"""
-<footer>计价依据　原网关每百万 Token 的普通输入、读取、短写、长写和输出依次为 $0.10、$0.01、$0.125、$0.25、$0.50。原网关本轮队列已知用量约 $1.436525，含中断和排除尝试。计入正式结果的新增轨迹约 $1.379319。未知费用未估补。<br>复核文件　research/routefm-150/original/verify.py　·　实验记录提交 364bfa5</footer></article>
+<header id="top"><small>AGENT ROUTER　 /　研究记录　 <span>2026.12.12 — 12.14</span></small><h1>怎样减少执行开销，何时选择推理档位？</h1>
+<p>三种选档策略都没能稳定地在保持解决率的同时降低费用。后续继续用官方 P2 和固定中档作对照。下列费用变化均相对各自同批中档。</p>
+<section aria-label="各组主要实验">
+<a href="#jev-feedback"><span>Jev　·　题后更新，旧执行器</span><strong>7 / 12 通过　<b>+25.67%</b></strong><em>与中档通过数相同 →</em></a>
+<a href="#s1-repeat"><span>System1Router V3　·　逐请求</span><strong>7 / 17 通过　<b>−7.56%</b></strong><em>比中档少解 2 题 →</em></a>
+<a href="#e14"><span>RouteFM 100　·　开局选档</span><strong>37 / 50 通过　<b>+52.68%</b></strong><em>50 题全选 High →</em></a>
+</section></header>
+<main><nav aria-label="实验目录">"""+toc+"""</nav><div>"""+body+"""
+<article id="cases"><small>附录　 /　RouteFM 配对轨迹</small><h3>50 道独立测试题</h3><p>浅黄色表示 Medium 和 High 的解题结果不同。费用精确到小数点后六位。筛选同题后，可分别打开 <a href="#pairs-pilot" data-pair="pilot">System1Router 首轮 3 题</a> 和 <a href="#pairs-repeat" data-pair="repeat">复测 2 题</a>。</p>
+<input id="query" aria-label="搜索题号" placeholder="输入仓库名或题号"><select aria-label="筛选结果" id="filter"><option>全部</option><option>Medium 与 High 不同</option><option>三档结果有差异</option><option>拒绝或空补丁</option><option>与 System1Router 同题</option></select> <span id="num">50 题</span>"""+table(detail)+"""
+<footer>RouteFM 计价依据　原网关每百万 Token 的普通输入、读取、短写、长写和输出依次为 $0.10、$0.01、$0.125、$0.25、$0.50。RouteFM 原网关队列已知用量约 $1.436525，含中断和排除尝试。计入正式结果的新增轨迹约 $1.379319。未知费用未估补。<br>复核文件　research/routefm-150/original/verify.py　·　实验记录提交 364bfa5</footer></article>
 </div></main>
 <script>
 const get=id=>document.getElementById(id), q=get('query'), f=get('filter');
+const sharedTasks=new Set("""+json.dumps(extra['shared'])+""");
 function refresh(){let n=0;for(const row of document.querySelectorAll('#cases tbody tr')){
 const t=Array.from(row.cells,c=>c.textContent),[l,m,h]=t.slice(1,4).map(x=>x.startsWith('通过'));
-row.classList.toggle('diff',m!==h);row.hidden=!(t[0].toLowerCase().includes(q.value.toLowerCase().trim())&&[true,m!==h,l!==m||m!==h,/拒绝|空补丁/.test(t.join(''))][f.selectedIndex]);if(!row.hidden)n++}
+row.classList.toggle('diff',m!==h);row.hidden=!(t[0].toLowerCase().includes(q.value.toLowerCase().trim())&&[true,m!==h,l!==m||m!==h,/拒绝|空补丁/.test(t.join('')),sharedTasks.has(t[0])][f.selectedIndex]);if(!row.hidden)n++}
 get('num').textContent=n+' 题'}
 q.oninput=f.onchange=refresh;refresh();
-if('IntersectionObserver' in window){const obs=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+e.target.id))}}),{rootMargin:'-5% 0px -65% 0px'});document.querySelectorAll('article[id]').forEach(a=>obs.observe(a))}
+// The active chapter and experiment follow the viewport, including jumps to nested tables.
+"""+extra['script']+"""
 </script></html>"""
 (here/'experiments.html').write_text(html,encoding='utf8')
-print(len(parts),len(html),html.count('<table>'),probes)
+print(extra['count'],len(html),html.count('<table>'),probes)

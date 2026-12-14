@@ -1,0 +1,103 @@
+a{color:#086856;text-decoration-color:#8ebcb3;text-underline-offset:.23em}
+a:focus-visible,summary:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #db8e35;outline-offset:3px}
+header{padding-top:35px;padding-bottom:32px}
+header small span{white-space:nowrap}
+header p{max-width:970px;margin-bottom:0}
+header section{margin-top:22px;gap:24px}
+header section a{display:block;color:#d0e0e5;text-decoration:none;border-top:1px solid #547581;
+    padding:13px 0 0;font-size:14px;line-height:1.6}
+header section a:hover{border-color:#79e5c9;color:white}
+header section a span{display:block;font-size:13px;color:#b9d1d8}
+header section a strong{color:#f7fafa;font-size:clamp(19px,1.85vw,26px);line-height:1.5;margin:4px 0;letter-spacing:.005em}
+header section a em{font-size:15px;color:#87ebce;font-style:normal;display:inline-block}
+header section a b{color:#ffd0a1;font-weight:600}
+nav{scrollbar-width:thin;scrollbar-color:#b7cfcb transparent;overscroll-behavior:contain}
+nav h4 a{padding:3px 0;color:#086856}
+nav .quick{display:inline-block;padding:4px 7px;font-size:12px;font-weight:bold}
+nav>a:not(.quick){padding:5px 6px 5px 30px;text-indent:-24px;line-height:1.58}
+.chapters{display:none}
+.guide{margin-top:28px}
+.guide p{margin:8px 0 13px}.guide h3{font-size:23px;margin-bottom:7px}
+.guide button{font-size:13px;margin:15px 0 0}
+.tracks{margin:18px 0 8px}
+.tracks>div{display:grid;grid-template-columns:minmax(132px,1.02fr) repeat(3,1fr);align-items:stretch;
+    margin-bottom:5px;gap:4px;--ink:#096959;--tint:#e8f6f1}
+.tracks>div+div{--ink:#285778;--tint:#eaf1f7}
+.tracks strong,.tracks a{display:flex;flex-direction:column;justify-content:center;color:var(--ink);background:var(--tint);
+    padding:10px 14px;font-size:14px;text-decoration:none;line-height:1.55}
+.tracks strong{border-left:4px solid var(--ink);border-radius:5px 0 0 5px}
+.tracks a:last-child{border-radius:0 5px 5px 0}
+.tracks time{display:block;font-family:Consolas,monospace;font-size:12px;margin-bottom:4px}
+.tracks a:hover{color:white;background:var(--ink)}
+.chapter{margin:36px 0 17px;padding-top:18px;border-top:1px solid #c2d5d6}
+.chapter h2{margin:2px 0 4px;letter-spacing:.02em}.chapter p{margin:0}
+.route-name{color:#0a695b;font-size:18px;font-weight:bold;margin:22px 0 10px}
+.route-name span{font-size:14px;color:#425966;font-weight:normal}
+.next{font-size:14px;text-align:right;margin:-6px 3px 16px}
+details>summary{cursor:pointer;font-weight:600;color:#0b6658;line-height:1.7}
+details>summary:hover{text-decoration:underline;text-underline-offset:4px}
+details.scope-note,details.matrix{border:1px solid #d6e4e5;border-radius:7px;padding:11px 15px;font-size:14px}
+details p{font-size:14px}
+.matrix{background:#fbfdfd;margin-top:12px;min-width:0}
+.matrix .scroll{max-height:490px;margin:8px 0 3px}
+.matrix th{position:sticky;top:0}
+.matrix td{font-size:13px}.matrix tr.diff{background:#fff3dc}
+.matrix output{display:block;color:#13564e;font-size:14px;line-height:1.7;margin-top:9px}
+.matrix output span{display:inline-block;padding-right:16px}
+.matrix select{margin-left:6px}
+.ledger,.guide p.ledger{color:#536d76;font-size:13px;line-height:1.65;margin:10px 0 16px}
+footer{overflow-wrap:anywhere}article:target{border-color:#7db8af}
+@media(max-width:1100px){.tracks strong,.tracks a{padding:9px;font-size:13px}}
+@media(max-width:950px){
+  .chapters{display:block;margin:9px 0 0;font-size:14px}
+  nav .chapters a:not(.quick){display:block}
+  main>div,article{min-width:0}
+  nav{padding-right:0}
+}
+@media(max-width:700px){
+  header small{font-size:11px;letter-spacing:0}
+  header{padding-top:21px;padding-bottom:22px}header p{font-size:14px}
+  header section{grid-template-columns:1fr;gap:12px;margin-top:18px}
+  header section a{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:12px;padding:8px 0 0;gap:3px}
+  header section a strong{grid-column:1;grid-row:2;font-size:18px;margin:0;white-space:nowrap}
+  header section a span{grid-column:1 / -1;font-size:13px}
+  header section a em{font-size:12px;text-align:right;max-width:42vw}
+  header h1{font-size:24px;margin-top:12px;text-wrap:balance}
+  .guide{margin-top:18px}.guide h3,.chapter h2{font-size:20px}
+  .tracks>div{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin-bottom:10px}
+  .tracks strong{grid-column:1/-1;border-radius:3px 3px 0 0;padding:6px 8px}
+  .tracks a,.tracks a:last-child{padding:8px 4px;font-size:12px;text-align:center;border-radius:0}
+  .tracks time{font-size:11px}
+  .matrix select{margin:5px 0}
+  .scroll{background:linear-gradient(90deg,#fff0,#dae6e9) right/9px 100% no-repeat}
+  article .scroll th:first-child,article .scroll td:first-child{position:sticky;left:0;background:#f1f6f6;z-index:1;
+    min-width:104px;max-width:125px;white-space:normal;line-height:1.4;overflow-wrap:anywhere}
+  .matrix .scroll td:first-child,.matrix .scroll th:first-child{min-width:112px}
+  article .scroll th:first-child{z-index:2;background:#e4eff2}
+  #cases .scroll td:first-child{min-width:115px}
+  .matrix tr.diff td:first-child,#cases tr.diff td:first-child{background:#faedcf}
+  details.scope-note,details.matrix{padding:10px}
+  th,td{padding:8px 10px;font-size:13px}
+}
+@media(max-width:370px){
+  header section a strong{font-size:16px}
+  header section a em{max-width:35vw}
+  header small{font-size:10px}
+}
+@media print{
+  header{padding:4px 0 14px}header section{gap:12px}
+  header section a,header section a span,header section a strong,header section a b,header section a em{color:#102c39}
+  header section a strong{font-size:13pt}
+  .matrix .scope,.matrix output,.next{display:none}
+  details.matrix .scroll{max-height:none}
+  .matrix td{font-size:8.5pt}.matrix th{position:static}
+  .chapter,.route-name,h3{break-after:avoid}
+  .matrix tr, .tracks>div{break-inside:avoid}
+  .guide{margin-top:0}.tracks>div{grid-template-columns:1fr 1fr 1fr 1fr}
+  .tracks strong,.tracks a{padding:6px}
+  #s1-pilot,#s1-repeat{break-inside:auto}
+  .matrix table{break-inside:auto}
+  .matrix tr[hidden]{display:table-row!important}
+  .matrix summary{margin-bottom:6px}
+  table{break-inside:avoid}
+}
