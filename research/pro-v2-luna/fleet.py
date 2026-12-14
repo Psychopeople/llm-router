@@ -23,7 +23,12 @@ def job(i):
         with tarfile.open(fileobj=b,mode='w:gz') as tar:
             for name in ['cases.json','worker.py','local/tasks.tgz','pins.json']:
                 tar.add(name,arcname=Path(name).name)
-            q={'0':[], '1':[1,5,16,24,37,42,46], '2':[3,6,14,23,26,31], '4':[4,13,29,41,45], '3':[0]}[i]
+            queues={'0':[], '1':[1,5,16,24,37,42,46,15,35,44,49,7,17,28],
+                    '2':[3,6,14,23,26,31,8,9,22,10,20,38,39,48],
+                    '4':[4,13,29,41,45,36,43,21,33,40,47],
+                    '3':[0,2,18,11,12,19,27,30,32,34,25]}
+            assert sorted(sum(queues.values(),[]))==list(range(50))
+            q=queues[i]
             entry=tarfile.TarInfo('queue.json')
             raw=str(q).encode()
             entry.size=len(raw)
@@ -44,10 +49,10 @@ def job(i):
         cmd='touch fleet/finished'
     elif stage=='run':
         assert i!='0'
-        cmd='curl -fsS --max-time 15 http://127.0.0.1:28677/health;nohup runtime/swe/bin/python -Bu worker.py run </dev/null >>worker.log 2>&1 & echo $!'
+        cmd='flock -n worker.lock true;curl -fsS --max-time 15 http://127.0.0.1:28677/health;if test -f pause;then mv pause resumed;fi;nohup runtime/swe/bin/python -Bu worker.py run </dev/null >>worker.log 2>&1 & echo $!'
     else:
         assert stage=='status'
-        cmd='tail -3 gateway.log;wc -l fleet/routing.jsonl || true' if i=='0' else 'df -h /|tail -1;tail -4 worker.log|cut -c1-140; wc -l records.jsonl;tail -2 pull.log'
+        cmd='wc -l fleet/routing.jsonl || true' if i=='0' else 'df -h /|tail -1;flock -n worker.lock echo idle || true;grep -E "BLOCK|GRADED|PULL|READY|Error:" worker.log|tail -4|cut -c1-120;wc -l records.jsonl||true;tail -1 pull.log|cut -c1-85'
     for _ in range(4):
         p=sp.run(ssh+[h,pre+cmd],input=data,capture_output=True)
         if p.returncode!=255:break

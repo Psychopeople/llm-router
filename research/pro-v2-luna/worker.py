@@ -101,12 +101,33 @@ def process(i):
     with open('records.jsonl','a') as f:print(json.dumps(row),file=f)
     print('GRADED',i,row['resolved'],flush=True)
 
+def release(i):
+    case=cases[i]
+    done=home/'runs'/case['id']/'done.json'
+    if not done.exists():return
+    row=json.loads(done.read_bytes())
+    assert row['index']==i and row['id']==case['id'] and row['resolved'] in (0,1)
+    tag=case['image']
+    repo,key=tag.split(':')
+    assert repo=='ghcr.io/scaleapi/swe-bench_pro-v2' and key==case['id']
+    ref=repo+'@'+pins[key]
+    assert row['image'] in [ref,ref.replace('ghcr.io','ghcr.1ms.run')]
+    for x in [row['image'],tag]:
+        p=sp.run(['docker','image','inspect',x],capture_output=True)
+        if p.returncode:continue
+        obj=json.loads(p.stdout)[0]
+        if row['image'] not in obj['RepoDigests']:continue
+        if docker('ps','-aq','--filter','ancestor='+obj['Id']).strip():continue
+        sp.run(['docker','image','rm','--no-prune',x],stdout=sp.DEVNULL)
+
 lock=open('worker.lock','a')
 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
 pins=json.loads(Path('pins.json').read_text())
 for i in json.loads(Path('queue.json').read_text()):
     if Path('pause').exists():break
-    try:process(i)
+    try:
+        process(i)
+        release(i)
     except Exception as e:
         import traceback
         traceback.print_exc()
