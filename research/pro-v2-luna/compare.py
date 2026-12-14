@@ -203,6 +203,24 @@ def render(root, final=False):
         for a, _, _, gained, lost, _, _, _, _, save in pairs:
             lines.extend(["", f"- {a} 相比 High 多通过 {gained} 道 High 未通过的题，"
                           f"另有 {lost} 道 High 通过的题未通过，费用节省比例为 {save}。"])
+        lines.extend(["", "### 哪些题改变了比较结果", ""])
+        failed={a:{i for i in common if not done[a][i]['solved']} for a in ARMS}
+        fmt=lambda ids:"、".join(map(str,sorted(ids))) or "无"
+        table(lines, ["档位", "未通过题号", "本档通过但 High 未通过", "High 通过但本档未通过"],
+              [(a,fmt(failed[a]),fmt(failed["high"]-failed[a]),fmt(failed[a]-failed["high"])) for a in ARMS])
+        lines.extend(["",f"四档都未通过的题号为 {fmt(set.intersection(*failed.values()))}。"
+                      f"如果事后逐题挑选任一成功轨迹，最多通过 {len(common-set.intersection(*failed.values()))}/50。"
+                      "这个数字只表示已有答案的覆盖范围，实际路由器无法预知结果。", "",
+                      "去掉遇到 API 拒绝的第 26 号题，同一批 49 题的通过数为"
+                      +"，".join(f" {a} {len(common-{26}-failed[a])}/49" for a in ARMS)+"。", "",
+                      f"None 显式关闭推理，但发出了 {paired['none']['calls']} 次请求，"
+                      f"Low 为 {paired['low']['calls']} 次。"
+                      "成本还受上下文长度、重复请求和缓存命中影响。", "",
+                      f"四组首判轨迹合计 {usd(sum(totals.values(),Counter()))}，"
+                      f"加上额外请求后网关可核算金额为 {usd(sum(totals.values(),Counter())+sum(extra.values(),Counter()))}。"
+                      "两者均不含机器费用和独立探测。", "",
+                      "这批题建议以 Medium 作为下一轮成本基线。Medium 和 High 只在第 20、40 号题互有胜负，"
+                      "不足以证明两者能力相同。若目标是进一步提高通过率，优先看新候选能否解决第 21、39 号题。"])
     lines.extend(["", "每档每题仅取一次判分，个别差异可能来自采样波动。"
                   "这些结果只适用于本次非 Hard 样本，无法直接推断完整榜单成绩或动态路由收益。", ""])
     return "\n".join(lines)
