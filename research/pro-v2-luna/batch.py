@@ -35,6 +35,15 @@ def solved(i,a):return (root/a/cases[i]['id']/'done.json').exists()
 def execute(i,a,image):
     if solved(i,a):return True
     env=dict(os.environ,LUNA_PORT=port,LUNA_ARM=a)
+    d=root/a/cases[i]['id']
+    if (d/'attempts.jsonl').exists() and not (d/'generated.json').exists():
+        rows=[json.loads(x) for x in (d/'attempts.jsonl').read_bytes().splitlines()]
+        if len(rows)==1 and rows[0]['outcome']=='error' and not rows[0].get('usage') and rows[0].get('error_class')=='InternalServerError':
+            dest=root/'interrupted'/rows[0]['calibration_id']
+            dest.parent.mkdir(exist_ok=True)
+            d.rename(dest)
+    while sp.call(['curl','-fsS','--max-time','8',f'http://127.0.0.1:{port}/health'],stdout=sp.DEVNULL,stderr=sp.DEVNULL):
+        time.sleep(15)
     with open(root/f'{i}-{a}.log','ab') as f:
         rc=sp.call([sys.executable,'-Bu','worker_compare.py','arm',str(i),image],env=env,stdout=f,stderr=sp.STDOUT)
     print('DONE' if not rc else 'ERROR',i,a,flush=True)

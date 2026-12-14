@@ -53,7 +53,9 @@ def run(t,image,d):
         info=a.run((home/'tasks'/t/'instruction.md').read_text())
         status=info['exit_status']
         assert status in ('Submitted','LimitsExceeded','TimeExceeded','RepeatedFormatError'),status
-        patch=docker('exec','-w',wd,cid,'bash','-c','git add -A && git diff --cached')
+        # The submission tool can leave .git/index.lock when its command times out.
+        # Rebuild the staged diff against HEAD in a separate temporary index.
+        patch=docker('exec','-w',wd,cid,'bash','-c','if test -e .git/index.lock; then export GIT_INDEX_FILE=/tmp/luna-final-index; git read-tree HEAD || exit 1; fi; git add -A && git diff --cached')
         (d/'model.patch').write_bytes(patch)
         row=dict(id=t,session=m.session,status=status,seconds=round(time.monotonic()-start,2),image=image,patch_bytes=len(patch),sha256=hashlib.sha256(patch).hexdigest())
         (d/'generated.json').write_text(json.dumps(row))
@@ -141,54 +143,55 @@ def release(i):
         if docker('ps','-aq','--filter','ancestor='+obj['Id']).strip():continue
         sp.run(['docker','image','rm','--no-prune',x],stdout=sp.DEVNULL)
 
-if sys.argv[1]=='arm':
-    assert arm!='high'
-    i=int(sys.argv[2])
-    t=cases[i]['id']
-    image=sys.argv[3]
-    assert image.endswith('@'+json.loads(Path('pins.json').read_bytes())[t])
-    d=home/'comparison'/arm/t
-    d.mkdir(parents=True,exist_ok=True)
-    if (d/'done.json').exists():sys.exit()
-    if not (d/'generated.json').exists():
-        assert not (d/'attempts.jsonl').exists(),'partial generation'
-        sp.run(['curl','-fsS','--retry','6','--retry-all-errors','--max-time','20',f'http://127.0.0.1:{port}/health'],check=True)
-        run(t,image,d)
-    row=measure(t,d)
-    with open('comparison/verify.lock','a') as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX)
-        row.update(resolved=verify(t,image,d),index=i,arm=arm)
-        (d/'completed.tmp').write_text(json.dumps(row))
-        (d/'completed.tmp').replace(d/'done.json')
-    print('GRADED',i,arm,row['resolved'])
-    sys.exit()
-lock=open('worker.lock','a')
-fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-pins=json.loads(Path('pins.json').read_text())
-if sys.argv[1]=='review':
-    i=int(sys.argv[2])
-    t=cases[i]['id']
-    original=home/'runs'/t
-    row=json.loads((original/'done.json').read_bytes())
-    image=row['image']
-    assert row['resolved']==0 and image.endswith('@'+pins[t])
-    assert hashlib.sha256((original/'model.patch').read_bytes()).hexdigest()==row['sha256']
-    dest=home/'reviews'/t
-    dest.mkdir(parents=True,exist_ok=True)
-    shutil.copyfile(original/'model.patch',dest/'model.patch')
-    docker('pull',image,timeout=2700)
-    print('REVIEW',i,verify(t,image,dest))
-    release(i)
-    sys.exit()
-queue=json.loads(Path('queue.json').read_text())
-for i,following in zip(queue,queue[1:]+[None]):
-    if Path('pause').exists():break
-    try:
-        process(i,following)
+if __name__ == '__main__':
+    if sys.argv[1]=='arm':
+        assert arm!='high'
+        i=int(sys.argv[2])
+        t=cases[i]['id']
+        image=sys.argv[3]
+        assert image.endswith('@'+json.loads(Path('pins.json').read_bytes())[t])
+        d=home/'comparison'/arm/t
+        d.mkdir(parents=True,exist_ok=True)
+        if (d/'done.json').exists():sys.exit()
+        if not (d/'generated.json').exists():
+            assert not (d/'attempts.jsonl').exists(),'partial generation'
+            sp.run(['curl','-fsS','--retry','6','--retry-all-errors','--max-time','20',f'http://127.0.0.1:{port}/health'],check=True)
+            run(t,image,d)
+        row=measure(t,d)
+        with open('comparison/verify.lock','a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            row.update(resolved=verify(t,image,d),index=i,arm=arm)
+            (d/'completed.tmp').write_text(json.dumps(row))
+            (d/'completed.tmp').replace(d/'done.json')
+        print('GRADED',i,arm,row['resolved'])
+        sys.exit()
+    lock=open('worker.lock','a')
+    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    pins=json.loads(Path('pins.json').read_text())
+    if sys.argv[1]=='review':
+        i=int(sys.argv[2])
+        t=cases[i]['id']
+        original=home/'runs'/t
+        row=json.loads((original/'done.json').read_bytes())
+        image=row['image']
+        assert row['resolved']==0 and image.endswith('@'+pins[t])
+        assert hashlib.sha256((original/'model.patch').read_bytes()).hexdigest()==row['sha256']
+        dest=home/'reviews'/t
+        dest.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(original/'model.patch',dest/'model.patch')
+        docker('pull',image,timeout=2700)
+        print('REVIEW',i,verify(t,image,dest))
         release(i)
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        print('BLOCK',i,type(e).__name__,flush=True)
-        break
+        sys.exit()
+    queue=json.loads(Path('queue.json').read_text())
+    for i,following in zip(queue,queue[1:]+[None]):
+        if Path('pause').exists():break
+        try:
+            process(i,following)
+            release(i)
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            print('BLOCK',i,type(e).__name__,flush=True)
+            break
 
