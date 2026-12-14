@@ -21,7 +21,7 @@ def job(i):
         return
     pre=f'set -e; umask 077;mkdir -p {base};cd {base};'
     data=b''
-    if stage=='batch':
+    if stage in ('batch','handover','balance'):
         b=io.BytesIO()
         with tarfile.open(fileobj=b,mode='w:gz') as tar:
             tar.add('worker.py',arcname='worker_compare.py')
@@ -31,6 +31,8 @@ def job(i):
         py='/root/swe-venv/bin/python' if i=='0' else 'runtime/swe/bin/python'
         port='28686' if i=='0' else '28687'
         cmd=f'tar xzf -;mkdir -p comparison;flock -n comparison/batch.lock true;curl -fsS --max-time 15 http://127.0.0.1:{port}/health;LUNA_PORT={port} LUNA_ARM=none {py} -Bu worker_compare.py check;nohup {py} -Bu batch.py {i} </dev/null >>comparison/run.log 2>&1 & echo $!'
+        if stage in ('handover','balance'):
+            cmd=f'tar xzf -;mkdir comparison/{stage};nohup {py} -Bu batch.py {i} --handover </dev/null >>comparison/run.log 2>&1 & echo $!'
     elif stage=='batchstatus':
         cmd='df -h /|tail -1;flock -n comparison/batch.lock echo idle||true;tail -6 comparison/run.log|cut -c1-95;find comparison -name done.json|wc -l;grep ERROR comparison/run.log|tail -5 ||true'
     elif stage=='deploy':
