@@ -186,7 +186,12 @@ def render(root, final=False):
         return f"{'通过' if c['solved'] else '未通过'} · {c['calls']} · {usd(c)}" if c else "—"
     table(lines, ["题号", "仓库", *ARMS],
           [(i, repo, *(cell(done[a].get(i)) for a in ARMS)) for i, repo in enumerate(repos)])
-    lines.extend(["", "## 4. 结论", ""])
+    lines.extend(["", "### 异常与复查", "",
+        "- 第 26 号题 Low 在执行 8 次只读操作后第 9 次请求返回 HTTP 400。没有代码改动，空补丁按官方脚本未通过。该题保留在端到端分母中，不能据此归因于推理能力。该次请求无计价回执。",
+        "- 第 44 号题三个新档位均在获得第一条回复前连接中断，网关已收到上游响应。首轮请求单列为未匹配开销，恢复后独立执行至首判。",
+        "- High 的第 47 号题采用原始写入命令恢复补丁，见 [实验 001](EXPERIMENT.md)。",
+        "- 独立能力探测返回 effort=none、推理 0 Token，输入 17、输出 5。它不属于题单，费用约 $0.0000042，不并入实验。",
+        "", "## 4. 结论", ""])
     if len(common) < len(cases):
         lines.append("四档尚未全部完成。任务执行顺序会影响先完成的题目构成，暂不据此推荐档位。")
     else:
