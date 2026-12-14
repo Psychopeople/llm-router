@@ -150,7 +150,8 @@ def render(root, final=False):
                          f"{r['status']} | {r['seconds']:.1f} | " + metrics(c))
         else:
             lines.append(f"| {i} | {name} | 待判分 |" + " — |" * 9)
-    lines.extend(["", "## 4. 结论", ""])
+    from audit_tests import audit as audit_tests
+    lines.extend(["", audit_tests(root,final).rstrip(), "", "## 4. 结论", ""])
     if n == 50:
         lines.append(f"固定 Luna High 在这批非 Hard 任务上通过 {passed}/50（{ratio(passed, n)}），"
                      f"每题平均模型费用 {usd(totals, n)}。后续可按题号比较多模型路由的新增通过数和费用变化。")

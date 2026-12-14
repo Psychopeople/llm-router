@@ -42,6 +42,22 @@ def job(i):
     elif stage=='serve':
         assert i=='0'
         cmd='nohup /root/llm-router/.venv/bin/python -Bu serve.py </dev/null >gateway.log 2>&1 & echo $!'
+    elif stage=='tests':
+        assert i!='0'
+        cmd="""python3 - <<'PY'
+import json,re,pathlib
+out={}
+lines=open("records.jsonl").readlines()
+for line in lines:
+    t=json.loads(line)["id"]
+    data=(pathlib.Path("runs")/t/"verification.log").read_text(errors="replace")
+    def read(pattern):
+        v=re.findall("^"+pattern+"$",data,re.M)
+        assert len(v)==1,(t,pattern)
+        return v[0]
+    out[t]=dict(required=int(read("Required tests: ([0-9]+)")),passed=int(read("Required tests that passed: ([0-9]+)")),result=read("RESULT: (PASSED|FAILED)"))
+print(json.dumps([out,lines]))
+PY"""
     elif stage=='export':
         cmd='cat fleet/routing.jsonl' if i=='0' else 'cat records.jsonl'
     elif stage=='stop':
@@ -57,7 +73,12 @@ def job(i):
         p=sp.run(ssh+[h,pre+cmd],input=data,capture_output=True)
         if p.returncode!=255:break
         time.sleep(3)
-    if stage=='export' and not p.returncode:Path('local/'+i+'.jsonl').write_bytes(p.stdout)
+    if stage=='tests' and not p.returncode:
+        import json
+        logs,lines=json.loads(p.stdout)
+        Path('local/'+i+'-tests.json').write_text(json.dumps(logs))
+        Path('local/'+i+'.jsonl').write_bytes(''.join(lines).encode())
+    elif stage=='export' and not p.returncode:Path('local/'+i+'.jsonl').write_bytes(p.stdout)
     else:print(i,p.returncode,(p.stdout+p.stderr).decode(errors='replace')[-560:],flush=True)
 with cf.ThreadPoolExecutor(5) as pool:list(pool.map(job,sys.argv[2:]))
 
