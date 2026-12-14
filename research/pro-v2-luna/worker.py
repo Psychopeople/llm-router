@@ -9,20 +9,29 @@ from minisweagent.environments.docker import DockerEnvironment
 from scripts.run_calibration import plan_for
 from scripts.effort_plan import worker_profile
 from live.resume import fresh_connections
-port=28677
+arm=os.getenv('LUNA_ARM','high')
+assert arm in ('none','low','medium','high')
+port=int(os.getenv('LUNA_PORT','28677'))
 fresh_connections(port)
 cases=json.loads(Path('cases.json').read_bytes())
 plan,_=plan_for(home.name,mode='effort',strategies=['low','medium','high'],cases={c['id']+'-1':'unused.py' for c in cases})
-profile=worker_profile(plan,'high')
+profile=worker_profile(plan,arm if arm!='none' else 'low')
+if arm=='none':profile=profile.model_copy(update=dict(id=arm,extra_body={'reasoning_effort':arm}))
 def setup():
     c=yaml.safe_load(Path('mini.yaml').read_bytes())
     c['agent'].pop('mode',None)
     c['agent']['wall_time_limit_seconds']=2940
     c['model'].pop('model_class',None)
     c['model']['model_kwargs'].update(api_base='http://127.0.0.1:28677/v1',api_key='router-local',custom_llm_provider='openai',timeout=240,num_retries=0,max_completion_tokens=16384)
+    if arm!='high':
+        kw=c['model']['model_kwargs']
+        kw.pop('reasoning_effort',None)
+        assert 'reasoning' not in kw
+        kw['api_base']=f'http://127.0.0.1:{port}/v1'
     return c
 def model(t,d,c):
-    return RoutedModel(profile=profile,output_dir=d,protocol='native',session=hashlib.sha256((home.name+t).encode()).hexdigest()[:32],model_name='high',**c['model'])
+    name=home.name if arm=='high' else home.name+'-'+arm
+    return RoutedModel(profile=profile,output_dir=d,protocol='native',session=hashlib.sha256((name+t).encode()).hexdigest()[:32],model_name=arm,**c['model'])
 if sys.argv[1]=='check':
     c=setup()
     a=DefaultAgent(model('check',home,c),None,**c['agent'])
@@ -132,6 +141,27 @@ def release(i):
         if docker('ps','-aq','--filter','ancestor='+obj['Id']).strip():continue
         sp.run(['docker','image','rm','--no-prune',x],stdout=sp.DEVNULL)
 
+if sys.argv[1]=='arm':
+    assert arm!='high'
+    i=int(sys.argv[2])
+    t=cases[i]['id']
+    image=sys.argv[3]
+    assert image.endswith('@'+json.loads(Path('pins.json').read_bytes())[t])
+    d=home/'comparison'/arm/t
+    d.mkdir(parents=True,exist_ok=True)
+    if (d/'done.json').exists():sys.exit()
+    if not (d/'generated.json').exists():
+        assert not (d/'attempts.jsonl').exists(),'partial generation'
+        sp.run(['curl','-fsS','--retry','6','--retry-all-errors','--max-time','20',f'http://127.0.0.1:{port}/health'],check=True)
+        run(t,image,d)
+    row=measure(t,d)
+    with open('comparison/verify.lock','a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        row.update(resolved=verify(t,image,d),index=i,arm=arm)
+        (d/'completed.tmp').write_text(json.dumps(row))
+        (d/'completed.tmp').replace(d/'done.json')
+    print('GRADED',i,arm,row['resolved'])
+    sys.exit()
 lock=open('worker.lock','a')
 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
 pins=json.loads(Path('pins.json').read_text())
