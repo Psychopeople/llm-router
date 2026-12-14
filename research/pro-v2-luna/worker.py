@@ -74,7 +74,16 @@ def measure(t,d):
     summary.update(ids=ids,estimated_nano=sum(round(q['estimate']*1e9) for q in rows))
     return summary
 
-def process(i):
+def prefetch(i):
+    # Only overlap known small images with the current solve.
+    if i is None or shutil.disk_usage('.').free<12_000_000_000:return
+    key=cases[i]['id']
+    if not key.startswith(('instance_ansible__','instance_navidrome__','instance_qutebrowser__')):return
+    ref='ghcr.1ms.run/scaleapi/swe-bench_pro-v2@'+pins[key]
+    with open('prefetch.log','ab') as log:
+        return sp.Popen(['timeout','1800','docker','pull',ref],stdout=log,stderr=sp.STDOUT)
+
+def process(i,following):
     t,image=cases[i]['id'],cases[i]['image']
     d=home/'runs'/t
     if (d/'done.json').exists():return
@@ -92,6 +101,7 @@ def process(i):
     use=ref if exists(ref) else mirror
     assert exists(use) and shutil.disk_usage('.').free>850000000
     print('READY',i,flush=True)
+    loader=prefetch(following)
     if not (d/'generated.json').exists():
         sp.run(['curl','-fsS','--max-time','20','http://127.0.0.1:28677/health'],check=True)
         run(t,use,d)
@@ -100,6 +110,7 @@ def process(i):
     (d/'done.json').write_text(json.dumps(row))
     with open('records.jsonl','a') as f:print(json.dumps(row),file=f)
     print('GRADED',i,row['resolved'],flush=True)
+    if loader:loader.wait()
 
 def release(i):
     case=cases[i]
@@ -123,10 +134,11 @@ def release(i):
 lock=open('worker.lock','a')
 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
 pins=json.loads(Path('pins.json').read_text())
-for i in json.loads(Path('queue.json').read_text()):
+queue=json.loads(Path('queue.json').read_text())
+for i,following in zip(queue,queue[1:]+[None]):
     if Path('pause').exists():break
     try:
-        process(i)
+        process(i,following)
         release(i)
     except Exception as e:
         import traceback
