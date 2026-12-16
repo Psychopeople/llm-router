@@ -63,7 +63,10 @@ def verify(i, task, image, directory):
     row = base.measure(task, directory)
     if row["image"] != image or not image.endswith("@"+json.loads(Path("pins.json").read_bytes())[task]):
         raise ValueError("image digest")
-    with (here/"verify.lock").open("a") as lock:
+    # The host can grant each arm its own verifier slot. The container,
+    # resource limits, patch and official script are identical in either case.
+    slot = f"verify-{arm}.lock" if (here/"parallel-verify").exists() else "verify.lock"
+    with (here/slot).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         begin = time.monotonic()
         reward = base.verify(task, image, directory)
