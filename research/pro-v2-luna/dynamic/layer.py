@@ -9,13 +9,14 @@ import subprocess as sp
 import sys
 import tempfile
 import time
+import threading
 import urllib.request as url
 
 from images import refs
 
 REPO="scaleapi/swe-bench_pro-v2"
 STORE=Path("/var/lib/containerd/io.containerd.content.v1.content/blobs/sha256")
-CHUNK=4*1024*1024
+CHUNK=2*1024*1024
 
 
 def read(digest):
@@ -31,20 +32,29 @@ def fetch(item):
         return
     if shutil.disk_usage(".").free < 2*size+4_000_000_000:
         raise RuntimeError("disk space")
-    token=json.load(url.urlopen(f"https://ghcr.io/token?scope=repository:{REPO}:pull&service=ghcr.io",timeout=20))["token"]
+    token=None
+    issued=0
+    guard=threading.Lock()
+    def header():
+        nonlocal issued,token
+        with guard:
+            if not token or time.monotonic()-issued>150:
+                token=json.load(url.urlopen(f"https://ghcr.io/token?scope=repository:{REPO}:pull&service=ghcr.io",timeout=45))["token"]
+                issued=time.monotonic()
+            return "Bearer "+token
     chunks=range(0,size,CHUNK)
     print("START",digest[7:19],len(chunks),time.time(),flush=True)
     def part(start):
         end=min(start+CHUNK,size)-1
         expected=f"bytes {start}-{end}/{size}"
-        for attempt in range(4):
+        for attempt in range(8):
             if path.exists():
                 return
             try:
                 request=url.Request("https://ghcr.io/v2/"+REPO+"/blobs/"+digest,
-                    headers={"Authorization":"Bearer "+token,"Range":f"bytes={start}-{end}"})
-                deadline=time.monotonic()+35
-                with url.urlopen(request,timeout=14) as r:
+                    headers={"Authorization":header(),"Range":f"bytes={start}-{end}"})
+                deadline=time.monotonic()+240
+                with url.urlopen(request,timeout=75) as r:
                     if r.status!=206 or r.headers.get("Content-Range")!=expected:
                         raise ValueError("range")
                     n=start
@@ -62,7 +72,7 @@ def fetch(item):
                 time.sleep(attempt+1)
         raise RuntimeError(f"range {start}")
     with tempfile.TemporaryFile(dir=".") as f:
-        with ThreadPoolExecutor(6) as pool:
+        with ThreadPoolExecutor(10) as pool:
             it=iter(chunks)
             pending=[pool.submit(part,n) for n in [next(it,None) for _ in range(12)] if n is not None]
             completed=0
