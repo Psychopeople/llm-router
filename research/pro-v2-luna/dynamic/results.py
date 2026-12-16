@@ -112,6 +112,20 @@ def produce():
             " / ".join(str(t[k]) for k in LEVELS),t["retry"],f"{median(ms):.3f} / {ms[ceil(len(ms)*.95)-1]:.3f} ms")
     out+=["","延迟计入工具解析、Go 调用和输入哈希，不含进程启动、网关及主模型网络等待。"
           "档位以发送到上游的参数为准，不能从请求字段直接证明供应商内部推理过程。"]
+    table(out,"策略 | Low → Medium | Medium → High | 首次升档的步骤中位数 | 首次升档即最后请求的题 | 升档前一批有错误 | 其中有可信测试失败 | Medium 与 High 费用占比")
+    for a in ARMS:
+        seq=[x for x in events if x["arm"]==a]
+        upgrades=[x for x in seq if x["delta"]>0]
+        first={}
+        for x in upgrades:
+            first.setdefault(x["index"],x)
+        last={x["index"]:x for x in seq}
+        row(out,NAMES[a],sum(x["previous"]=="low" for x in upgrades),sum(x["previous"]=="medium" for x in upgrades),
+            median(x["step"] for x in first.values()) if first else "—",
+            sum(x is last[i] for i,x in first.items()),sum("error" in x["issues"] for x in upgrades),
+            sum("fail" in x["tests"] for x in upgrades),
+            ratio(sum(x["counts"]["nano"] for x in seq if x["effort"]!="low"),totals[a]["nano"]))
+    out+=["","首次升档步骤只对实际升档的题取中位数。高于 Low 的费用包含这些请求本身的输入、缓存和输出，不能直接当成升档额外开销。"]
     table(out,"策略 | 观察总数 | 多工具批次 | 缺工具 | 空检索 | 普通错误信号 | 可信测试失败 / 通过 | 实际换档原因及次数")
     for a in ARMS:
         seq=[x for x in events if x["arm"]==a]
