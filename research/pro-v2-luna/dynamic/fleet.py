@@ -24,8 +24,10 @@ assert sorted(sum(QUEUES, [])) == list(range(50))
 
 
 def ssh(i):
+    jump = os.environ.get(f"PRO_JUMP_{i}")
+    via = ["-J", jump] if jump else []
     return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=18", "-o", "ServerAliveInterval=9",
-            "-o", "ServerAliveCountMax=3", f"llm-router-{i}" if i else "deepswe"]
+            "-o", "ServerAliveCountMax=3", *via, f"llm-router-{i}" if i else "deepswe"]
 
 
 def remote(i, cmd, data=b""):
