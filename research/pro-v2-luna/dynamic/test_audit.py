@@ -66,6 +66,28 @@ class ReconciliationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"节点数量异常"):
             audit.audit(self.sample[:-1],final=True)
 
+    def test_length_limited_switch_and_format_retry(self):
+        for s in self.sample:
+            for v in s["exported"].get("session",{}).values():
+                if v.get("row",{}).get("index")!=36:
+                    continue
+                rows=v["attempts"]
+                at=next(i for i,r in enumerate(rows) if r["finish"]=="length")
+                key=rows[at+1]["calibration_id"]
+                groups,events=audit.audit(self.sample)
+                t=groups["session"][36]
+                self.assertEqual((t["calls"],t["up"],t["retry"]),(12,2,1))
+                self.assertEqual(t["nano"],sum(round(x["estimate"]*1e9) for x in rows))
+                pair=[e for e in events if e["index"]==36 and e["arm"]=="session" and e["step"]==7]
+                self.assertEqual([(e["delta"],e["wire_switch"],e["committed"]) for e in pair],
+                                 [(1,1,0),(0,1,1)])
+                rec=next(r for r in self.g["routing"] if r["calibration_id"]==key)
+                rec.update(prev_profile="medium",switch_triggered=False)
+                with self.assertRaisesRegex(ValueError,key):
+                    audit.audit(self.sample)
+                return
+        self.skipTest("requires the original 004 session 36 length-limited turn")
+
     def test_archive_only_uncosted_opening_timeout(self):
         a,c=self.v["attempts"][0],self.v["choices"][0]
         key=a["calibration_id"]

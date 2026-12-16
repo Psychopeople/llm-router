@@ -52,7 +52,7 @@ def cases_csv(cases,g,events):
                 w.writerow([i,c["id"],a,*[s[k] if k in s else "" for k in keys],"; ".join(changes)])
     with (HERE/"steps.csv").open("w",newline="",encoding="utf8") as f:
         w=csv.writer(f)
-        keys="arm index step attempt previous effort delta reason latency_us calls status".split()
+        keys="arm index step attempt previous effort delta reason latency_us calls status finish gateway_previous wire_switch committed".split()
         units="prompt hit write long output reasoning nano".split()
         w.writerow([*keys,"issues","test_signals",*units])
         for x in sorted(events,key=lambda t:tuple(t[k] for k in keys[:4])):
@@ -112,6 +112,13 @@ def produce():
             " / ".join(str(t[k]) for k in LEVELS),t["retry"],f"{median(ms):.3f} / {ms[ceil(len(ms)*.95)-1]:.3f} ms")
     out+=["","延迟计入工具解析、Go 调用和输入哈希，不含进程启动、网关及主模型网络等待。"
           "档位以发送到上游的参数为准，不能从请求字段直接证明供应商内部推理过程。"]
+    for x in events:
+        if x["committed"]:
+            continue
+        out+=["",f'{NAMES[x["arm"]]} 第 {x["index"]} 题第 {x["step"]} 步尝试 {x["attempt"]} '
+              f'以 {x["finish"]} 结束，输出 {x["counts"]["output"]:,} Token，已计费 {USD(x["counts"])}。'
+              "网关只在完整响应后提交档位历史。格式重试沿用路由器已选档位，再次发送同一个配置更新。"
+              "两次调用分别计费，升档只计一次。"]
     table(out,"策略 | Low → Medium | Medium → High | 首次升档的步骤中位数 | 首次升档即最后请求的题 | 升档前一批有错误 | 其中有可信测试失败 | Medium 与 High 费用占比")
     for a in ARMS:
         seq=[x for x in events if x["arm"]==a]

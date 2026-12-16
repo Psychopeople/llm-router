@@ -87,6 +87,7 @@ def episode(arm,i,task,v,required,pin,wires,receipts):
     total=Counter(graded=1,solved=reward)
     step=attempt=1
     prev=None
+    committed=None
     history=[]
     events=[]
     last=None
@@ -116,29 +117,37 @@ def episode(arm,i,task,v,required,pin,wires,receipts):
               q["decision_path"]=="explicit" and not q["handoff_triggered"] and not q["masking_triggered"],
               ctx+" 决策与上游不符")
         delta=LEVELS.index(level)-LEVELS.index(prev or "low")
-        check(abs(delta)<=1 and (kind=="tools" or not delta) and q["prev_profile"]==prev and
-              bool(delta)==q["switch_triggered"],ctx+" 换档时机")
+        # A length-limited response is billed, but does not advance gateway history.
+        # The worker retains the requested effort across the official format retry.
+        check(a["finish"] in ("tool_calls","stop","length","content_filter"),ctx+" 未知结束标记")
+        complete=a["finish"] not in ("length","content_filter")
+        switch=level!=(committed or "low")
+        check(abs(delta)<=1 and (kind=="tools" or not delta) and q["prev_profile"]==committed and
+              switch==q["switch_triggered"],ctx+" 换档时机")
         if delta:
-            history.append(level)
             check(choice["move"]==("LadderMoveEffortUp" if delta>0 else "LadderMoveEffortDown"),ctx+" 换档方向")
-        check(history==[x["effort"] for x in wire["updates"]],ctx+" 档位重放")
+        proposed=history+([level] if switch else [])
+        check(proposed==[x["effort"] for x in wire["updates"]],ctx+" 档位重放")
         last=bill(a,q,ctx)
         last_micro=round(a["estimate"]*1e6)
         last.update({level:1,"up":int(delta>0),"down":int(delta<0),"retry":int(attempt>1),
                      "switched_nano":last["nano"] if delta else 0})
         total.update(last)
         events.append(dict(arm=arm,index=i,step=step,attempt=attempt,effort=level,previous=prev,
+                           gateway_previous=committed,wire_switch=int(switch),finish=a["finish"],committed=int(complete),
                            reason=choice["reason"],delta=delta,latency_us=choice["latency_us"],
                            calls=len(ev["calls"]),issues=[c["issue"] for c in ev["calls"]],
                            tests=choice["tests"],status=a["outcome"],counts=last))
         prev=level
+        if complete:
+            committed,history=level,proposed
         if a["outcome"]=="action":
             step+=1
             attempt=1
         else:
             attempt+=1
     check(total["nano"]==row["estimated_nano"],name+" 总费用不符")
-    total["changed"]=int(bool(history))
+    total["changed"]=int(bool(total["up"] or total["down"]))
     total["touched_high"]=int(bool(total["high"]))
     return total,events
 
