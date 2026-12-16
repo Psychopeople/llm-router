@@ -8,6 +8,8 @@
 
 上游为 [vllm-project/semantic-router 的 85ec9a31](https://github.com/vllm-project/semantic-router/tree/85ec9a31b215bb3ea6e8da07e2217dede44d8ad3/src/semantic-router/pkg)。这里复用 Go 实现，执行入口为 Pro V2 的 mini-SWE-agent。没有运行完整的 Envoy、在线分类器或用户反馈服务。
 
+原 Pro V2 运行参数保持不变。mini.yaml 中 step_limit 为 0、cost_limit 为 3.0，worker 设置每题 2940 秒，单请求最多输出 16,384 Token。每个生成或判分容器使用 1 CPU 和 4 GiB 内存，网络关闭。官方判分脚本超时为 3000 秒。这套参数与早期 Step06 Verified 实验不同。
+
 | 部分 | 复用范围 | 本轮适配 |
 |---|---|---|
 | 换档 | extproc 的 placeAt、ladderMove 及相关移动函数 | 用同一模型的三档替代候选身份和协议常量。相邻移动只走一级，不生成额外档位 |
@@ -61,6 +63,8 @@ python -B -m dynamic.audit
 ```
 
 [run04.py](run04.py) 按队列为每题拉取固定摘要，一题两组、各自独立生成。已判分自动跳过，已生成可单独恢复判分。出现部分已计费轨迹时会停止该节点等待检查。不可删除尝试记录盲目重跑。镜像管理仅释放本轮新拉且没有容器使用的准确引用。慢速镜像可按原仓库的公开分层摘要预取，镜像仍通过 Docker 原始摘要加载。
+
+本轮因不同节点拉取大镜像的速度差异，将未开始的 34、32、38、20、39、47、25 号题成对调往 deepswe。[fleet.py](fleet.py) 中的 QUEUES 保存了最终分配。按顺序 deepswe 与 llm-router-1 至 4 分别承担 19、14、7、5、5 对。每道题的两组在同一台机器判分，最终审计逐题检查其位置。可通过环境变量 PRO_JUMP_1 和 PRO_JUMP_2 设置 SSH 跳板，本轮分别使用 llm-router-4 和 llm-router-3 传输部分镜像分片。
 
 [snapshot.py](snapshot.py) 只读导出实验回执和判分摘要到 local/dynamic04。费用和判分核对需保留原 local/tasks.tgz、实验 001/002 的本地账本及当前编译产物。只在五个节点全部结束后运行正式审计和出表。
 

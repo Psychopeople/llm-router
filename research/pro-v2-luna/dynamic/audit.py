@@ -9,7 +9,7 @@ import sys
 import audit_tests
 import compare
 from .build import calibration
-from .fleet import CACHE, RUN, HERE
+from .fleet import CACHE, RUN, HERE, QUEUES
 
 ARMS=("ladder","session")
 LEVELS=("low","medium","high")
@@ -131,12 +131,16 @@ def audit(data,final=False):
     check(all(x["id"] in wires for x in data[0]["redeliveries"]),"未知重传")
     groups={a:{} for a in ARMS}
     events=[]
+    if final:
+        check(len(data)==len(QUEUES),"节点数量异常")
     for node,s in enumerate(data):
         check(s["router"]==digest and s["prior"]==prior and set(s["exported"])<=set(ARMS),f"节点 {node} 版本")
         check(not node or not s["routing"] and not s["wire"],f"节点 {node} 意外网关")
         for arm,tasks in s["exported"].items():
             for task,v in tasks.items():
                 i=index[task]
+                if final:
+                    check(i in QUEUES[node],f"{arm} #{i} 节点 {node} 与配对计划不符")
                 check(i not in groups[arm],f"{arm} #{i} 重复")
                 if "row" not in v:
                     check(not final,f"{arm} #{i} 尚未完成")

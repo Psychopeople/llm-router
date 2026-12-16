@@ -61,3 +61,7 @@ class ReconciliationTest(unittest.TestCase):
         self.v["reward"]^=1
         with self.assertRaisesRegex(ValueError,"判分"):
             audit.audit(self.sample)
+
+    def test_missing_host(self):
+        with self.assertRaisesRegex(ValueError,"节点数量异常"):
+            audit.audit(self.sample[:-1],final=True)

@@ -15,11 +15,12 @@ RUN = "dynamic04"
 HERE = Path(__file__).resolve().parent
 CACHE = HERE.parent / "local" / RUN
 CACHE.mkdir(exist_ok=True,parents=True)
-QUEUES = [[4, 1, 5, 16, 24, 37, 42, 46, 13, 29, 41, 45],
+# Final assignment after moving unstarted pairs to nodes with faster image access.
+QUEUES = [[4, 1, 5, 16, 24, 37, 42, 46, 13, 29, 41, 45, 34, 32, 38, 20, 39, 47, 25],
           [3, 6, 14, 23, 26, 31, 35, 44, 15, 49, 8, 9, 22, 36],
-          [0, 7, 17, 28, 43, 48, 25, 10, 38, 20, 39],
-          [11, 12, 19, 27, 30, 32, 34],
-          [2, 18, 21, 33, 40, 47]]
+          [0, 7, 17, 28, 43, 48, 10],
+          [11, 12, 19, 27, 30],
+          [2, 18, 21, 33, 40]]
 assert sorted(sum(QUEUES, [])) == list(range(50))
 
 
