@@ -14,7 +14,7 @@ BASE = "/root/workspace/pro-v2-luna50-r1"
 RUN = "dynamic04"
 HERE = Path(__file__).resolve().parent
 CACHE = HERE.parent / "local" / RUN
-CACHE.mkdir(exist_ok=True)
+CACHE.mkdir(exist_ok=True,parents=True)
 QUEUES = [[4, 1, 5, 16, 24, 37, 42, 46, 13, 29, 41, 45],
           [3, 6, 14, 23, 26, 31, 35, 44, 15, 49, 8, 9, 22, 36],
           [0, 7, 17, 28, 43, 48, 25, 10, 38, 20, 39],
@@ -98,6 +98,16 @@ def operate(i,stage,root,py):
             scores.append(f"{arm} {sum(graded)}/{len(graded)} steps="+str([len(x["attempts"]) for x in runs if not x.get("row")]))
         print(i,*scores,round(doc["free"]/1e9,1),"GB"," ".join(doc["log"][-3:]),flush=True)
         return
+    elif stage=="check-gateway":
+        assert i==0
+        buf=io.BytesIO()
+        with tarfile.open(fileobj=buf,mode="w:gz") as tar:
+            tar.add(HERE/"gateway04.py",arcname="gateway04.py")
+            for name in ("api.py","gateway.py","__init__.py"):
+                tar.add(HERE.parents[2]/"studies/step06/bridge"/name,arcname="bridge/"+name)
+        b=remote(i,root+"test ! -s routing.jsonl;tar xzf -; /root/llm-router/.venv/bin/python -Bu gateway04.py check",buf.getvalue())
+    elif stage=="parallel-verify":
+        b=remote(i,root+"touch parallel-verify;echo 'separate verifier slots'")
     elif stage=="start":
         b=remote(i,root+f"tar xzf -;nohup {py} -Bu run04.py {i} </dev/null >>run.log 2>&1 & echo $!",pack([HERE/"run04.py"]))
     elif stage=="gateway":
