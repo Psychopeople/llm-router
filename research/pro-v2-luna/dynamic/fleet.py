@@ -85,6 +85,11 @@ def operate(i,stage,root,py):
         cmd=root+"tar xzf -; chmod 700 router; "+f"for a in ladder session; do {py} -Bu worker04.py smoke $a >smoke-$a.log 2>&1 || "+ \
             "{ tail -12 smoke-$a.log;exit 0; };tail -1 smoke-$a.log;done"
         b=remote(i,cmd,pack(names))
+    elif stage=="diagnose":
+        doc=json.loads(remote(i,root+"python3 -B -",(HERE/"diagnose.py").read_bytes()))
+        (CACHE/f"{i}-tools.json").write_text(json.dumps(doc))
+        print(i,{arm:len(tasks) for arm,tasks in doc.items()},flush=True)
+        return
     elif stage=="snapshot":
         blob=remote(i,root+"python3 -",(HERE/"snapshot.py").read_bytes())
         doc=json.loads(gzip.decompress(blob))
