@@ -43,21 +43,23 @@ def cases_csv(cases,g,events):
     keys="solved calls prompt output reasoning hit write long nano low medium high up down retry".split()
     with (HERE/"pairs.csv").open("w",newline="",encoding="utf8") as f:
         w=csv.writer(f)
-        w.writerow(["index","task","arm",*keys,"switches_at_step_attempt"])
+        w.writerow(["index","task","arm",*keys,"usd","switches_at_step_attempt"])
         for i,c in enumerate(cases):
             for a in ARMS_ALL:
                 s=g[a][i]
                 changes=[f'{x["step"]}.{x["attempt"]} {x["previous"]}->{x["effort"]} {x["reason"]}'
                          for x in events if x["arm"]==a and x["index"]==i and x["delta"]]
-                w.writerow([i,c["id"],a,*[s[k] if k in s else "" for k in keys],"; ".join(changes)])
+                w.writerow([i,c["id"],a,*[s.get(k,0 if a in ARMS else "") for k in keys],
+                            f'{s["nano"]/1e9:.9f}',"; ".join(changes)])
     with (HERE/"steps.csv").open("w",newline="",encoding="utf8") as f:
         w=csv.writer(f)
         keys="arm index step attempt previous effort delta reason latency_us calls status finish gateway_previous wire_switch committed".split()
         units="prompt hit write long output reasoning nano".split()
-        w.writerow([*keys,"issues","test_signals",*units])
+        w.writerow([*keys,"issues","test_signals",*units,"usd","request_id","input_sha256"])
         for x in sorted(events,key=lambda t:tuple(t[k] for k in keys[:4])):
             w.writerow([*[x[k] for k in keys],",".join(x["issues"]),",".join(x["tests"]),
-                        *[x["counts"][k] for k in units]])
+                        *[x["counts"][k] for k in units],f'{x["counts"]["nano"]/1e9:.9f}',
+                        x["request_id"],x["input_sha256"]])
 
 
 def produce():
@@ -71,6 +73,9 @@ def produce():
     ts=max(r["ts"] for r in data[0]["routing"])
     date=datetime.fromisoformat(ts).astimezone(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
     out=["# 实验 004 · 用工具反馈动态调整 GPT-6 Luna 推理强度","",
+         f'**Session Policy 通过 {totals["session"]["solved"]}/50，Effort Ladder 通过 {totals["ladder"]["solved"]}/50。** '
+         f'两组有用量回执的费用合计 ${sum(totals[a]["nano"] for a in ARMS)/1e9:.6f}。'
+         '另有两次首步超时未取得用量回执，费用未知。',"",
          "## 1. 为什么做","",
          "固定 Low 最省钱，但上一轮比固定 Medium 少通过 7 道。这里检验从 Low 开始、遇到困难才升档，能否靠近 Medium 的通过率并节省费用。重点比较两套策略何时升档、能否及时降档。","",
          "## 2. 实验设计","",
@@ -79,7 +84,8 @@ def produce():
          "本轮没有重跑固定档，也没有用旧轨迹估算新策略通过率。最后一条网关回执时间为 "+date+"。","",
          "使用原 mini-SWE-agent 2.4.6、P2 模板及官方 tests/test.sh。两组在下一次请求前消费上一批已返回的工具结果，"
          "格式重试不重复消费。Ladder 按测试失败或重复错误升档，Session 根据官方效用函数和独立画像先验决定。"
-         "识别到可信通过信号后允许降档。详见[复现说明](README.md)。","",
+         "识别到可信通过信号后允许降档。详见[复现说明](README.md)。",
+         "两组复用 vLLM Semantic Router 的部分 Go 代码，针对单题任务适配触发条件与价格。实验结果只对应这里的适配版本。","",
          "## 3. 实验结果","",
          "### 正式判分与费用"]
     table(out,"策略 | 通过率 | 请求 | 总 Token | 总费用 | 均费/题 | 总费用/通过数 | 较 Medium 节省 | 较 High 节省")
@@ -194,26 +200,49 @@ def produce():
                 "通过" if groups[a][i]["solved"] else "未通过")
         affected={lookup[v["task"]] for v in interruptions}
         rest=[i for i in ids if i not in affected]
-        out+=["","排除这些题后的敏感性分析如下。"]
-        table(out,"策略 | 共同题通过率 | 共同题费用")
+        clean=[i for i in rest if i!=26]
+        out+=["","全量比较保留所有题。下表另列剔除动态首步超时题后的结果，以及同时剔除历史 Low 遇到 HTTP 400 的第 26 题后的结果。"]
+        table(out,"策略 | 排除首步超时题 | 费用 | 再排除第 26 题 | 费用")
         for a in ARMS_ALL:
             t=compare.aggregate(groups[a],rest)
-            row(out,NAMES[a],compare.score(t),USD(t))
+            u=compare.aggregate(groups[a],clean)
+            row(out,NAMES[a],compare.score(t),USD(t),compare.score(u),USD(u))
     out+=["","### 计量核对与限制","",
           f'- 网关共记录 {len(data[0]["routing"])} 次请求，其中 {len(events)} 次有用量回执，{len(interruptions)} 次未取得用量。另有 {len(data[0]["redeliveries"])} 次同 ID 的链路重传。每次有回执的请求均交叉核对会话、步次、档位、缓存键、历史更新、Token 及费用。'
           '每题核对补丁摘要、必测项目数、通过数和奖励。没有将传输重试作为新模型调用。',
           "- 固定档采用实验 002 正式轨迹口径。该轮另有 None、Low、Medium 非主轨迹可计价费用各 "
           + "、".join(USD(extras[a]) for a in ("none","low","medium"))
           +"。Low 第 26 题曾发生 HTTP 400 且没有该次计价回执，仍按官方未通过计入分母。High 第 47 题沿用实验 001 对原写入命令恢复的补丁。",
+          "- 动态第 47 题两组并行判分时主机内存紧张，官方脚本超时，未取得判分。原补丁分开判分，两份结果均可用。生成记录、补丁、轨迹、调用和决策文件在恢复前后哈希一致，未重新生成代码。",
           "- 两组动态策略重新生成轨迹。即使全程 Low，与历史固定 Low 也可能给出不同补丁。换档子组由执行过程决定，不能当成随机对照。"
           "每题每组只有一次正式判分，不能把单轮表现视为稳定提升。","",
           "## 4. 结论",""]
     for a in ARMS:
         t=totals[a]
-        out.append(f'- {NAMES[a]} 通过 {t["solved"]} 题，相比 Low 的通过数变化为 {t["solved"]-totals["low"]["solved"]:+} 题，'
-                   f'费用变化 {t["nano"]/totals["low"]["nano"]-1:+.2%}。与 Medium 相差 {t["solved"]-totals["medium"]["solved"]:+} 题，'
-                   f'节省 {saves(t,totals["medium"])}。')
-    out+=["","[逐题数据与换档位置](pairs.csv) · [逐请求用量、决策原因与工具信号](steps.csv)"]
+        out.append(f'- {NAMES[a]} 通过 {t["solved"]} 题，比 Low 多通过 {t["solved"]-totals["low"]["solved"]} 题，'
+                   f'费用增加 {t["nano"]/totals["low"]["nano"]-1:.2%}。比 Medium 少通过 {totals["medium"]["solved"]-t["solved"]} 题，'
+                   f'节省 {saves(t,totals["medium"]).lstrip("+")}。')
+    session,ladder=totals["session"],totals["ladder"]
+    wins,losses=paired(groups["session"],groups["ladder"],ids)
+    p=exact(len(wins),len(losses))
+    out+=["",f'**本轮优先保留 Session Policy 继续研究。** 相对 Ladder 多通过 {session["solved"]-ladder["solved"]} 道，'
+          f'已知费用多 ${(session["nano"]-ladder["nano"])/1e9:.6f}。两者直接配对为 {len(wins)} 赢 {len(losses)} 输，'
+          f'双侧 p = {p:.4f}。单轮差异不足以证明稳定优势。',""]
+    for a in ARMS:
+        w,l=paired(groups[a],groups["low"],ids)
+        changed=[i for i in w if groups[a][i]["changed"]]
+        unchanged=[i for i in w if not groups[a][i]["changed"]]
+        fmt=lambda v: "、".join(map(str,v)) or "无"
+        out.append(f'- {NAMES[a]} 相对 Low 赢 {len(w)} 道、输 {len(l)} 道。'
+                   f'赢的题里，发生过换档的题号为 {fmt(changed)}，全程 Low 的题号为 {fmt(unchanged)}。')
+    out+=["","第 26 题的历史 Low 请求异常，第 10 题两种动态策略均未换档。两题的结果差异均不能归功于升档。"
+          "第 22、40、46 题值得逐步复核。Session 在这三题都升过档且通过，固定 Low 均未通过。"
+          "第 12、33 题中，Session 已升档仍未通过，固定 Medium 通过。后续可从同一工具批次分支对照保持 Low、提前升档和当前时机，隔离生成随机性的影响。",
+          "","Session 的第 36 题有一次输出达到上限的重试。研究成本时应连同该请求一起计算，避免低估失败尝试的代价。"
+          "两套策略只验证到了升档。若继续优化降档，应先改善测试进程的归因，再用独立题目复验。"]
+    out+=["","[逐题数据与换档位置](pairs.csv) · [逐请求用量、决策原因与工具信号](steps.csv)","",
+          "CSV 的 usd 为美元，nano 为十亿分之一美元。固定档没有采集动态档位与重试明细，相应列留空。steps 中 previous 表示上一请求发送的档位，gateway_previous 表示网关已提交的档位。"
+          "delta 为相邻请求档位之差，wire_switch 表示本请求相对已提交档位是否切换，committed 表示是否更新网关历史。"]
     (HERE/"EXPERIMENT.md").write_text("\n".join(out)+"\n",encoding="utf8")
 
 

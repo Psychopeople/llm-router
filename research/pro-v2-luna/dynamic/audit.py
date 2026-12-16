@@ -134,6 +134,7 @@ def episode(arm,i,task,v,required,pin,wires,receipts):
                      "switched_nano":last["nano"] if delta else 0})
         total.update(last)
         events.append(dict(arm=arm,index=i,step=step,attempt=attempt,effort=level,previous=prev,
+                           request_id=key,input_sha256=choice["input_sha256"],
                            gateway_previous=committed,wire_switch=int(switch),finish=a["finish"],committed=int(complete),
                            reason=choice["reason"],delta=delta,latency_us=choice["latency_us"],
                            calls=len(ev["calls"]),issues=[c["issue"] for c in ev["calls"]],
