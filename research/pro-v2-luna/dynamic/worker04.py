@@ -65,7 +65,9 @@ def verify(i, task, image, directory):
         raise ValueError("image digest")
     # The host can grant each arm its own verifier slot. The container,
     # resource limits, patch and official script are identical in either case.
-    slot = f"verify-{arm}.lock" if (here/"parallel-verify").exists() else "verify.lock"
+    # Pair 47 saturates a 7.35 GiB host with two simultaneous 4 GiB containers.
+    parallel = (here/"parallel-verify").exists() and i != 47
+    slot = f"verify-{arm}.lock" if parallel else "verify.lock"
     with (here/slot).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         begin = time.monotonic()
@@ -104,7 +106,7 @@ if mode == "smoke":
         print("SMOKE OK",arm,levels)
     router.close()
 else:
-    assert mode=="run"
+    assert mode in ("run","verify-only")
     i=int(sys.argv[3])
     image=sys.argv[4]
     task=base.cases[i]["id"]
@@ -115,6 +117,8 @@ else:
         if (directory/"done.json").exists():
             sys.exit(0)
         if not (directory/"generated.json").exists():
+            if mode=="verify-only":
+                raise RuntimeError("verification requires an existing generated patch")
             if (directory/"choices.jsonl").exists() or (directory/"attempts.jsonl").exists():
                 raise RuntimeError("review incomplete generation before retry")
             router=Decisions(arm,here)

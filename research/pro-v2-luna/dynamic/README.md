@@ -77,3 +77,9 @@ python -B -m dynamic.results
 ```
 
 检查完整快照后关闭专用网关和转发。在 local/dynamic04 下创建 stop 文件会让隧道监管进程退出。保留服务器和本地的原始实验记录。原始输出与日志不提交到 Git。
+
+## 本轮中断与恢复
+
+- 第 36 题两组首请求均收到网关 HTTP 504。没有模型返回值，也没有执行工具。先用 snapshot 对齐工作进程、网关和外发记录，确认两次均无用量回执。运行 `python -B -m dynamic.archive_opening 36` 只把原目录移动到服务端 interruptions 下。确认网关恢复后，使用 `python -B -m dynamic.fleet start 1` 从原始题面开始。两次超时保留在账本中，审计单独核对，未知的供应商扣费不填成零。
+- 第 47 题在 deepswe 上同时判分时可用内存下降至约 200 MiB，两份官方测试进程均达到 3000 秒超时，未产生有效奖励。为此 [worker04.py](worker04.py) 对该题固定使用串行判分。保留原始超时日志和摘要，使用同一镜像、脚本、每个容器的资源限制和原始补丁。
+- 对上述无判分结果的超时，在服务器 dynamic04 目录使用 `/root/swe-venv/bin/python -Bu resume_verifier.py 0 47`。该入口要求工作进程日志明确显示 tests/test.sh 超时，拒绝覆盖已有判分结果，禁止发起模型请求。判分后逐文件复核生成记录、工具轨迹、原始决策、尝试与补丁的 SHA-256。
