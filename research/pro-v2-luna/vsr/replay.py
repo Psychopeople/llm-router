@@ -88,6 +88,10 @@ def decide(seq, traces, use_vela):
         row = dict(index=i, low_requests=len(turns), low_retries=sum(t["retry"] for t in turns),
                    low_tool_results=sum(t["results"] for t in turns),
                    low_nonzero=sum(t["failed"] for t in turns),
+                   low_adjacent_nonzero=int(any(x["failed"] and y["failed"]
+                                               for x, y in zip(turns, turns[1:]))),
+                   shadow_clean_up=sum(x["chosen"] == "effort_up" and not x["evidence"]["tool_failures"]
+                                       for x in shadow),
                    shadow_up=sum(x["chosen"] == "effort_up" for x in shadow),
                    ladder="low", session="low")
         if use_vela:
