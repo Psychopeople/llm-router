@@ -39,6 +39,13 @@ def measure(directory):
         b=json.dumps(actual,separators=(",",":")).encode()
         assert sha256(b).hexdigest()==x["input_sha256"],(directory,i)
         count["batches"]+=1
+        above_low=choices[i-1]["effort"]!="low"
+        clean=not any(c["issue"]=="error" for c in raw)
+        count["above_low"]+=int(above_low)
+        clean_pass="pass" in x["tests"] and clean
+        count["clean_pass_low"]+=int(clean_pass and not above_low)
+        count["clean_pass_higher"]+=int(clean_pass and above_low)
+        excluded_pass=False
         for pos,c in enumerate(raw):
             count["calls"]+=1
             command=commands.get(messages[a+1+pos].get("tool_call_id"),"")
@@ -61,6 +68,10 @@ def measure(directory):
                     count["excluded_"+signal]+=1
                     if not _argv(command):
                         count["compound_"+signal]+=1
+                        excluded_pass|=signal=="pass"
+        # A diagnostic upper bound at the observed decision boundary, not a policy replay.
+        if excluded_pass and not clean_pass and clean:
+            count["excluded_clean_higher" if above_low else "excluded_clean_low"]+=1
     return count
 
 

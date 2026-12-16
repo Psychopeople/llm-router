@@ -124,6 +124,7 @@ def produce():
           "复杂 shell 组合、管道、缺失工具及打印的测试摘要不会单独作为可信通过证据。"]
     table(out,"轨迹复核 | 命令文本含测试工具名 | 其中复合或无法解析 | 其中工具缺失 | 可直接识别的测试调用 | 复合命令中被排除的通过 / 失败摘要")
     checks=[json.loads((CACHE/f"{i}-tools.json").read_bytes()) for i in range(len(data))]
+    counts={}
     for a in ARMS:
         evidence=Counter()
         for node,doc in zip(data,checks):
@@ -132,11 +133,24 @@ def produce():
                 evidence.update(values)
         assert evidence["calls"]==sum(x["calls"] for x in events if x["arm"]==a)
         assert evidence["accepted"]==sum(bool(t) for x in events if x["arm"]==a for t in x["tests"])
+        counts[a]=evidence
         row(out,NAMES[a],evidence["mention"],evidence["compound_mention"],evidence["compound_missing"],
             evidence["eligible"],f'{evidence["compound_pass"]} / {evidence["compound_fail"]}')
     out+=["","从真实轨迹重新构建每个工具批次，逐一核对路由输入哈希。测试工具名的文本匹配也可能命中脚本内容或注释，"
           "不表示一定执行了测试。最后一列离线放宽命令归因限制，只检查官方摘要格式与整体返回码。"
           "这些摘要未参与真实换档，也不能据此推断放宽规则后的通过率。"]
+    out+=["","### 是否有机会降档","",
+          "按工具批次统计，使用调用这些工具时的档位。批次内若同时有普通错误，则不作为干净的通过信号。"
+          "最后两列只统计本来没有可信通过、但出现了复合命令通过摘要且没有普通错误的批次。"]
+    table(out,"策略 | 工具批次 | 其中 Medium 或 High | 可信通过且在 Low | 可信通过且在更高档 | 排除的疑似通过且在 Low | 排除的疑似通过且在更高档")
+    for a in ARMS:
+        t=counts[a]
+        row(out,NAMES[a],t["batches"],t["above_low"],t["clean_pass_low"],t["clean_pass_higher"],
+            t["excluded_clean_low"],t["excluded_clean_higher"])
+    if not any(counts[a]["clean_pass_higher"] for a in ARMS):
+        out+=["","两组均未在高于 Low 时获得满足条件的通过证据。降档逻辑在模拟测试中可触发，本轮真实任务无法验证其效果。"
+              "下一步可单独采集管道中测试进程的退出码，并把输出与该进程配对，再衡量降档收益。"]
+    out+=["","### 换档组和未换档组"]
     table(out,"策略 | 分组 | 通过 | 该组费用 | 同题固定 Low 通过 | 同题固定 Low 费用 | 对 Low 赢 / 输")
     for a in ARMS:
         for changed in (True,False):
