@@ -173,12 +173,31 @@ def produce():
             b=compare.aggregate(groups["low"],selected)
             w,l=paired(groups[a],groups["low"],selected)
             row(out,NAMES[a],"换过档" if changed else "全程 Low",compare.score(d),USD(d),compare.score(b),USD(b),f"{len(w)} / {len(l)}")
+    interruptions=[v for node in data for v in node.get("interruptions",[])]
+    if interruptions:
+        out+=["","### 未取得模型用量的传输失败","",
+              "以下尝试在第一步返回 HTTP 504，没有得到模型回复、Token 或费用回执，也没有执行任何工具。"
+              "核对工作进程记录和网关记录后原样归档，从相同题面重新发起首步。两组均只判分一次。"
+              "上表汇总有用量回执的请求，这些超时的供应商实际扣费未知。"]
+        table(out,"题号 | 策略 | 首次请求 ID | 耗时 | HTTP | 恢复后判分")
+        lookup={t["id"]:i for i,t in enumerate(cases)}
+        for v in interruptions:
+            i,a=lookup[v["task"]],v["arm"]
+            row(out,i,NAMES[a],v["key"],f'{v["attempts"][0]["elapsed_s"]:.2f} s',504,
+                "通过" if groups[a][i]["solved"] else "未通过")
+        affected={lookup[v["task"]] for v in interruptions}
+        rest=[i for i in ids if i not in affected]
+        out+=["","排除这些题后的敏感性分析如下。"]
+        table(out,"策略 | 共同题通过率 | 共同题费用")
+        for a in ARMS_ALL:
+            t=compare.aggregate(groups[a],rest)
+            row(out,NAMES[a],compare.score(t),USD(t))
     out+=["","### 计量核对与限制","",
-          f'- 两组共 {len(events)} 次有回执的模型请求，{len(data[0]["redeliveries"])} 次同 ID 的链路重传。每次请求均交叉核对会话、步次、档位、缓存键、历史更新、Token 及费用。'
-          '每题核对补丁摘要、必测项目数、通过数和奖励。没有将传输重试作为新模型调用。', 
+          f'- 网关共记录 {len(data[0]["routing"])} 次请求，其中 {len(events)} 次有用量回执，{len(interruptions)} 次未取得用量。另有 {len(data[0]["redeliveries"])} 次同 ID 的链路重传。每次有回执的请求均交叉核对会话、步次、档位、缓存键、历史更新、Token 及费用。'
+          '每题核对补丁摘要、必测项目数、通过数和奖励。没有将传输重试作为新模型调用。',
           "- 固定档采用实验 002 正式轨迹口径。该轮另有 None、Low、Medium 非主轨迹可计价费用各 "
           + "、".join(USD(extras[a]) for a in ("none","low","medium"))
-          +"。Low 第 26 题曾发生 HTTP 400 且没有该次计价回执，仍按官方未通过计入分母。",
+          +"。Low 第 26 题曾发生 HTTP 400 且没有该次计价回执，仍按官方未通过计入分母。High 第 47 题沿用实验 001 对原写入命令恢复的补丁。",
           "- 两组动态策略重新生成轨迹。即使全程 Low，与历史固定 Low 也可能给出不同补丁。换档子组由执行过程决定，不能当成随机对照。"
           "每题每组只有一次正式判分，不能把单轮表现视为稳定提升。","",
           "## 4. 结论",""]

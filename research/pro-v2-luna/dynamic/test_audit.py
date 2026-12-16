@@ -65,3 +65,23 @@ class ReconciliationTest(unittest.TestCase):
     def test_missing_host(self):
         with self.assertRaisesRegex(ValueError,"节点数量异常"):
             audit.audit(self.sample[:-1],final=True)
+
+    def test_archive_only_uncosted_opening_timeout(self):
+        a,c=self.v["attempts"][0],self.v["choices"][0]
+        key=a["calibration_id"]
+        task=self.v["row"]["id"]
+        q=next(r for r in self.g["routing"] if r["calibration_id"]==key)
+        w=next(r for r in self.g["wire"] if r["id"]==key)
+        a.update(outcome="error",error_class="Timeout",http_status=504)
+        a.pop("usage")
+        a.pop("estimate",None)
+        q.update(status_code=504,http_status_code=504,estimated_cost_usd=None)
+        for name in ("prompt","completion","cached","cache_write","cache_write_12h","uncached","reasoning"):
+            q[name+"_tokens"]=None
+        v=dict(arm=a["policy"],task=task,key=key,choices=[c],attempts=[a])
+        audit.interrupted_opening(v,{key:w},{key:q})
+        for change in (dict(prompt_tokens=1),dict(estimated_cost_usd=.01),dict(status_code=200),dict(step_index=2)):
+            with self.assertRaisesRegex(ValueError,key):
+                audit.interrupted_opening(v,{key:w},{key:q|change})
+        with self.assertRaisesRegex(ValueError,key):
+            audit.interrupted_opening(v|dict(attempts=[a,a]),{key:w},{key:q})

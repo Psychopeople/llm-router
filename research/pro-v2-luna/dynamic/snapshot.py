@@ -47,6 +47,13 @@ def main():
                    log=Path("run.log").read_text(errors="replace").splitlines()[-6:],
                    router=sha256(Path("router").read_bytes()).hexdigest(),
                    prior=json.loads(Path("prior.json").read_bytes()))
+    payload["interruptions"]=[]
+    for d in sorted(Path("interruptions").glob("*/*/*")):
+        key,arm,task=d.parts[-3:]
+        if not d.is_dir() or any((d/name).exists() for name in ("model.patch","generated.json","done.json")):
+            raise ValueError("unexpected artifact in pre-generation archive")
+        payload["interruptions"].append(dict(key=key,arm=arm,task=task,
+            attempts=rows(d/"attempts.jsonl"),choices=rows(d/"choices.jsonl")))
     for key in ("routing", "wire", "redeliveries"):
         payload[key] = rows(Path(key+".jsonl"))
     sys.stdout.buffer.write(gzip.compress(json.dumps(payload,separators=(",",":")).encode()))

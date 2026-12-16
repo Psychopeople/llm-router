@@ -31,6 +31,28 @@ def unique_id(rows, field):
     return records
 
 
+def interrupted_opening(v,wires,receipts):
+    """Allow an explicitly archived first-request 504 only. Never classify it as free."""
+    key,task,arm=v["key"],v["task"],v["arm"]
+    ctx=f"{arm} {task} {key} 首次请求中断"
+    check(arm in ARMS and len(v["choices"])==len(v["attempts"])==1 and key in receipts and key in wires,ctx)
+    a,c=v["attempts"][0],v["choices"][0]
+    q,w=receipts.pop(key),wires.pop(key)
+    session=sha256(f"{RUN}/{arm}/{task}".encode()).hexdigest()[:32]
+    check(a["calibration_id"]==c["calibration_id"]==key and
+          a["session"]==c["session"]==q["session_id"]==w["session"]==w["prompt_cache_key"]==session and
+          a["policy"]==c["policy"]==arm and q["upstream_model"]==w["wire_model"]=="gpt-6-luna" and
+          q["step_index"]==q["attempt_index"]==a["attempt"]==a["step"]==c["step"]==c["attempt"]==1 and
+          c["evidence"]["kind"]=="opening" and not c["evidence"]["calls"] and not w["updates"] and
+          c["effort"]==a["effort"]==q["profile"]==q["target_effort"]==q["recommended_profile"]==
+          w["requested"]==w["wire_effort"]==w["baseline_effort"]=="low",ctx)
+    check(a["outcome"]=="error" and a["error_class"]=="Timeout" and
+          a["http_status"]==q["status_code"]==504 and q["http_status_code"] in (504,None) and
+          "usage" not in a and a.get("estimate") is None and q["estimated_cost_usd"] is None and
+          all(q[k+"_tokens"] is None for k in ("prompt","completion","cached","cache_write","cache_write_12h",
+                                               "uncached","reasoning")),ctx+" 非无回执超时")
+
+
 def bill(a, q, ctx):
     u=a["usage"]
     details=u["prompt_tokens_details"]
@@ -136,6 +158,9 @@ def audit(data,final=False):
     for node,s in enumerate(data):
         check(s["router"]==digest and s["prior"]==prior and set(s["exported"])<=set(ARMS),f"节点 {node} 版本")
         check(not node or not s["routing"] and not s["wire"],f"节点 {node} 意外网关")
+        for interrupted in s.get("interruptions",[]):
+            check(index[interrupted["task"]] in QUEUES[node],f"节点 {node} 中断记录位置异常")
+            interrupted_opening(interrupted,wires,receipts)
         for arm,tasks in s["exported"].items():
             for task,v in tasks.items():
                 i=index[task]
