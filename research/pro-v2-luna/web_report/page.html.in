@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPT-6 Luna 推理强度实验 · Agent Router</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<header>
+ <div class="wrap mast">
+  <a class="brand" href="#overview" aria-label="Agent Router 返回概览">
+   <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+    <rect x="1" y="1" width="32" height="32" rx="9" fill="#2049ce"/>
+    <path d="M6 23h6l9-12h6M12 23h15M12 23l4-6" stroke="white" stroke-width="2.3" stroke-linecap="round"/>
+    <circle cx="25" cy="11" r="3.2" fill="#b1f8de"/><circle cx="25" cy="23" r="3.2" fill="#fff"/>
+   </svg>Agent Router
+  </a>
+  <nav aria-label="报告目录"><a href="#overview" class="active">结果总览</a><a href="#studies">实验过程</a><a href="#cases">逐题对照</a><a href="#history">早期研究</a></nav>
+  <button class="print" id="print"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zM17 11.5h2"/></svg>打印报告</button>
+ </div>
+</header>
+<main class="wrap">
+<section id="overview">
+ <div class="intro">
+  <div class="context"><span>SWE-bench Pro V2</span><b>50 道非 Hard 题</b><b>11 个仓库</b><time>2026 年 12 月 14 日至 17 日</time></div>
+  <h1>GPT-6 Luna 推理强度实验</h1>
+  <p>什么时候值得让模型多想一步？在同一批题上，Session Policy 比固定 Medium 少通过 <strong>2 题</strong>，已知费用降低 <strong>58.87%</strong>。</p>
+ </div>
+ <div class="overview">
+  <div class="graph">
+   <div class="graph-title"><h2>通过率与成本</h2><div class="legend"><span><i class="dot"></i>固定档</span><span><i class="diamond"></i>动态路由</span></div></div>
+   <div id="plot" role="group" aria-label="六组通过率与总成本散点图，可选数据点切换比较方案"></div>
+   <div class="chart-note"><span>越靠左成本越低，越靠上通过率越高。</span><span class="action">点选图中方案查看差异</span></div>
+  </div>
+  <div class="compare" id="comparison">
+   <div class="comp-head"><h2>同题比较</h2><button class="link" id="reset">重置</button></div>
+   <div class="selects"><label>研究方案<select id="method"></select></label><button id="swap" title="交换研究方案和对照组" aria-label="交换研究方案和对照组">⇄</button><label>对照组<select id="base"></select></label></div>
+   <div id="verdict" aria-live="polite"></div>
+   <a class="jump" href="#cases" id="caseLink">查看逐题差异 <span>↓</span></a>
+  </div>
+ </div>
+ <div class="block data-block">
+  <div class="bar"><h2>六组实测结果</h2>
+    <div class="switch" id="views" role="group" aria-label="结果表列"><button data-view="score" aria-pressed="true">成绩与费用</button><button data-view="tokens" aria-pressed="false">Token 与缓存</button><button data-view="pairs" aria-pressed="false">配对差异</button></div>
+  </div>
+  <div id="tables"></div>
+  <p class="caption">四个固定档取自前一轮同题实验，两个动态方案分别重新生成补丁。每组每题仅保留一次有效判分。下方离线回放不计入六组。</p>
+  <details class="note"><summary>成本怎么算？超时和异常怎么处理？</summary>
+   <p>费用根据用量回执估算。每百万 Token 普通输入、缓存读取、短写、长写、输出分别为 $0.10、$0.01、$0.125、$0.25、$0.50。输入已含缓存读写，输出已含推理 Token。未计主机、网络和路由硬件成本。</p>
+   <p>四个固定档正式轨迹共 $1.605010，含其他可计价尝试为 $1.605653。Low 第 26 题曾收到 HTTP 400，该次无计价回执。High 第 47 题因 Git 锁影响导出，按原写入命令恢复补丁后通过，未再次请求模型。</p>
+   <p>两个动态方案共有 999 次带用量回执的请求，费用合计 $0.337284。另有第 36 题两次首步 HTTP 504，未取得用量，扣费未知。重启这道题后，Session 有一次达到输出上限的请求，费用 $0.008367，已计入总额。第 47 题两组并行判分超时，保留原补丁，改为串行判分。</p>
+   <div id="sensitivity"></div>
+  </details>
+ </div>
+</section>
+<section id="studies">
+ <div class="section-title"><h2>四轮实验，逐步验证换档收益</h2><p>先看固定档位的能力差距，再检查路由规则能否触发，最后重新执行任务。</p></div>
+ <div class="reading">
+  <aside><nav aria-label="四轮实验"><a href="#exp1"><span>01</span>High 基线</a><a href="#exp2"><span>02</span>固定档对照</a><a href="#exp3"><span>03</span>原策略回放</a><a href="#exp4"><span>04</span>动态路由实测</a></nav></aside>
+  <div class="papers">
+   <article id="exp1">
+    <div class="stamp">实验 001 <em>真实执行</em></div>
+    <h3>全程用 High，能解决多少题？</h3>
+    <p><b>目的</b>此前使用 SWE-bench Verified。换到 Pro V2 后，先测 Luna 在高思考强度下独立修复代码的能力和成本，给后续节省比例确定参照。</p>
+    <p><b>方法</b>从 642 题中排除官方标记的 51 道 Hard 题，按固定哈希顺序取 50 题，不因成绩或镜像更换。使用 mini-SWE-agent 2.4.6、官方 P2 模板和隔离 Docker 容器。官方脚本在新容器中验证补丁，必测用例全部通过才算成功。</p>
+    <div id="highTable"></div>
+    <p class="finding"><b>发现</b>通过 47 道，未通过第 21、39、40 题。平均每题 $0.014199。高档仍有解不出的题，下一步要看较低档位能否以更低费用获得相近结果。</p>
+    <a class="source" href="EXPERIMENT.md">原始实验记录 001 ↗</a>
+   </article>
+   <article id="exp2">
+    <div class="stamp">实验 002 <em>同题实测</em></div>
+    <h3>思考越多，通过率就越高吗？</h3>
+    <p><b>目的</b>判断是否有必要动态换档，找出能力与费用较均衡的固定档位。</p>
+    <p><b>方法</b>复用实验 001 的 High 轨迹，同题分别固定 None、Low、Medium，每档每题独立运行。None 显式关闭推理。每道题的题面、镜像和判分脚本保持一致。</p>
+    <div id="fixedTable"></div>
+    <p class="finding"><b>发现</b>Medium 与 High 均通过 47 题，Medium 省 40.21%。两档分别独赢第 40 和 20 题。None 比 Low 多发出 329 次请求，费用约为 Low 的 2.06 倍。关闭推理并未带来最低总成本。</p>
+    <p>因此选择 Medium 作质量与成本的主要对照，同时保留 Low 观察最低费用。四档均未通过第 21、39 题。</p>
+    <a class="source" href="COMPARISON.md">四档对照记录 002 ↗</a>
+   </article>
+   <article id="exp3">
+    <div class="stamp">实验 003 <em class="offline">离线回放</em></div>
+    <h3>直接用原版策略，Agent 会换档吗？</h3>
+    <p><b>目的</b>这些策略原本可以利用多轮用户交互。编程任务只有一次用户指令，后续主要是工具往返，需要先确认什么时候允许换档。</p>
+    <p><b>方法</b>回放固定档的 200 条轨迹，复核 3,022 次请求。用 vLLM Semantic Router 的原规则检查档位移动，用 Vela 2.0 0.8B 对首轮任务做语义分类。只在完整档位路径与既有轨迹相同时引用历史结果。</p>
+    <div class="warn">下表引用相同路径的历史通过率和费用，没有新增 Luna 判分。重复引用的行不能相加。</div>
+    <div id="replayTable"></div>
+    <ul>
+     <li><strong>Effort Ladder</strong> 需要符合换档条件的决策时机，Low 路径的 428 次续步都处于工具循环中，未触发升级。</li>
+     <li><strong>Session Policy</strong> 缺少新的用户指令。另做的旁路打分中，默认先验与费用参数在 428 次续步都建议升档，其中 110 次此前没有非零退出。建议没有执行。</li>
+     <li><strong>MoM V1 Balance</strong> 仅按加权分数会有 40 题选 Medium、10 题选 High。更高优先级的工具需求判断让全部 50 题进入 High 路径。</li>
+    </ul>
+    <p class="finding"><b>发现</b>三种策略的题内换档次数均为零。下一轮把决策时机移到工具结果返回后，用历史用量重新估计不同档位的成本。</p>
+    <a class="source" href="vsr/README.md">回放记录 003 ↗</a>
+   </article>
+   <article id="exp4">
+    <div class="stamp">实验 004 <em>真实动态路由</em></div>
+    <h3>把工具结果交给路由器，能省多少钱？</h3>
+    <p><b>目的</b>从 Low 开始，遇到困难才提高思考强度。测试这样做能否接近 Medium 的通过率，同时保留 Low 的成本优势。</p>
+    <p><b>共同流程</b>每题从 Low 开始。按工具 ID 关联同一回复中的所有已执行调用，在下一次请求前决策一次。每次最多移动一级。工具缺失、空搜索和格式重试都不会单独触发升档，路由摘要不进入主模型提示词。</p>
+    <div class="routes">
+     <div><h4>Effort Ladder</h4><p>复用官方相邻档位移动逻辑。本地规则要求确认测试失败、连续两批工具出错，或同一批至少两次错误才升档。可信通过且该批无其他错误时降一级。</p></div>
+     <div><h4>Session Policy</h4><p>复用官方会话记忆和效用函数。用独立的 100 题估计成功率与单次成本，根据工具失败下调当前档位的预期成功率。比较未来三次请求的收益和花费，可信通过后请求降档。</p></div>
+    </div>
+    <details class="note"><summary>查看 Session 的画像、费用参数与选档计算</summary>
+     <p>Low、Medium、High 的历史通过率依次为 63%、68%、73%，平均请求费用约 $0.000224、$0.000383、$0.000503。任务复杂度固定为中等，成功价值权重设为 $0.005，升档收益差门槛设为 $0.0001。一次普通错误将能力不足的赔率乘以 1.6。</p>
+     <p>第 46 题第 13 步，Low 的预计成功率从 63% 降至 54.78%。保留 Low 的效用为 0.001996，升级 Medium 的效用为 0.002178，差值 0.000182 超过门槛。该分数是路由估计，不能当成实测通过率。</p>
+     <p>同一模型下，原版跨模型切换惩罚没有区分各档位。本轮所有低于 High 且恰有一次工具错误的 33 个 Session 决策批次均升档。效用函数是否比单次错误就升级更好，还有待独立对照。</p>
+    </details>
+    <div id="moves"></div>
+    <div id="allocation"></div>
+    <h4>第 46 题的真实请求顺序</h4>
+    <p>两个方案独立生成，下面每格代表一次模型请求。Session 第 13 步升到 Medium，第 16 步升到 High。两种方案经历的工具操作可能不同。</p>
+    <div id="example"></div>
+    <h4>多通过的题，哪些真的换过档？</h4>
+    <div id="subgroups"></div>
+    <p class="finding"><b>发现</b>Session 比固定 Low 多通过 5 题，其中第 22、40、46 题发生过升档。第 10、26 题全程 Low，且第 26 题历史基线有请求异常。Ladder 比 Low 多通过 2 题，净增全部来自未换档组。</p>
+    <p>两组都没有降档。处于较高档位时，Ladder 有 3 批、Session 有 10 批疑似测试通过的复合命令输出，无法单独核对测试进程退出码，未被采信。真实实验只观察到了升档行为。</p>
+    <p><b>判断</b>Session 花费比 Ladder 高 7.31%，多通过 3 题。它比固定 Low 多花 13.51%，比固定 Medium 少花 58.87%。当成本优先、可以接受本轮少通过 2 题时，Session 值得继续验证。</p>
+    <p>与 Ladder 直接配对，Session 独赢 4 题、独输 1 题，精确双侧 McNemar 检验 p = 0.375。每组每题只有一条正式轨迹，无法确定差异能否稳定复现。下一步可对照“单次工具错误即升档”，检验效用函数本身带来的收益。</p>
+    <a class="source" href="dynamic/EXPERIMENT.md">动态实验记录 004 ↗</a> <a class="source" href="dynamic/README.md">实现与复现说明 ↗</a>
+   </article>
+  </div>
+ </div>
+</section>
+<section id="cases">
+ <div class="section-title"><h2>逐题对照</h2><p>题号从 0 开始。展开一题，可以查看六组费用和两个动态方案的每次决策。</p></div>
+ <div class="block">
+  <div class="filters">
+   <label>研究方案<select id="ca"></select></label><label>对照组<select id="cb"></select></label>
+   <label>结果筛选<select id="filter"><option value="all">全部结果</option><option value="diff">结果不同</option><option value="win">仅研究方案通过</option><option value="loss">仅对照组通过</option><option value="fail">两组都未通过</option><option value="pass">两组都通过</option></select></label>
+   <label class="wide">查找题目<input id="find" type="search" placeholder="题号、仓库名或实例 ID"></label>
+   <button class="outline" id="csv">导出筛选结果</button>
+  </div>
+  <p id="count" aria-live="polite"></p>
+  <div id="matrix"></div>
+  <div class="pages"><button id="back" class="outline">上一页</button><output id="page"></output><button id="next" class="outline">下一页</button></div>
+ </div>
+</section>
+<section id="history">
+ <div class="section-title"><h2>早期研究与复核</h2><p>10 个专题收录 37 项记录，含 SWE-bench Verified 等早期批次。题集、提示词和执行器各有不同，沿用每项原有口径，单独阅读。</p></div>
+ <div class="block archive">
+  <div class="filters">
+    <label>研究专题<select id="topic"><option value="">全部专题</option></select></label>
+    <label class="wide">查找记录<input type="search" id="search" placeholder="例如 RouteFM、缓存、DevSkills"></label>
+    <button class="outline" id="clear">清除筛选</button>
+  </div>
+  <p id="matches" aria-live="polite"></p>
+  <div id="records"></div>
+ </div>
+</section>
+<footer><strong>Agent Router</strong><p>本报告覆盖仓库内 Pro V2 的四轮实验和早期汇编。文中链接指向同一仓库的原始记录。</p><a href="../routefm-150/experiments.html">早期报告 ↗</a><a href="dynamic/pairs.csv">逐题 CSV ↗</a><a href="dynamic/steps.csv">逐请求 CSV ↗</a><a href="#overview">回到顶部 ↑</a></footer>
+</main>
+<script type="application/json" id="evidence">/* DATA */</script>
+<script>/* APP */</script>
+</body>
+</html>
