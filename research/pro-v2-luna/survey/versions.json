@@ -1,0 +1,58 @@
+{
+  "files": {
+    "adaptive-select.js": "f311a062a674a9b608354990ab50e8434828c74fa105639bd3c894ba12db8121",
+    "cases.json": "66d8f7ab10f573410339a44cebd0ba0d25b8bb46b2b9d6093d83c288c6dcb9b1",
+    "channel.py": "016f476551afde8a5bdbe53a86ede825df389eb0ce9dec2110dc7148119fe9cc",
+    "control.py": "28ab2d76722716954e92fd8a766054704e4c58e11f5d854f5b946fbaed9e4151",
+    "cost-balanced.json": "5d2b26db43880988b3947b34fe8d299c5b1f4df9e148098e10bc833c4f9a8917",
+    "cw-native": "881b3570c4a4c4c72b3ef96e7bb5e4b4fb207a18889d52f4ff10101ad68053c5",
+    "cw.py": "947dfeb0889af3c3233a27dc2edd25fa1897c4402e980b7ee719d661279bb6fc",
+    "decision.py": "67002aceb62939ae51c14f9a305cf2b38c82a6faff55251824b277646983e6ef",
+    "evidence.py": "8aff35a0e442a05b134c589174cba0f48caa52f0d25778b93d7f491d9079aac4",
+    "gateway04.py": "a5c3985297e02506d6d45334eca24304fed8c29d5534e98d37d497b9f66e8d1d",
+    "gh-table": "857fee2d901882d3b194b4bc3bb6357d0210145860dc588f29ffdf5f5e8e714c",
+    "gh_driver.cjs": "cf37d57d93b8ef84c89434dd0d1cb798fe386f7f4e83e0798c3440d7064ac7b3",
+    "gh_native.py": "044bd082cf42a8d5ad0bdef6083bbbca35d6690f8857e3bb17f4d7794f829f08",
+    "gh_native_build.json": "e1fc40e76353b30f1987778a37e8e5531c5dc73fa11a460f480099d1af7ec8a9",
+    "images.py": "aa1457a5214490f6373764b6bab9ec260236352b5bf8d99b1d94838d01cf2140",
+    "judge.py": "c1fe659509b1c9eb363d265e9aa8ce9ec4a5023f5c2f683d31fccd2dae0405c7",
+    "mini.yaml": "7275afa9920a6fb1b9ec66ab74cee44121db9b0276bb9fa90f5ec0597e523a45",
+    "mom-native": "0cb0218213219a2798ce4b5a12e8baf4a5d99d3650adc87082b6f01577e45549",
+    "native_adapters.py": "77256d0cc2f4a09db2d6eef8198e1a28a71076756fd2c8fe252f8afc716e2aad",
+    "pins.json": "a5c9da294f72886c4b04d18f4f7c6b2825034d6f10b7432f7f240a52963ba04d",
+    "plan.py": "f272f983a0b5010c12729cc1554dad553ef7d1bd842a1fa085918a8ba6b1e50b",
+    "prepare_routing_history.cjs": "91d3839ff59822abba5d3efe3c898f019675342dec9d50447074ac976d81f066",
+    "prior.json": "0df32a8d7307b20ed8b6246565ecc9652d0383d22ef94d2fb7afd7b01d4dd0f1",
+    "router": "00ef24743e959204b80337e6ee86a232b937bc7db1422a4b3c30d0225ddb72a1",
+    "routing.py": "835fea099267ca4e9ee51e3c470807acbae8b774898b8296ae3e07b7ef038b17",
+    "routing_history.cjs": "ccec3b6fcfcec420ae239fcb9281a054cfc2ce1dd2ab505db255fbf127ee5ad2",
+    "routing_history_contract.cjs": "e3246c470f8fbf5f60b2adb69120f7e41e763f4d154d4c20308070cca8c85e3c",
+    "routing_save_guard.cjs": "86b231523d3894f810299ca4dcc87c50cac480268323223e453224fa688162f0",
+    "run05.py": "a4bba3a66200b11936207a93199da686dffee0ac7a4fafb930de4d1a821b14b0",
+    "signals.csv": "132a4abb3e31e0419a54b6f4ec6aac2169bd1724aa1637dee67675a09f205720",
+    "stage05": "0e0b61fbf61620e5974d69f7f884f8c0d5c47ffe338ffde91b5fee8872bfd549",
+    "worker05.py": "0cc43dbdad297c65c06f8532720230295ae807fba1ebb81c9658c14e617c9f3e",
+    "worker_compare.py": "97a732cf784afd9308a16ec03d0315348967d1f9ccab12988b07cb3b6588bdb0"
+  },
+  "jev": {
+    "arms": [
+      "classifier",
+      "dual",
+      "saving",
+      "complexity"
+    ],
+    "hashes": {
+      "data/jev/package/checkpoint/head.pt": "3532cd576c58d5ad5bf17c3e9f2df4be8c70e08c07fa6bb7fa673dcd7b401f2a",
+      "data/jev/package/checkpoint/model.json": "d985eafa4d635113ee8cc912e0512a95aac0bed3426e9256931235b75cb3d6c5",
+      "data/jev/package/checkpoint/temperature.json": "090fb330a616338210a924d1c370c934e934f30f53f92c8a52a5cc7852cadd99",
+      "open-jev/jev/api.py": "f22aa50c00d64aa91c2d415c1973f59bdaad11d1de51308ae5454326b8cbf350",
+      "open-jev/jev/model.py": "333bed84cf2801ba33b053891e9ff9563d082f3da87ad6ad1681a2b1bcb4c6aa",
+      "qbench/cache/int8/list.json": "788d575c2932f2ba9a861bc670e7809cdb366419910540f6ce0009af4ab4486d",
+      "stage26/prefix_cache.py": "7bcf52aed6c7a848cde333ee62ce1c19a28daee82f6b094878f6775cb7d90ff5",
+      "stage26/woq.py": "6b3e610184eb2a957d7616a44d3a8a39127a1a53a656354516ea68e888e962ca"
+    },
+    "temperature": 1.518796342858676,
+    "torch": "2.9.0+cpu"
+  },
+  "run": "survey05n"
+}
