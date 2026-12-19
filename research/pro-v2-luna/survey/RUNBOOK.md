@@ -10,7 +10,7 @@ PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命�
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_gh_clock survey.test_gh_impact survey.test_vela_extra
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_gh_clock survey.test_gh_impact survey.test_vela_extra
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -18,6 +18,7 @@ python -B -m survey.direct_input
 python -B -m survey.direct_contrast
 python -B -m survey.decision_check 1
 python -B -m survey.lite_trace
+python -B -m survey.lite_precedence
 python -B -m survey.stage_replay
 python -B -m survey.order_replay
 python -B -m survey.gh_levels
@@ -86,7 +87,7 @@ python -B -m survey.fleet status
 
 **以下 start 会产生费用。** 通过上述检查后，在每台执行机对应的新运行目录创建空文件 `full`，然后运行 `python -B -m survey.fleet start`。不创建 full 时只跑首题的 MoM 和 Stage，同时等待放行。只传一个主机编号可单独启动该节点。正式 005 直接启用 full，试接入四份另行登记。
 
-任务按镜像分组，每题 11 个隔离工作区。一般每节点最多两路生成，其中至多一路 Open-Jev。0 号最多一路判分，其余最多两路。第 47 题生成和判分均限制并发。只释放本实验持有、摘要匹配且没有运行容器引用的镜像。adaptive 全集群仅一个未完成的选择，收到官方结果并核对账单后提交一次反馈，其他组不等待这一反馈。
+任务按镜像分组，每题 11 个隔离工作区。一般每节点最多两路生成，其中至多一路 Open-Jev。0 号最多一路判分，其余最多两路。下标 47 的任务生成和判分均限制并发。只释放本实验持有、摘要匹配且没有运行容器引用的镜像。adaptive 全集群仅一个未完成的选择，收到官方结果并核对账单后提交一次反馈，其他组不等待这一反馈。
 
 ~~~powershell
 python -B -m survey.fleet status
@@ -96,9 +97,11 @@ python -B -m survey.audit --final
 python -B -m survey.direct_input
 python -B -m survey.decision_check 1
 python -B -m survey.lite_trace
+python -B -m survey.lite_precedence
 python -B -m survey.stage_replay
 python -B -m survey.order_replay
 python -B -m survey.gh_levels
+python -B -m survey.gh_clock
 # 确认在线 550 份判分和判别核验均已完成，按下文说明关闭本批次的 judge.py
 python -B -m survey.direct_contrast --score
 python -B -m survey.report --final
