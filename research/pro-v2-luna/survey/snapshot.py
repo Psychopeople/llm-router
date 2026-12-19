@@ -38,6 +38,8 @@ def export():
     if Path("judge-pins.json").exists():
         meta["pins"]=json.loads(Path("judge-pins.json").read_bytes())
         meta["scores"]={f.stem:json.loads(f.read_bytes()) for f in Path("scores").glob("*.json")}
+    meta["archived_timeouts"]={str(f):sha256(f.read_bytes()).hexdigest()
+                               for f in Path(".").glob("review-*/*.timeout.log")}
     meta["interruptions"]=[]
     for pattern in ("runs/*/*","interruptions/*/*/*"):
         for d in sorted(Path(".").glob(pattern)):
@@ -45,6 +47,9 @@ def export():
             arm,task=d.parts[-2:]
             done=d/"done.json"
             data=verdict(done) if done.exists() else {}
+            if (d/"export-proof.json").exists():
+                data["export_hashes"]={k:sha256((d/k).read_bytes()).hexdigest() for k in
+                    ("export-proof.json","traj.json","choices.jsonl","attempts.jsonl")}
             for key in ("choices","attempts"):
                 data[key]=rows(d/(key+".jsonl"))
             data["generated"]=(d/"generated.json").exists()

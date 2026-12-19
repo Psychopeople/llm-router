@@ -10,7 +10,7 @@ PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命�
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -90,6 +90,6 @@ python -B -m survey.metrics --final
 
 ## 5 · 中断处理
 
-在执行节点运行目录建立 `pause` 会阻止新生成，正在运行的调用及判分继续。不要重启仍有请求的网关。网络传输重试保持同一请求 ID。已提交的补丁继续判分，不为获得更好的结果重复采样。存在部分轨迹、判分日志或无用量错误时先核对记录。无法确认的用量单列，不能记成免费。中断恢复的具体记录随正式报告一同保存。
+在执行节点运行目录建立 `pause` 会阻止新生成，正在运行的调用及判分继续。不要重启仍有请求的网关。网络传输重试保持同一请求 ID。已提交的补丁继续判分，不为获得更好的结果重复采样。存在部分轨迹、判分日志或无用量错误时先核对记录。无法确认的用量单列，不能记成免费。本次第 19 题的[中断处置和补丁核验](INCIDENT.md)记录了受影响的四组。4 号机从恢复后只用一个执行槽，保留原容器资源限制和时限。运行中的其他机器曾用 [defer.py](defer.py) 提前处理下一题不依赖历史反馈的组。恢复工具只适用于这一次特定的轨迹和镜像，不能在已有判分的目录再次执行。
 
 [结果构建器](metrics.py) 对 50 题按题号配对，在同一轮抽样中重抽两组，按总费用比计算节省幅度，种子 20261219，共 20,000 次，取 2.5% 和 97.5% 分位数。正式表保留主模型与路由请求、缓存、推理、费用及逐题差异。未传 `--final` 的预览只写入独立的 `local/<RUN>/preview`，不会覆盖正式结果。

@@ -10,7 +10,7 @@ import sys
 
 from audit_tests import check, required_counts, unique
 from dynamic.audit import bill, unique_id
-from . import gh_native
+from . import gh_native, recovery
 from .plan import ARMS, WORKERS, LEVELS, JEV, RUN, QUEUES
 from .replay import digest
 
@@ -238,6 +238,7 @@ def audit(data,final=False):
                     # Snapshots query different hosts a few seconds apart.
                     continue
                 counts,steps=episode(arm,i,task,v,required[task],pins[task],wires,receipts,scores)
+                recovery.verify(arm,i,v)
                 if final:
                     rep=replays.pop(v["row"]["session"],{})
                     check(rep.get("evidence")==digest([v["row"],v["choices"],v["attempts"]]) and
@@ -250,6 +251,7 @@ def audit(data,final=False):
     verify_workflow(data[0].get("adaptive",[]),evidence["adaptive"],final)
     if final:
         check(all(len(g)==50 for g in groups.values()),"缺少官方判分")
+        recovery.archive(data,evidence)
         check(not receipts and not wires and not scores,
               f"未关联请求 {list(receipts)[:2]} {list(wires)[:2]} {list(scores)[:2]}")
     return groups,events,evidence
