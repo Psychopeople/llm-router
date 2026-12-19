@@ -92,7 +92,36 @@ def reordered_first(old, new):
             and same(a,b,{"output_hash"}) and a["output_hash"]!=b["output_hash"])
 
 
-def local(path, retry_order=False):
+def readonly_environment(base,record):
+    """Only repeat the exact inert diagnostic. No output transformations."""
+    import threading
+    lock=threading.Lock()
+    expected=record[1]["evidence"]["calls"]
+    reviewed='cd /app && pwd && rg -n "useShouldMoveOut|ConversationView" . --glob \'!node_modules\''
+    require(len(expected)==1 and expected[0]["returncode"]==127 and
+            expected[0]["command_hash"]==sha256(reviewed.encode()).hexdigest(),"unreviewed first batch")
+
+    class Observed(base):
+        checked=False
+        def execute(self, action, *args, **kwargs):
+            with lock:
+                first=not self.checked
+                self.checked=True
+            if not first:
+                return super().execute(action,*args,**kwargs)
+            require(action.get("command")==reviewed,"unexpected first command")
+            for k in range(40):
+                result=super().execute(action,*args,**kwargs)
+                require(result["returncode"]==127 and not result.get("exception_info"),"unexpected first result")
+                observed=sha256(result["output"].encode()).hexdigest()
+                print("DIAGNOSTIC",k,observed,flush=True)
+                if observed==expected[0]["output_hash"]:
+                    return result
+            raise ValueError("unable to reproduce diagnostic order")
+    return Observed
+
+
+def local(path, retry_order=False, same_container=False):
     # Run using a packet checked against an active gateway's live ledger. The
     # gateway also rejects differing raw bytes or routing headers with HTTP 409.
     root=Path.cwd()
@@ -106,7 +135,10 @@ def local(path, retry_order=False):
             "016f476551afde8a5bdbe53a86ede825df389eb0ce9dec2110dc7148119fe9cc","unexpected channel")
     if retry_order:
         require(spec["index"]==18 and spec["arm"]=="adaptive","unreviewed read-only case")
-    folder=root/"recovery"/(("streams-" if retry_order else "check-")+spec["arm"]+"-"+str(spec["index"]))
+    if same_container:
+        require(not retry_order and spec["index"]==18 and spec["arm"]=="adaptive","unreviewed batch")
+    label="diagnostic-" if same_container else "streams-" if retry_order else "check-"
+    folder=root/"recovery"/(label+spec["arm"]+"-"+str(spec["index"]))
     folder.mkdir(parents=True,exist_ok=False)
     import images
     image=next(im for im in images.refs(spec["index"],n) if images.exists(im))
@@ -117,6 +149,8 @@ def local(path, retry_order=False):
     attempts=spec["attempts"]
     w.arm=spec["arm"]
     cached_first=None
+    if same_container:
+        w.base.DockerEnvironment=readonly_environment(w.base.DockerEnvironment,choices)
     require(w.base.cases[spec["index"]]["id"]==spec["task"],"wrong task")
     count=0
 
@@ -184,4 +218,4 @@ def local(path, retry_order=False):
 
 
 if __name__=="__main__":
-    local(Path(sys.argv[1]).resolve(),"--first-stream-order" in sys.argv)
+    local(Path(sys.argv[1]).resolve(),"--first-stream-order" in sys.argv,"--inspect-first" in sys.argv)

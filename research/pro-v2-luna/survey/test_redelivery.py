@@ -3,7 +3,7 @@ from hashlib import sha256
 import json
 from types import SimpleNamespace
 import unittest
-from .redelivery import authorize, same, ticket, reordered_first
+from .redelivery import authorize, same, ticket, reordered_first, readonly_environment
 
 
 class RedeliveryTest(unittest.TestCase):
@@ -58,6 +58,25 @@ class RedeliveryTest(unittest.TestCase):
         self.assertFalse(reordered_first([a],[dict(b,returncode=0)]))
         self.assertFalse(reordered_first([a],[b,b]))
         self.assertFalse(reordered_first([dict(a,command_hash="c")],[dict(b,command_hash="c")]))
+
+    def test_repeat_only_first_read_and_use_real_result(self):
+        import contextlib
+        import io
+        cmd='cd /app && pwd && rg -n "useShouldMoveOut|ConversationView" . --glob \'!node_modules\''
+        seen=[]
+        results=[dict(output=v,returncode=127) for v in ("B","A","C")]
+        class Tool:
+            def execute(self,action):
+                seen.append(action)
+                return results[len(seen)-1]
+        ev=dict(command_hash=sha256(cmd.encode()).hexdigest(),returncode=127,output_hash=sha256(b"A").hexdigest())
+        helper=readonly_environment(Tool,[{},dict(evidence={"calls":[ev]})])
+        instance=helper()
+        with self.assertRaises(ValueError): helper().execute({"command":"other"})
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertIs(instance.execute({"command":cmd}),results[1])
+            self.assertIs(instance.execute({"command":"next"}),results[2])
+        self.assertEqual([u["command"] for u in seen],[cmd,cmd,"next"])
 
     def test_different_evidence_is_rejected(self):
         self.assertTrue(same({"key":1,"latency_us":7},{"key":1,"latency_us":9},{"latency_us"}))
