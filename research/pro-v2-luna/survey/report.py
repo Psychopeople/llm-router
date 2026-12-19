@@ -189,6 +189,12 @@ def markdown(dest,details,groups,vs,info,top,seq):
              v["different_steps"],v["different_cases"]] for a,v in details["turn_stats"].items()]),
         "另用 gh-aw 上游 Go 路由表只提供 Luna 三档，按每一条原始开局重新选档，仅比决策。历史固定 High 的 50 个首轮输入也单独核对。不同候选池的回放没有额外判分。",
         "[CodeWhale 逐题额外调用](turns.csv) · [gh-aw 两种候选池](offers.csv) · [vLLM 信号对照](VLLM.md) · [Switchyard 前缀](stage_native/prefix_check.md) · [状态行对照](stage_observations.csv) · [结构化请求长度](direct_inputs.csv) · [CodeWhale 清单边界](cw_native/CATALOG.md) · [LiteLLM 传输](LITELLM.md) · [逐请求本机复核](lite_transport.csv) · [gh-aw 顺序回放](orders.csv)",
+        "## gh-aw 如果改变答题顺序或失败代价",
+        "以下只用固定档历史成绩。每次先执行原版 JS，再查所选档位的历史成败和费用。每种失败代价使用相同的 1,000 个排列。三档的美元换算比例固定，正式实验仅使用 balanced。表中为排列分布，不能解读成新题通过率或 1,000 次独立模型实验。",
+        note_table(["设置","一次失败代价","通过数中位","通过数 P5–P95","费用中位","49 次 Low 的序列","达到 Medium 通过数且更省"],
+          [[k,f'${v["price_usd"]:.3f}',f'{v["solved"]["median"]:g}/50',f'{v["solved"]["p05"]}–{v["solved"]["p95"]}',
+            f'${v["nano"]["median"]/1e9:.6f}',f'{v["all_after_first_low"]:,}/1,000',f'{v["medium_meets"]:,}/1,000']
+           for k,v in details["price_levels"].items()]),
         "## 两道中断任务的影响",
         "第 18 题的清单组第 30 次主请求返回 HTTP 500。保留这次中断及全部已知费用。工作区根据原写入命令恢复并核对 9 项证据，未重新请求模型。没有原始完整补丁可逐字节对照，单列去掉该题和第 19 题的结果。",
         "4 号机出现内存等待并长时间失联。两次判分在产生结果前超时，恢复后沿用原补丁判分。另有两组生成超时，保留原轨迹，其中直接分类组从完整工具输出恢复补丁并在两个干净容器中逐字节核对。恢复未重新请求模型。见[处置和证据](INCIDENT.md)。",
@@ -234,6 +240,10 @@ def build(final=False):
             f'费用对应为 ${v["median"]/1e9:.5f}，区间 ${v["p05"]/1e9:.5f} 至 ${v["p95"]/1e9:.5f}。'
             f'其中 {counter["medium_meets"]} 次至少达到固定 Medium 的通过数且更省。'
             '这只反映旧样本对顺序的敏感性，未增加真实判分。')
+    if len(details["price_levels"])==3:
+        summaries=details["price_levels"]
+        info["adaptive"]["observed"]+=(" 用同一批排列改变失败代价，三种原生设置的通过数中位分别为"+
+              "、".join(f'{k} {s["solved"]["median"]:g} 题' for k,s in summaries.items())+"。")
     z=details["stage_observations"]
     if z["batches"]:
         info["stage"]["observed"]+=(

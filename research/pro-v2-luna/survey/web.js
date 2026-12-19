@@ -165,6 +165,10 @@ document.addEventListener("click",e=>{
   btn.classList.add("selected");inspect();
  }
 });
+$("prices").innerHTML=Object.entries(stats.price_levels).map(([k,s])=>row('<th scope="row">'+k+'</th>'+
+ cell("$"+fx(s.price_usd,3))+cell(s.solved.median+"/50")+cell(s.solved.p05+"–"+s.solved.p95)+
+ cell(currency(s.nano.median))+cell(ln(s.all_after_first_low)+" / "+ln(s.samples))+
+ cell(ln(s.medium_meets)+" / "+ln(s.samples)),k==="balanced"?"current":"")).join("");
 $("impact").textContent=impact;
 $("omit").innerHTML=stats.sensitivity.map(r=>row('<th scope="row">'+names[r.arm]+'</th>'+
  cell(r.solved+"/"+r.n)+cell(currency(r.nano))+cell(r.exclude_both_solved+"/48")+cell(currency(r.exclude_both_nano))+cell(plus(r.medium_saved_pct)+"%")+cell(plus(r.session_saved_pct)+"%")+

@@ -68,6 +68,7 @@ async function run(){
     assert.equal(await page.locator("#omit tr").count(),17);
     assert(await page.locator("#omit tr").evaluateAll(rows=>rows.every(r=>r.children[1].innerText.endsWith("/49")&&r.children[3].innerText.endsWith("/48"))));
     assert.equal(await page.locator("#timeline button").count(),50);
+    assert.equal(await page.locator("#prices tr").count(),3);
     assert.equal(await page.locator("#grid .spot:disabled").count(),0);
     const paths=await page.locator("a[href]").evaluateAll(xs=>xs.map(x=>x.getAttribute("href")).filter(h=>!h.startsWith("#")&&!h.startsWith("https:")));
     for(const ref of paths)assert(fs.existsSync(path.resolve(folder,ref)),ref);

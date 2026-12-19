@@ -10,7 +10,7 @@ import numpy as np
 from audit_tests import check
 import compare
 from dynamic import audit as historical
-from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates
+from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
@@ -241,7 +241,8 @@ def publish(final):
     dest.mkdir(exist_ok=True,parents=True)
     archive=audit.CACHE/"order-replay.json"
     randomized=order_replay.load(groups,archive) if final or archive.exists() else []
-    if randomized:table(dest/"orders.csv",randomized)
+    price_rows,prices=gh_levels.results(groups,audit.CACHE,randomized,final)
+    if price_rows:table(dest/"orders.csv",price_rows)
     cases=json.loads((ROOT/"cases.json").read_bytes())
     summary,pairs=summaries(groups,events,evidence,cases)
     order=sorted(events,key=lambda e:(ARMS.index(e["arm"]),e["index"],e["step"],e["attempt"]))
@@ -312,7 +313,7 @@ def publish(final):
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
     details=dict(controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
-                 order_replay=order_replay.summarize(randomized,groups),
+                 price_levels=prices,order_replay=order_replay.summarize(randomized,groups),
                  stage_observations=stage_replay.stats(paired_stage),lite_transport=lite,sensitivity=robust,turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
                  unpriced=sum(r["unpriced"] for r in summary[len(HISTORY):]),

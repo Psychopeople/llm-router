@@ -94,10 +94,11 @@ def simulate(groups,folder):
     return rows
 
 
-def load(groups,path):
+def load(groups,path,level=None):
     g=cohort(groups)
     data=json.loads(path.read_bytes())
     rows=data.pop("rows")
+    check(data.pop("level",None)==level,"unexpected AWF level")
     check(data==fingerprints(g) and len(rows)==SAMPLES+2,"order provenance")
     for k,(row,order) in enumerate(zip(rows,orders(),strict=True)):
         check(row==assemble(g,k,order,row["efforts"],row["roles"]),"order row "+str(k))

@@ -46,6 +46,12 @@
     <p>每列代表本组一次完整任务。按判分先后，下一次决策只读取已经完成的反馈。点按可跳转到对应请求。</p>
     <div class="scroll"><div id="timeline"></div></div>
     <p id="tip"></p>
+    <h3>任务顺序会影响选择吗？</h3>
+    <p>以下使用历史固定档的同题实测结果，按 1,000 种顺序离线回放。先选档，才读取相应历史结果。正式组用 balanced。费用中的失败代价只参与内部选档，不产生额外 API 账单。</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="gh-aw 原生失败代价与顺序回放">
+      <table class="account"><thead><tr><th scope="col">原生设置</th><th scope="col">失败代价</th><th scope="col">通过中位</th><th scope="col">通过 P5–P95</th><th scope="col">费用中位</th><th scope="col">49 次 Low</th><th scope="col">达到 Medium 且更省</th></tr></thead>
+       <tbody id="prices"></tbody></table>
+    </div>
   </details>
   <div id="print-methods"></div>
  </section>

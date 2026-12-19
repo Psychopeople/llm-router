@@ -52,3 +52,9 @@ second = gh_native.adaptive([{"effort": first["effort"], "solved": 1, "usd": 0.0
 从 `research/pro-v2-luna` 运行 `python -B -m survey.order_replay`。按题单顺序、逆序各运行一次，再用种子 20261220 抽取 1,000 个完整排列。统计部分只使用这 1,000 个排列。每条序列都保持原先的 Medium 初始值、20 次探索限额和未观测档位先验。运行 `python -B -m survey.order_replay --verify` 核验题单、驱动文件、历史输入摘要、费用及得分。结果表中的 `L/M/H` 是实际选择，`s/t` 对应 serve 和 test。序号从 0 开始。
 
 这是利用固定档单次样本做的顺序敏感性分析。一个任务在同一档位的先前观察被重复使用，无新模型调用或判分。部分早期档位可能有无用量回执的异常，沿用原实验的已知费用。统计区间是排序后的实测分位数，不能用来推断换一批题的通过率或模拟独立重复 1,000 轮的方差。
+
+### 原生失败代价
+
+运行 `python -B -m survey.gh_levels`。沿用相同的 1,000 个排列、独立的空初始历史、相同候选和成本先验。原版 `adaptive-select.js` 的 economy、balanced、robust 分别为 100、500、2,500 个成本单位。按本次适配的 100,000 单位折算一美元，一次失败相当于 $0.001、$0.005、$0.025。这个值只参与策略的内部评分，没有从模型 API 额外扣费。
+
+[gh_levels.py](gh_levels.py) 在独立临时目录传递原生 level 选项，同时把美元换算固定到正式 balanced 的比例。上游 JS 选择器和历史模块均按摘要验证。先用 16 条序列各 10 个前缀验证 balanced 的完整输出和线上驱动一致，再独立复核另两种级别。正式实验保持原始 balanced 设置。运行 `python -B -m survey.gh_levels --verify` 可检查历史数据、逐行成本和配对顺序。
