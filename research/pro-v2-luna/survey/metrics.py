@@ -13,6 +13,8 @@ from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
+from .recovery import INDEX as INTERRUPTED
+
 HERE=audit.HERE
 ROOT=HERE.parent
 HISTORY=("none","low","medium","high","ladder","session")
@@ -86,6 +88,34 @@ def paired(groups):
         for ref in refs:rows.append(comparison(groups,arm,ref,draws[size]))
     return rows
 
+def sensitivity(groups):
+    """Drop the same case from all arms. Keep the actual adaptive history."""
+    ids=set(range(50))
+    check(all(set(groups[a])==ids for a in ORDER),"敏感性分析必须有 17 组相同的 50 题")
+    rows=[]
+    keys=("solved","nano","prompt","hit","output","reasoning","calls")
+    totals={a:{k:sum(v[k] for v in groups[a].values()) for k in keys} for a in ORDER}
+    for arm in ORDER:
+        g=groups[arm]
+        omit=g[INTERRUPTED]
+        row=dict(arm=arm,excluded_index=INTERRUPTED,n=49,
+                 excluded_solved=omit["solved"],excluded_nano=omit["nano"],
+                 **{k:int(value-omit[k]) for k,value in totals[arm].items()})
+        row.update(usd=usd(row["nano"]),rate=round(100*row["solved"]/49,4))
+        for base in ("medium","session"):
+            b=groups[base]
+            diffs=[]
+            savings=[]
+            for i in range(50):
+                diffs.append(totals[arm]["solved"]-g[i]["solved"]-totals[base]["solved"]+b[i]["solved"])
+                savings.append(100*(1-(totals[arm]["nano"]-g[i]["nano"])/(totals[base]["nano"]-b[i]["nano"])))
+            row.update({base+"_diff":diffs[INTERRUPTED],base+"_saved_pct":round(savings[INTERRUPTED],4),
+                        base+"_min_diff":min(diffs),base+"_max_diff":max(diffs),
+                        base+"_min_saved_pct":round(min(savings),4),base+"_max_saved_pct":round(max(savings),4),
+                        base+"_count_at_least_as_many_and_cheaper":sum(p>=0 and c>0 for p,c in zip(diffs,savings))})
+        rows.append(row)
+    return rows
+
 def compact(d):
     return json.dumps(d,ensure_ascii=False,separators=(",",":"),sort_keys=True,allow_nan=False)
 
@@ -94,7 +124,7 @@ def step_row(event):
     j=c.get("judge",{})
     z=c.get("catalog_receipt",{})
     calls=c["evidence"]["calls"]
-    ret={k:event[k] for k in ("arm","index","step","attempt","effort","previous","delta","change","committed","level0","updates","finish","status","elapsed_s")}
+    ret={k:event[k] for k in ("arm","index","step","attempt","effort","previous","delta","change","expired_idle_s","committed","level0","updates","finish","status","elapsed_s")}
     ret.update(session=c["session"],request_id=event["key"],opening_sha256=c["opening_sha256"],input_sha256=c["input_sha256"],
         state_sha256=c["state_sha256"],kind=c["evidence"]["kind"],reason=c["reason"],latency_us=c["latency_us"],
         tools=len(calls),issues="|".join(x["issue"] for x in calls),source_label=c.get("label"),model_pair=c.get("source_pair"),
@@ -145,7 +175,8 @@ def summaries(groups,events,evidence,cases):
             pairs.append(dict(arm=arm,index=i,task=cases[i]["id"],solved=c["solved"],**counts(c),
                 node=owner if not old else None,session=row.get("session"),patch=row.get("sha256"),
                 passed=v.get("passed"),required=v.get("required"),agent_s=row.get("seconds"),verify_s=row.get("verify_s"),
-                status=row.get("status"),efforts="".join(x["effort"][0].upper() for x in v.get("choices",[]))))
+                status=row.get("status"),export_recovery=row.get("export_recovery"),seconds_source=row.get("seconds_source"),
+                efforts="".join(x["effort"][0].upper() for x in v.get("choices",[]))))
     return rows,pairs
 
 def behavior(arm,events):
@@ -171,11 +202,12 @@ def behavior(arm,events):
         out["judge_p95"]=qtile([c["judge"]["compute_ms"] for c in choices],.95)
     # Only warm follow-up tool turns are relevant to the switch comparison.
     # Cache hit rates are descriptive. Prompt length, role and task are not controlled here.
-    for switch in (0,1):
-        xs=[e for e in raw if e["choice"]["evidence"]["kind"]=="tools" and e["change"]==switch]
+    for switch,key in ((0,"stay"),(1,"switch"),(2,"expired")):
+        xs=[e for e in raw if e["choice"]["evidence"]["kind"]=="tools"
+            and (2 if e["expired_idle_s"] is not None else e["change"])==switch]
         hit=sum(e["main"]["hit"] for e in xs)
         p=sum(e["main"]["prompt"] for e in xs)
-        out["switch" if switch else "stay"]=dict(calls=len(xs),hit=hit,prompt=p,rate=round(100*hit/p,3) if p else None)
+        out[key]=dict(calls=len(xs),hit=hit,prompt=p,rate=round(100*hit/p,3) if p else None)
     return out
 
 def workflow(seq):
@@ -203,6 +235,8 @@ def publish(final):
     compare_rows=paired(groups)
     seq=workflow(data[0]["adaptive"])
     outcomes={a:behavior(a,order) for a in ARMS}
+    for arm in ARMS:
+        outcomes[arm]["agent_status"]=dict(Counter(v["row"]["status"] for v in evidence[arm].values()))
     verification=audit.CACHE/"decision-check.json"
     proof=json.loads(verification.read_bytes()) if verification.exists() else []
     decisions=decision_check.validate(proof,order,final)
@@ -232,7 +266,10 @@ def publish(final):
     check(pool_stats["table"]["n"]==len(new["table"]),"路由表开局缺失")
     cross=crosscheck.replay(order)
     if cross:table(dest/"same_state.csv",cross)
+    robust=sensitivity(groups) if final else []
     if final:
+        check(not direct_stats["unmeasured"],"缺少结构化输入复核")
+        table(dest/"sensitivity.csv",robust)
         check(len(summary)==17 and len(pairs)==850 and len(seq)==50 and len(compare_rows)==45,"缺少实验组")
         check(len(steps)==sum(r["main_calls"] for r in summary[6:]),"请求数不匹配")
         check(sum(s["nano"]+s["router_nano"] for s in steps)==sum(r["nano"] for r in summary[6:]),"账目不匹配")
@@ -244,7 +281,7 @@ def publish(final):
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
     details=dict(final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
-                 turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
+                 sensitivity=robust,turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
                  total_nano=sum(r["nano"] for r in summary[len(HISTORY):]),
                  task_count=sum(r["n"] for r in summary[len(HISTORY):]))

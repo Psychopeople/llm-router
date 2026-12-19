@@ -52,6 +52,10 @@ def outcome(arm,row,b,vs,seq):
         if seq:
             changes=sum(q["incumbent_before"]!=q["incumbent_after"] for q in seq)
             s+=f'按题探索 {b["roles"].get("test",0)} 次，常用档更换 {changes} 次，最后一次选档后的常用档为 {seq[-1]["incumbent_after"].title()}。'
+    if b["expired"]["calls"]:
+        s+=f' 有 {b["expired"]["calls"]} 次长时间中断后的请求保留了缓存键，网关会话已过期。费用计入本组，热会话统计单列。'
+    if b["agent_status"].get("TimeExceeded"):
+        s+=f' 有 {b["agent_status"]["TimeExceeded"]} 题执行超时，仍按官方测试对工作区补丁判分。'
     active=[lv for lv in LEVELS if row[lv]]
     if len(active)==1:
         s+=f'所有主请求均走 {active[0].title()}，本次没有产生档位差异。'
@@ -99,6 +103,23 @@ def note_table(headers,rows):
 
 def pp(v):
     return f'{v:+.1f}' if v else '0.0'
+
+def sensitivity_note(details,groups):
+    rows=details["sensitivity"]
+    if not rows:return "待全部同题判分完成后复算。"
+    def qualify(r,c):
+        return r["solved"]>=c["solved"] and r["nano"]<c["nano"]
+    retained={r["arm"]:r for r in rows}
+    notes=[]
+    for base in ("medium","session"):
+        original=[a for a in ARMS if qualify(groups[a],groups[base])]
+        restricted=[a for a in ARMS if qualify(retained[a],retained[base])]
+        changes=[a for a in ARMS if (a in original)!=(a in restricted)]
+        note=(f'以{NAMES[base]}为参照，达到同等或更高通过数且更省的组，'
+              f'完整 50 题有 {len(original)} 个，移除第 19 题后有 {len(restricted)} 个。')
+        note+=("变化涉及"+"、".join(NAMES[a] for a in changes)+"。" if changes else "符合条件的组没有变化。")
+        notes.append(note)
+    return "".join(notes)
 
 def markdown(dest,details,groups,vs,info,top,seq):
     summary=list(groups.values())
@@ -153,6 +174,14 @@ def markdown(dest,details,groups,vs,info,top,seq):
              v["different_steps"],v["different_cases"]] for a,v in details["turn_stats"].items()]),
         "另用 gh-aw 上游 Go 路由表只提供 Luna 三档，按每一条原始开局重新选档，仅比决策。历史固定 High 的 50 个首轮输入也单独核对。不同候选池的回放没有额外判分。",
         "[CodeWhale 逐题额外调用](turns.csv) · [gh-aw 两种候选池](offers.csv) · [vLLM 信号对照](VLLM.md) · [Switchyard 前缀](stage_native/prefix_check.md) · [结构化请求长度](direct_inputs.csv) · [CodeWhale 清单边界](cw_native/CATALOG.md) · [LiteLLM 传输](LITELLM.md)",
+        "## 第 19 题中断的影响",
+        "4 号机出现内存等待并长时间失联。两次判分在产生结果前超时，恢复后沿用原补丁判分。另有两组生成超时，保留原轨迹，其中直接分类组从完整工具输出恢复补丁并在两个干净容器中逐字节核对。恢复未重新请求模型。见[处置和证据](INCIDENT.md)。",
+        sensitivity_note(details,groups),
+        "以下 17 组同时移除同一题。末两列将 50 题逐一各去掉一题，统计有几次能在余下 49 题里至少达到对照的通过数且 API 总费用更低。这是对单题影响的检查，不能视作 50 轮独立实验。在线自适应组仍沿用实际反馈序列。",
+        note_table(["方法","通过","费用","相对 Medium 节省","相对 Session 节省","逐一去题达标 · Medium","逐一去题达标 · Session"],
+            [[NAMES[r["arm"]],f'{r["solved"]}/49',cash(r),f'{r["medium_saved_pct"]:+.1f}%',f'{r["session_saved_pct"]:+.1f}%',
+              f'{r["medium_count_at_least_as_many_and_cheaper"]}/50',f'{r["session_count_at_least_as_many_and_cheaper"]}/50'] for r in details["sensitivity"]]),
+        "[下载单题影响和费用区间](sensitivity.csv)",
         "## 复现与限制",
         "使用同一份 SWE-bench Pro V2 非 Hard 50 题。沿用 mini-SWE-agent 2.4.6、P2、固定镜像摘要、官方提交和判分。主执行每题 2940 秒，cost_limit 3.0，step_limit 0，每次输出上限 16,384 Token，官方判分上限 3000 秒。隐藏测试只参加判分。不同组分别生成，不复用对方的补丁和 API 回答。",
         "同题同组保持一个 prompt_cache_key，换档使用 configuration_update。不同会话使用不同键。实际缓存读 Token 不能证明物理 KV 缓存完全共享，也不能单独归因于换档。每次请求单独核验发送档位和缓存更新链。",
@@ -205,9 +234,10 @@ def build(final=False):
         for row in csv.DictReader(f):
             traces.setdefault(row["arm"],{}).setdefault(row["index"],[]).append(
                 [int(row["step"]),int(row["attempt"]),row["effort"],row["reason"],int(row["nano"])+int(row["router_nano"]),
-                 int(row["prompt"]),int(row["hit"]),int(row["output"]),int(row["reasoning"]),int(row["tools"]),int(row["latency_us"])])
+                 int(row["prompt"]),int(row["hit"]),int(row["output"]),int(row["reasoning"]),int(row["tools"]),int(row["latency_us"]),float(row["expired_idle_s"]) if row["expired_idle_s"] else None])
     case_names=json.loads((HERE.parent/"cases.json").read_bytes())
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
+              impact=sensitivity_note(details,groups),
               stats=details,comparisons=comparisons,seq=seq,traces=traces,cases=[x["id"] for x in case_names],
               pairs={a:{p["index"]:{k:p[k] for k in ("solved","calls","nano","prompt","output","reasoning","hit","write",
                    "main_calls","router_calls","judge_calls","efforts","required","passed","status")}

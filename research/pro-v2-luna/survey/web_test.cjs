@@ -52,7 +52,12 @@ async function run(){
    }
    await page.evaluate(()=>document.querySelector("#cases").scrollIntoView());
    await page.screenshot({path:path.join(home,"case-"+width+".png")});
+   await page.locator("#robust summary").click();
+   assert((await page.locator("#impact").innerText()).length>0);
+   await checkWidth();
    if(final){
+    assert.equal(await page.locator("#omit tr").count(),17);
+    assert(await page.locator("#omit tr").evaluateAll(rows=>rows.every(r=>r.children[1].innerText.endsWith("/49"))));
     assert.equal(await page.locator("#timeline button").count(),50);
     assert.equal(await page.locator("#grid .spot:disabled").count(),0);
     const paths=await page.locator("a[href]").evaluateAll(xs=>xs.map(x=>x.getAttribute("href")).filter(h=>!h.startsWith("#")&&!h.startsWith("https:")));

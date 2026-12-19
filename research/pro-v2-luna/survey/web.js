@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const {top:result,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
+const {top:result,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
 const fx=(n,d=1)=>n==null?"—":Number(n).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const currency=(n,d=6)=>n==null?"—":"$"+fx(n/1e9,d);
 const ln=n=>fx(n,0);
@@ -89,11 +89,13 @@ function historyLine(){
 function inspect(){
  const v=pairs[method][chosenCase], entries=traces[method]?.[chosenCase]||[];
  if(!v||!entries.length){$("inspect").textContent="本题仍在运行。";return;}
- const [step,attempt,lv,why,nano,p,h,o,r,n,us]=entries[chosenStep];
+ const [step,attempt,lv,why,nano,p,h,o,r,n,us,idle]=entries[chosenStep];
  const verdict=v.solved?"通过":"未通过";
  $("inspect").innerHTML='<strong>'+names[method]+'　请求 '+(chosenStep+1)+' / '+entries.length+'　'+level[lv]+'</strong>'+
  '<div><span>步骤 '+step+'，第 '+attempt+' 次尝试</span><span>路由依据 '+why+'</span><span>前一批工具 '+n+' 个</span><span>路由 '+fx(us/1000,2)+' 毫秒</span><span>含分类费 '+currency(nano,8)+'</span></div>'+
- '<div><span>输入 '+ln(p)+'</span><span>其中缓存读 '+ln(h)+'</span><span>输出 '+ln(o)+'</span><span>其中推理 '+ln(r)+'</span><span>本题最终'+verdict+'，必测 '+v.passed+' / '+v.required+'</span></div>';
+ '<div><span>输入 '+ln(p)+'</span><span>其中缓存读 '+ln(h)+'</span><span>输出 '+ln(o)+'</span><span>其中推理 '+ln(r)+'</span><span>本题最终'+verdict+'，必测 '+v.passed+' / '+v.required+'</span></div>'+
+ (v.status==="TimeExceeded"?"<div>执行超时，工作区补丁按官方测试判分。</div>":"")+
+ (idle!=null?"<div>空闲 "+fx(idle,3)+" 秒，网关会话过期，此次未换档。</div>":"");
 }
 function sequence(){
  $("task").value=String(chosenCase);
@@ -162,6 +164,10 @@ document.addEventListener("click",e=>{
   btn.classList.add("selected");inspect();
  }
 });
+$("impact").textContent=impact;
+$("omit").innerHTML=stats.sensitivity.map(r=>row('<th scope="row">'+names[r.arm]+'</th>'+
+ cell(r.solved+"/"+r.n)+cell(currency(r.nano))+cell(plus(r.medium_saved_pct)+"%")+cell(plus(r.session_saved_pct)+"%")+
+ cell(r.medium_count_at_least_as_many_and_cheaper+"/50")+cell(r.session_count_at_least_as_many_and_cheaper+"/50"))).join("");
 $("total").textContent="新增正式判分 "+stats.task_count+" 份，API 合计 "+currency(stats.total_nano,8)+"。另有 4 份接入试跑，合计 $0.028161555，已排除。";
 $("print-ledger").innerHTML=Object.keys(tables).map(k=>"<table class='account'>"+ledger(k)+"</table><p class='hint'>"+tables[k].note+"</p>").join("");
 grid();article();historyLine();sequence();reprice();
