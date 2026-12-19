@@ -10,7 +10,7 @@ import numpy as np
 from audit_tests import check
 import compare
 from dynamic import audit as historical
-from . import audit, crosscheck, native_paths, direct_input, decision_check
+from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
@@ -267,6 +267,7 @@ def publish(final):
     cross=crosscheck.replay(order)
     if cross:table(dest/"same_state.csv",cross)
     robust=sensitivity(groups) if final else []
+    traces={}
     if final:
         check(not direct_stats["unmeasured"],"缺少结构化输入复核")
         table(dest/"sensitivity.csv",robust)
@@ -278,10 +279,18 @@ def publish(final):
             rep=json.loads((audit.CACHE/f"replay-{n}.json").read_bytes())
             for sess,v in rep.items():proofs.append(dict(node=n,session=sess,**v))
         table(dest/"replay.csv",sorted(proofs,key=lambda r:(r["arm"],r["index"])))
+        traces={r["session"]:r["trace_sha256"] for r in proofs}
+    forms=[]
+    for n in WORKERS:
+        path=audit.CACHE/f"lite-{n}.json"
+        if path.exists():forms.extend(json.loads(path.read_bytes()))
+    native=lite_trace.validate(forms,order,traces,final)
+    if native:table(dest/"lite_transport.csv",native)
+    lite={a:sum(r["arm"]==a for r in native) for a in ("alias","complexity")}
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
     details=dict(final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
-                 sensitivity=robust,turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
+                 lite_transport=lite,sensitivity=robust,turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
                  total_nano=sum(r["nano"] for r in summary[len(HISTORY):]),
                  task_count=sum(r["n"] for r in summary[len(HISTORY):]))

@@ -11,6 +11,7 @@ import threading
 from unittest.mock import patch
 
 PINS={"router.py":"db72432178f30dc7a9e4c9efb52a90c3400c2ef460b3ece75ff3c5436cbb579d",
+ "responses/bridge_check.py":"b8e77234ec2a67fc9cd8249ff999172d4df2b35c0635bef1b9a5451b8eaf262a",
  "router_strategy/complexity_router/complexity_router.py":"76466cca80590eafa278e4310e5a8e85e2cbd73746b5e20c2c2aefc04287b01e",
  "router_strategy/complexity_router/jev_classifier.py":"4f1ec95c0d038856e882018d41f8a2981d5c09d11d185d5b54d61af440372c0a"}
 
@@ -18,11 +19,16 @@ class Local(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
     def do_POST(self):
         arg=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        assert self.path=="/v1/chat/completions" and self.client_address[0]=="127.0.0.1"
+        assert self.path in ("/v1/chat/completions","/v1/responses") and self.client_address[0]=="127.0.0.1"
         self.server.observed.append(arg)
         r=dict(id="chatcmpl-local",object="chat.completion",created=1,model="gpt-6-luna",
             choices=[dict(index=0,message=dict(role="assistant",content="stub"),finish_reason="stop")],
             usage=dict(prompt_tokens=2,completion_tokens=1,total_tokens=3))
+        if self.path=="/v1/responses":
+            r=dict(id="resp_local",object="response",created_at=1,model=arg["model"],status="completed",
+                   output=[dict(id="msg_local",type="message",status="completed",role="assistant",
+                        content=[dict(type="output_text",text="stub",annotations=[])])],
+                   usage=dict(input_tokens=2,output_tokens=1,total_tokens=3))
         raw=json.dumps(r).encode()
         self.send_response(200)
         self.send_header("Content-Type","application/json")
@@ -30,7 +36,7 @@ class Local(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-def local():
+def sandbox(port):
     for k in ("OPENAI_API_KEY","OPENAI_BASE_URL","OPENAI_API_BASE","LITELLM_PROXY_API_KEY"):
         os.environ.pop(k,None)
     os.environ.update(LITELLM_LOCAL_MODEL_COST_MAP="True",NO_PROXY="127.0.0.1,localhost",
@@ -39,13 +45,19 @@ def local():
         if event in ("socket.connect","socket.getaddrinfo"):
             addr=args[1][0] if event=="socket.connect" else args[0]
             if addr not in ("localhost","127.0.0.1","::1"):raise AssertionError("external network disabled")
+            if event=="socket.connect" and args[1][1]!=port:
+                raise AssertionError("only the isolated mock API port is allowed")
     sys.addaudithook(guard)
     import litellm, routing
     assert importlib.metadata.version("litellm")=="1.113.2"
     for name,pin in PINS.items():
         assert sha256((Path(litellm.__file__).parent/name).read_bytes()).hexdigest()==pin,name
-    levels=("low","medium","high")
+    return litellm,routing
+
+def local():
     server=ThreadingHTTPServer(("127.0.0.1",0),Local)
+    litellm,routing=sandbox(server.server_port)
+    levels=("low","medium","high")
     server.observed=[]
     thread=threading.Thread(target=server.serve_forever,daemon=True)
     thread.start()

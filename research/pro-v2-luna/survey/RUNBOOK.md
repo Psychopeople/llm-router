@@ -10,12 +10,13 @@ PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命�
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_lite_trace
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
 python -B -m survey.direct_input
 python -B -m survey.decision_check 1
+python -B -m survey.lite_trace
 python -B -m survey.metrics --final
 python -B -m survey.report --final
 ~~~
@@ -83,7 +84,10 @@ python -B -m survey.fleet status
 python -B -m survey.fleet snapshot
 python -B -m survey.replay
 python -B -m survey.audit --final
-python -B -m survey.metrics --final
+python -B -m survey.direct_input
+python -B -m survey.decision_check 1
+python -B -m survey.lite_trace
+python -B -m survey.report --final
 ~~~
 
 原始快照保存在 `local/<RUN>`。不经 Git 传输题目全文、模型原文、凭据、容器输出或补丁。确认所有节点 COMPLETE、判分完整、审计和回放通过后，按 pid、工作目录和命令身份核实，仅关闭本批次专用进程与 SSH 转发，原始证据保留。

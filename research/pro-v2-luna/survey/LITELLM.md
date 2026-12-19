@@ -1,6 +1,6 @@
 # LiteLLM 的调用边界
 
-正式环境保留 mini-SWE-agent 安装的 [LiteLLM 1.113.2](https://pypi.org/project/litellm/1.113.2/)。[复核脚本](lite_boundary.py) 在导入后校验版本及三个文件的完整 SHA-256。与工作区 [LiteLLM ee40830d](https://github.com/BerriAI/litellm/tree/ee40830dd8847dc02e1623ba84104f564d4eadd5/litellm) 统一换行后比较，`jev_classifier.py` 相同，`router.py` 和 `complexity_router.py` 有差异。实验依赖安装版本。
+正式环境保留 mini-SWE-agent 安装的 [LiteLLM 1.113.2](https://pypi.org/project/litellm/1.113.2/)。[复核脚本](lite_boundary.py) 在导入后校验版本及四个文件的完整 SHA-256。与工作区 [LiteLLM ee40830d](https://github.com/BerriAI/litellm/tree/ee40830dd8847dc02e1623ba84104f564d4eadd5/litellm) 统一换行后比较，`jev_classifier.py` 相同，`router.py` 和 `complexity_router.py` 有差异。实验依赖安装版本。
 
 | 组 | 调用的上游源码 | 由实验框架提供 |
 |---|---|---|
@@ -18,3 +18,19 @@
 - 一次格式重试沿用 Medium，判别次数为 0。
 
 这些检查验证参数能否到达 HTTP 请求，并未测量上游推理 Token、前缀缓存命中或解题效果。真实请求另由 [audit.py](audit.py) 对账。
+
+## 真实工具历史和两种 HTTP 格式
+
+普通消息的合成检查无法覆盖带工具的请求。在冻结的 LiteLLM 1.113.2 环境中增加[真实轨迹对照](lite_trace.py)，并固定 `responses/bridge_check.py` 的摘要。运行 `python -B -m survey.lite_trace`，也可以通过 `python -B -m survey.lite_trace 1 --limit 1` 在 1 号机各取一个已结束的别名和复杂度会话。有限抽查不写正式凭据。
+
+复核进程使用 mini-SWE-agent 2.4.6 的 `_prepare_messages_for_api` 和 `_query`。在每个真实模型请求之前截取可见历史，用实际 bash 工具定义、16,384 输出上限，分别走三条本机路径。进程禁用付费凭据，网络只允许连接自己的临时服务端口，工具不会执行。原始题目、工具输出及模型文本不离开原节点。
+
+| 路径 | 本机接收格式 | 逐次核对 |
+| --- | --- | --- |
+| `litellm.completion` 直接使用 Luna 和明确的思考档 | Responses | 目标模型、reasoning.effort、max_output_tokens |
+| `Router.acompletion` 选择实验别名 | Responses | 与前一条对照请求体，允许缺省 stream 与显式 false 等效 |
+| 传给统一网关的逻辑档位名，OpenAI 兼容传输 | Chat Completions | model 为 low、medium 或 high，max_completion_tokens 不变，档位由网关解析 |
+
+将两种格式按原顺序展开为角色和文本、每次函数调用的 ID、名字和参数、每条返回的 ID 和内容。忽略表示层的空 assistant 文本项，比较全部可见事件和 bash 工具定义。最终把每个请求绑定至同一 session、题号、步骤、尝试、实际档位及[原始轨迹回放](replay.csv)的哈希。各条检查见[传输复核表](lite_transport.csv)。
+
+这三条路径只验证本机组装的请求。实际正式运行只采用第三条，并由统一网关维护缓存更新和计费。三种本机请求不能算作三轮模型测试。

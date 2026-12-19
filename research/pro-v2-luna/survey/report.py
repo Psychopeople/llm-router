@@ -173,7 +173,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
            [[NAMES[a],v["n"],v["extra_calls"],f'${v["extra_nano"]/1e9:.9f}',f'{v["extra_compute_us"]/1e6:.1f}',
              v["different_steps"],v["different_cases"]] for a,v in details["turn_stats"].items()]),
         "另用 gh-aw 上游 Go 路由表只提供 Luna 三档，按每一条原始开局重新选档，仅比决策。历史固定 High 的 50 个首轮输入也单独核对。不同候选池的回放没有额外判分。",
-        "[CodeWhale 逐题额外调用](turns.csv) · [gh-aw 两种候选池](offers.csv) · [vLLM 信号对照](VLLM.md) · [Switchyard 前缀](stage_native/prefix_check.md) · [结构化请求长度](direct_inputs.csv) · [CodeWhale 清单边界](cw_native/CATALOG.md) · [LiteLLM 传输](LITELLM.md)",
+        "[CodeWhale 逐题额外调用](turns.csv) · [gh-aw 两种候选池](offers.csv) · [vLLM 信号对照](VLLM.md) · [Switchyard 前缀](stage_native/prefix_check.md) · [结构化请求长度](direct_inputs.csv) · [CodeWhale 清单边界](cw_native/CATALOG.md) · [LiteLLM 传输](LITELLM.md) · [逐请求本机复核](lite_transport.csv)",
         "## 第 19 题中断的影响",
         "4 号机出现内存等待并长时间失联。两次判分在产生结果前超时，恢复后沿用原补丁判分。另有两组生成超时，保留原轨迹，其中直接分类组从完整工具输出恢复补丁并在两个干净容器中逐字节核对。恢复未重新请求模型。见[处置和证据](INCIDENT.md)。",
         sensitivity_note(details,groups),
@@ -216,6 +216,9 @@ def build(final=False):
         else:
             text+=f'额外的本地 Jev 计算共 {v["extra_compute_us"]/1e6:.1f} 秒。'
         info[arm]["observed"]+=text
+    for a,n in details["lite_transport"].items():
+        if n:
+            info[a]["observed"]+=(f' 另在本机模拟接口复核 {n} 个请求前缀。实际部署名走 Responses，实验的逻辑档位名走 Chat Completions。核对消息、工具与推理设置，未调用外部模型。')
     native=details["pool_stats"]
     p,h=native["table"],native["high_history"]
     if p["n"]:
