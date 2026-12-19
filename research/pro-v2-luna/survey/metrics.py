@@ -11,7 +11,7 @@ from audit_tests import check
 import compare
 from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
-from . import direct_contrast
+from . import direct_contrast, gh_clock
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
@@ -127,6 +127,12 @@ def sensitivity(groups):
 def compact(d):
     return json.dumps(d,ensure_ascii=False,separators=(",",":"),sort_keys=True,allow_nan=False)
 
+def latency_scope(arm):
+    if arm=="adaptive":return "worker_only_excludes_selector"
+    if arm in ("table","task","mom"):return "worker_with_cached_vela"
+    return "worker"
+
+
 def step_row(event):
     c=event["choice"]
     j=c.get("judge",{})
@@ -135,6 +141,7 @@ def step_row(event):
     ret={k:event[k] for k in ("arm","index","step","attempt","effort","previous","delta","change","expired_idle_s","committed","level0","updates","finish","status","elapsed_s")}
     ret.update(session=c["session"],request_id=event["key"],opening_sha256=c["opening_sha256"],input_sha256=c["input_sha256"],
         state_sha256=c["state_sha256"],kind=c["evidence"]["kind"],reason=c["reason"],latency_us=c["latency_us"],
+        latency_scope=latency_scope(event["arm"]),
         tools=len(calls),issues="|".join(x["issue"] for x in calls),source_label=c.get("label"),model_pair=c.get("source_pair"),
         vela_score=c.get("vela_score"),vela_lane=c.get("vela_lane"),tier=c.get("tier"),thinking=c.get("thinking"),
         effective_tier=c.get("effective_tier"),effective_thinking=c.get("effective_thinking"),
@@ -161,7 +168,8 @@ def summaries(groups,events,evidence,cases,queues=QUEUES):
         if not g:continue
         old=arm in HISTORY
         selected=[e for e in events if e["arm"]==arm]
-        times=[e["choice"]["latency_us"]/1000 for e in selected if e["choice"]["reason"] not in ("task_hold","format_retry")]
+        times=[e["choice"]["latency_us"]/1000 for e in selected if arm!="adaptive"
+               and e["choice"]["reason"] not in ("task_hold","format_retry")]
         compute=[e["judge"]["compute_us"]/1000 for e in selected if e["judge"]]
         total=compare.aggregate(g,g.keys())
         def counts(c):
@@ -178,6 +186,7 @@ def summaries(groups,events,evidence,cases,queues=QUEUES):
             rate=round(total["solved"]/len(g)*100,4),**counts(total),per_case=usd(total["nano"]/len(g)),
             per_solved=usd(total["nano"]/total["solved"]) if total["solved"] else None,
             hit_pct=round(100*total["hit"]/total["prompt"],3),p50_ms=qtile(times,.5),p95_ms=qtile(times,.95),
+            latency_scope=latency_scope(arm) if not old else None,
             jev_p50_ms=qtile(compute,.5),agent_s=round(total["seconds"],3) if not old else None,
             verify_s=round(total["verify_s"],3) if not old else None))
         for i,c in sorted(g.items()):
@@ -256,6 +265,15 @@ def publish(final):
     if controls:table(dest/'controls.csv',controls)
     compare_rows=paired(groups)
     seq=workflow(data[0]["adaptive"])
+    timing=audit.CACHE/"gh-clock.json"
+    measurements=json.loads(timing.read_bytes()) if timing.exists() else []
+    elapsed=gh_clock.validate(measurements,data[0]["adaptive"],final)
+    if elapsed:
+        check(len(elapsed)==len(seq),"工作流计时缺少历史")
+        for row,rec,ms in zip(seq,measurements,elapsed,strict=True):
+            row.update(offline_ns_1=rec["elapsed_ns"][0],offline_ns_2=rec["elapsed_ns"][1],
+                       offline_ns_3=rec["elapsed_ns"][2],offline_median_ms=ms,
+                       decision_hash=rec["decision_hash"])
     outcomes={a:behavior(a,order) for a in ARMS}
     for arm in ARMS:
         outcomes[arm]["agent_status"]=dict(Counter(v["row"]["status"] for v in evidence[arm].values()))
@@ -323,6 +341,7 @@ def publish(final):
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
     details=dict(controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
+                 gh_selector=dict(n=len(elapsed),p50_ms=qtile(elapsed,.5),p95_ms=qtile(elapsed,.95)),
                  price_levels=prices,order_replay=order_replay.summarize(randomized,groups),
                  stage_observations=stage_replay.stats(paired_stage),lite_transport=lite,sensitivity=robust,turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),

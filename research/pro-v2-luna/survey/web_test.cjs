@@ -45,9 +45,15 @@ async function run(){
    await page.locator("#work summary").click();
    await page.locator("#timeline button").first().click();
    assert.equal(await page.inputValue("#method"),"adaptive");
+   assert((await page.locator("#inspect").innerText()).includes("执行机取值"));
+   if(final)assert((await page.locator("#article").innerText()).includes("原版 JS 并取中位数"));
    for(const id of ["route","tokens","usd"]){
     await page.locator('[data-view="'+id+'"]').click();
     assert.equal(await page.locator('[data-view="'+id+'"]').getAttribute("aria-pressed"),"true");
+    if(id==="route"){
+     const times=await page.locator("#ledger tbody tr").filter({hasText:"历史自适应"}).locator("td").allTextContents();
+     assert.deepEqual(times.slice(-3),["—","—","—"]);
+    }
     await checkWidth();
    }
    await page.evaluate(()=>document.querySelector("#cases").scrollIntoView());

@@ -58,3 +58,9 @@ second = gh_native.adaptive([{"effort": first["effort"], "solved": 1, "usd": 0.0
 运行 `python -B -m survey.gh_levels`。沿用相同的 1,000 个排列、独立的空初始历史、相同候选和成本先验。原版 `adaptive-select.js` 的 economy、balanced、robust 分别为 100、500、2,500 个成本单位。按本次适配的 100,000 单位折算一美元，一次失败相当于 $0.001、$0.005、$0.025。这个值只参与策略的内部评分，没有从模型 API 额外扣费。
 
 [gh_levels.py](gh_levels.py) 在独立临时目录传递原生 level 选项，同时把美元换算固定到正式 balanced 的比例。上游 JS 选择器和历史模块均按摘要验证。先用 16 条序列各 10 个前缀验证 balanced 的完整输出和线上驱动一致，再独立复核另两种级别。正式实验保持原始 balanced 设置。运行 `python -B -m survey.gh_levels --verify` 可检查历史数据、逐行成本和配对顺序。
+
+### 自适应选档的计时边界
+
+正式部署中，控制端先调用 gh_native.adaptive，再把选择保存在租约中。执行器启动后读取租约。steps.csv 的 latency_us 只覆盖执行机取证和读取，latency_scope 标记为 worker_only_excludes_selector，不能用它报告上游 JS 的耗时。因此 summary.csv 的历史自适应组不填在线 P50 与 P95。
+
+完成 50 次反馈后，可在实验目录执行 `python -B -m survey.gh_clock`。这会在原 0 号控制机逐一构造每次选择之前的历史，每个历史单独调用相同的 Python 入口三次。每次都校验上游文件并启动 Node 22.16.0，核对原始 JS 选择和决定依据。逐题三次耗时以纳秒写入 workflow.csv，汇总对每题中位数再取全体分位数。该离线测量不包括 HTTP、锁竞争、落盘和等待另一道题判分的时间，系统负载也会影响时长。使用 --sample 可以只复查最早三个前缀，不写正式测量文件。

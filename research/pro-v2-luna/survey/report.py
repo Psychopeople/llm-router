@@ -168,10 +168,10 @@ def markdown(dest,details,groups,vs,info,top,seq):
                 f'${r["main_difference"]/1e9:+.6f}',f'${r["router_nano"]/1e9:.6f}',f'${r["total_difference"]/1e9:+.6f}'] for r in details["controls"]]),
            "[导出复跑分解](controls.csv)",
            "## 实际换档与时间",
-           "Low、Medium、High 按主执行请求计，换档按相邻请求的目标档计算。路由耗时包含取证、分类器排队和通信，剔除单纯保持与格式重试。Open-Jev 计算中位数取自原始服务回执。历史开局信号查表的时间不代表在线运行 Vela 的时间。",
+           "Low、Medium、High 按主执行请求计，换档按相邻请求的目标档计算。路由耗时包含取证、分类器排队和通信，剔除单纯保持与格式重试。Open-Jev 计算中位数取自原始服务回执。Vela 使用历史开局信号，不计首次推理时间。历史自适应由 0 号机在启动执行器之前选档。执行机仅记录读取选档结果的时间，故该组在线分位数留空，原版 JS 的单独复测见下文。",
            note_table(["方法","Low","Medium","High","换档题数","升 / 降","路由 P50 毫秒","路由 P95 毫秒","Jev P50 毫秒"],
                [[NAMES[r["arm"]],r["low"],r["medium"],r["high"],r["changed"],f'{r["up"]} / {r["down"]}',
-                f'{r["p50_ms"]:,.2f}',f'{r["p95_ms"]:,.2f}',f'{r["jev_p50_ms"]:,.2f}' if r["jev_p50_ms"] else "—"]for r in new]),
+                *(f'{r[key]:,.2f}' if r[key] is not None else "—" for key in ("p50_ms","p95_ms","jev_p50_ms"))]for r in new]),
            "## 逐项解释"]
 
     for arm in ARMS:
@@ -231,6 +231,12 @@ def build(final=False):
             f' 另与{base}对照，新增解出 {control["wins"]} 题，同时漏掉 {control["losses"]} 题。'
             f'主请求费用差为 ${control["main_difference"]/1e9:+.6f}，独立分类费为 ${control["router_nano"]/1e9:.6f}。'
             '重新生成引入的差异也会影响这两个数字。')
+    timing=details["gh_selector"]
+    if timing["n"]:
+        info["adaptive"]["observed"]+=(
+            f' 0 号机离线重放 {timing["n"]} 次选择，每个前缀独立运行三次原版 JS 并取中位数，'
+            f'耗时 P50 为 {timing["p50_ms"]:.2f} 毫秒，P95 为 {timing["p95_ms"]:.2f} 毫秒。'
+            '计入校验和 Node 启动，不含等待上一题判分、传输与排队。正式运行未独立计时该调用。')
     counter=details["order_replay"]
     if counter:
         u,v=counter["solved"],counter["nano"]

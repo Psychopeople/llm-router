@@ -92,7 +92,7 @@ function inspect(){
  const [step,attempt,lv,why,nano,p,h,o,r,n,us,idle,extra]=entries[chosenStep];
  const verdict=v.solved?"通过":"未通过";
  $("inspect").innerHTML='<strong>'+names[method]+'　请求 '+(chosenStep+1)+' / '+entries.length+'　'+level[lv]+'</strong>'+
- '<div><span>步骤 '+step+'，第 '+attempt+' 次尝试</span><span>路由依据 '+why+'</span><span>前一批工具 '+n+' 个</span><span>路由 '+fx(us/1000,2)+' 毫秒</span><span>含分类费 '+currency(nano,8)+'</span></div>'+
+ '<div><span>步骤 '+step+'，第 '+attempt+' 次尝试</span><span>路由依据 '+why+'</span><span>前一批工具 '+n+' 个</span><span>'+(method==="adaptive"?"执行机取值与取证 ":"路由 ") +fx(us/1000,2)+' 毫秒</span><span>含分类费 '+currency(nano,8)+'</span></div>'+
  '<div><span>输入 '+ln(p)+'</span><span>其中缓存读 '+ln(h)+'</span><span>输出 '+ln(o)+'</span><span>其中推理 '+ln(r)+'</span><span>本题最终'+verdict+'，必测 '+v.passed+' / '+v.required+'</span></div>'+
  (nano==null?"<div>主请求 HTTP 500，未返回用量。仅能核对本步分类费 "+currency(extra,9)+"。</div>":"")+
  (v.status==="TimeExceeded"?"<div>执行超时，工作区补丁按官方测试判分。</div>":"")+
@@ -127,7 +127,7 @@ const tables={
   note:"模型输入含缓存读、写。输出含推理。清单组含独立分类用量。Open-Jev 单列为本地处理 Token，未重复计入 API。"},
  route:{cols:["Low","Medium","High","升档","降档","Jev 次数","P50 毫秒","P95 毫秒","Jev 计算 P50 毫秒"],
   fmt:r=>[ln(r.low),ln(r.medium),ln(r.high),ln(r.up),ln(r.down),ln(r.judge_calls),fx(r.p50_ms,2),fx(r.p95_ms,2),fx(r.jev_p50_ms,2)],
-  note:"档位按执行请求计。路由耗时含取证、通信与等待，不含整题固定后的保持和格式重试。Jev 计算时间单列。Vela 复用了历史开局信号。"}
+  note:"档位按执行请求计。路由耗时含取证、通信与等待，不含整题固定后的保持和格式重试。Jev 计算时间单列。Vela 复用了历史开局信号。历史自适应在启动执行器前已选档，在线分位数留空。原版 JS 离线计时见该组详情。"}
 };
 function ledger(view){
  const t=tables[view];
