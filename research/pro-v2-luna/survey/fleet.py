@@ -12,6 +12,7 @@ import tarfile
 import time
 from dynamic.fleet import remote,pack,ssh
 from .plan import ARMS,WORKERS,QUEUES,RUN
+from . import gh_native
 HERE=Path(__file__).resolve().parent
 PRO=HERE.parent
 CACHE=PRO/"local"/RUN
@@ -38,12 +39,38 @@ def tunnel(i):
                 time.sleep(3)
         time.sleep(4)
 
+NATIVE=PRO/"local"/"survey05"
+
+def native_pack():
+    # Large binaries can be copied once before smoke checks. The workers never
+    # receive cloud credentials or repository access tokens.
+    out=io.BytesIO()
+    with tarfile.open(fileobj=out,mode="w:gz") as tar:
+        for x in gh_native.deployment(): tar.add(x,arcname=x.name)
+        for x in ("mom-native","stage05","cw-native-linux"):
+            tar.add(NATIVE/x,arcname=x.removesuffix("-linux"))
+    return out.getvalue()
+
+def gateway_bytes():
+    src=(DYN/"gateway04.py").read_text(encoding="utf8")
+    assert src.count('if effort not in ("low","medium","high")')==1
+    src=src.replace('if effort not in ("low","medium","high")','if effort not in ("low","medium","high","none")')
+    # Standalone CodeWhale catalog classifier has reasoning disabled.
+    # No new profile is reachable by the executing agent.
+    inject='    low=next(p for p in cfg["profiles"] if p["id"]=="low")\n    cfg["profiles"].append(dict(low,id="none",extra_body={"reasoning_effort":"none"}))\n'
+    return src.replace('    prefix = "check-"',inject+'    prefix = "check-"').encode()
+
 def bundle(node):
     io_buf=io.BytesIO()
     with tarfile.open(fileobj=io_buf,mode="w:gz") as tar:
-        for name in ("plan.py","worker05.py","routing.py","judge.py","stage.py","cw.py","gh_routes.py","gh_table.json","control.py"):
+        for name in ("plan.py","worker05.py","routing.py","judge.py","native_adapters.py","gh_native.py","gh_driver.cjs","control.py"):
             tar.add(HERE/name,arcname=name)
-        for name in ("decision.py","evidence.py","images.py","gateway04.py"):
+        tar.add(HERE/"cw_native/__init__.py",arcname="cw.py")
+        setup=gateway_bytes()
+        entry=tarfile.TarInfo("gateway04.py")
+        entry.size=len(setup)
+        tar.addfile(entry,io.BytesIO(setup))
+        for name in ("decision.py","evidence.py","images.py"):
             tar.add(DYN/name,arcname=name)
         relay=(DYN/"channel.py").read_text(encoding="utf-8")
         relay=relay.replace("28697","28707").replace("28696","28706").replace("28698","28708")
@@ -64,22 +91,27 @@ def job(i,stage):
     port=28707 if i else 28706
     def run(cmd,b=b""):
         print(i,remote(i,root+cmd,b).decode(errors="replace").strip(),flush=True)
-    if stage=="prepare":
+    if stage=="native":
+        run("test ! -e run.pid;tar xzf -;chmod 700 stage05 gh-table cw-native mom-native;sha256sum stage05 gh-table cw-native mom-native",native_pack())
+    elif stage=="prepare":
         run(f"""test ! -e run.pid
 tar xzf -
 test -e queue.json || echo '{json.dumps(QUEUES[i])}' >queue.json
-echo {i} >node
+echo {i} >node-id
 nohup python3 -Bu -c 'import images;images.load({QUEUES[i][0]},{i})' </dev/null >pre.log 2>&1 & echo $!""",pack([DYN/"images.py",HERE/"plan.py"]))
     elif stage=="deploy":
         run(f"""test ! -e run.pid; test ! -s routing.jsonl; tar xzf -
 cp ../dynamic04/router ../dynamic04/prior.json .
-chmod 700 router
+chmod 700 router stage05 gh-table cw-native mom-native
+echo '{json.dumps(QUEUES[i])}' >queue.json
+echo {i} >node-id
+sha256sum stage05 cw-native mom-native gh-table|cut -c1-14
 nohup {py} -Bu worker05.py smoke </dev/null >smoke.log 2>&1 & echo $!
 """,bundle(i))
     elif stage=="judge":
         assert i==3
         run("""test ! -e judge.pid;tar xzf -
-nohup env MALLOC_ARENA_MAX=2 /root/workspace/open-jev-bf16/env/bin/python -Bu judge.py </dev/null >judge.log 2>&1 & echo $! >judge.pid; cat judge.pid""",pack([HERE/"cw.py",HERE/"judge.py"]))
+nohup env MALLOC_ARENA_MAX=2 /root/workspace/open-jev-bf16/env/bin/python -Bu judge.py </dev/null >judge.log 2>&1 & echo $! >judge.pid; cat judge.pid""",pack([HERE/"judge.py"]))
     elif stage=="check":
         assert i==0
         run("test ! -s routing.jsonl; /root/llm-router/.venv/bin/python -Bu gateway04.py check >check.log 2>&1 || tail -10 check.log; tail -1 check.log")

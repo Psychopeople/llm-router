@@ -72,11 +72,12 @@ def smoke():
                 prompt_tokens_details={"cached_tokens":0,"cache_write_tokens":0},completion_tokens_details={"reasoning_tokens":1}))
     def offline(port,path,payload,*args,**kw):
         if path=="/decide":
-            q=routing.judge.Q[payload["arm"]]
-            scores={k:{l:1/len(v["criteria"]) for l in v["criteria"]} for k,v in q.items()}
+            q=payload["questions"]
+            scores={k:{l:float(j==0) for j,l in enumerate(v["criteria"])} for k,v in q.items()}
+            answers={k:dict(type="choice",probabilities=v,choice=next(iter(v)),confidence=1.) for k,v in scores.items()}
             return dict(id=payload["id"],arm=payload["arm"],state_hash=routing.judge.fingerprint(payload["text"]),
-                        scores=scores,question_hash=routing.judge.fingerprint(q))
-        assert path=="/v1/chat/completions" and payload["model"]=="low"
+                        scores=scores,answers=answers,question_hash=routing.judge.fingerprint(q))
+        assert path=="/v1/chat/completions" and payload["model"]=="none"
         return dict(choices=[dict(finish_reason="stop",message=dict(content='{"provider":"openai","model":"gpt-6-luna","thinking":"high"}'))],
                     usage={})
     litellm.completion=fake
@@ -84,7 +85,7 @@ def smoke():
     opening="Please fix the issue described above."
     routing.SIGNAL[routing.sha(opening)]=dict(next(iter(routing.SIGNAL.values())))
     for arm in ARMS:
-        router=Survey(arm,dict(decision=routing.gh_routes.adaptive([])))
+        router=Survey(arm,dict(decision=dict(effort="medium",reason="no_challenger")))
         levels=[]
         with TemporaryDirectory() as td:
             m=build("offline",Path(td),base.setup())
@@ -97,7 +98,8 @@ def smoke():
                     extra={"returncode":0 if ok else 1})])
             assert len(levels)==4 and set(levels)<=set(LEVELS)
             if arm=="alias": assert levels==["low","medium","high","medium"],levels
-            if arm=="catalog": assert levels==["medium"]*4
+            if arm=="catalog": assert levels==["medium"]*4,levels
+            if arm=="complexity": assert levels==["low"]*4,levels
             router.close()
             print("SMOKE OK",arm,levels,flush=True)
 

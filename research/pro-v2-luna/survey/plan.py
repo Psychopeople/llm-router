@@ -1,5 +1,5 @@
 """Frozen survey05 settings. All task indices are zero-based."""
-RUN="survey05"
+RUN="survey05n"
 ARMS=("mom","task","classifier","stage","dual","catalog","saving","complexity","alias","table","adaptive")
 LEVELS=("low","medium","high")
 JEV=("classifier","dual","saving","complexity")
