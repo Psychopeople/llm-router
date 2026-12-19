@@ -1,0 +1,76 @@
+# 实验 005 运行与复核
+
+[设计及调整](PLAN.md) · [运行版本](versions.json) · [上次两组结果](../dynamic/EXPERIMENT.md)
+
+本页针对已经准备好的 Pro V2 集群，运行目录为 `research/pro-v2-luna`。新环境还需要实验 001、002、003、004 的冻结文件与判分环境。严禁把已经开始的 `survey05n` 当作新运行目录。实验 005 使用 GPT-6 Luna 的 Low、Medium、High 三档。只有独立的 CodeWhale 清单分类请求使用 None。输出的 API 费用由回执用量和实验单价复算，未包含机器租金。
+
+## 1 · 只读复核
+
+PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命令不会调用付费 API 或更新工作流反馈。末两条需要 550 份判分、所有工作节点的回放文件及历史账本。
+
+~~~powershell
+$env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native
+python -B -m dynamic.audit --final
+python -B -m survey.audit
+python -B -m survey.audit --final
+python -B -m survey.metrics --final
+~~~
+
+[审计模块](audit.py) 将每条正式决策与原生模型的尝试记录、网关日志、线上发送记录和原始用量逐条连接。按会话复原已提交的档位、配置更新顺序和缓存键。格式错误不会消耗新的路由机会。输出截断等未完成响应计费，已提交历史保持上次完整状态。对照官方测试清单、首判日志、补丁哈希和 reward。独立分类费用不计入执行器自己的 `estimated_nano`，会完整加回实验总额。未传 `--final` 时只核对不同主机快照中都已可见的完整记录，不能据此确认全套完成。
+
+[回放模块](replay.py) 在原始节点依次读取 `traj.json` 每个请求之前的可见前缀，包括官方以用户角色保留的 FormatError。重跑原生决策逻辑，替换所有在线判别器传输，复用当次已经保存的 Open-Jev 输出，不重复计费。清单后端只保留分类结果和文本哈希，因此可以复建输入、验证已解码标签及回执，不能用哈希还原原始生成文本。Open-Jev 的 logits、温度、概率和选择分别复核。自适应策略从空历史用上游 JS 再算全部 50 次选择，且后一个请求必须晚于前一次反馈。
+
+## 2 · 上游构建
+
+| 项目 | 实际入口 | 部署要求 |
+|---|---|---|
+| [vLLM Semantic Router](https://github.com/vllm-project/semantic-router/tree/85ec9a31b215bb3ea6e8da07e2217dede44d8ad3) | [build_mom.py](build_mom.py) 和 [mom_main.go](mom_main.go) | 取对应 GitHub 源码归档到 `local/vsr/vsr.tgz`。使用 Go 1.27.5 运行 `python -B -m survey.build_mom --extract`。校验归档及 DSL，编译原 Go 投影函数、DSL 与决策引擎。Vela 首轮输入严格匹配 [signals.csv](../vsr/signals.csv) 的 SHA-256，缺失即停。 |
+| [Switchyard](stage_native/README.md) | libsy 原版 StageRouter 和直接分类 | 按链接用 Rust 1.96.1 和 musl 构建，运行自检。去符号后的 Linux 产物放在 `local/survey05/stage05`。 |
+| [CodeWhale](cw_native/README.md) | 上游两问、阈值、清单、解析器 | 运行 `python -B survey/cw_native/prepare.py`。Windows 原生构建用于单测，静态 Linux 产物为 `local/survey05/cw-native-linux`。未复制客户端的鉴权、持久化和工具循环。 |
+| [LiteLLM](https://github.com/BerriAI/litellm/tree/v1.113.2/litellm/router_strategy/complexity_router) | [native_adapters.py](native_adapters.py)、[routing.py](routing.py) | 复用执行环境中的 1.113.2。注册三个模型别名。复杂度路由用原版 Jev 客户端接口连接冻结服务，旧 Session Policy 使用实验 004 的 Go 程序和先验。 |
+| [gh-aw 和 AWF](gh_native.md) | `gh_native.table`、`gh_native.adaptive` | 运行 `python -B -m survey.gh_build --fetch`。网关端需要 Node 18 及以上，本次为 22.16.0。仅控制端运行 JS。 |
+| [Open-Jev](https://huggingface.co/ZefanCai/Open-Jev-2B) | [judge.py](judge.py) | llm-router-3 的既有 Open-Jev 冻结环境，2B 权重、INT8 加速、官方 compile_request 和 format_response。校验 `versions.json` 中温度、模型头、分数及接口摘要。不读取判分、补丁或其他组的结果。 |
+
+源代码的固定版本、独立适配边界和各自验收用例见链接。原先的 [stage.py](stage.py)、[cw.py](cw.py)、[gh_routes.py](gh_routes.py) 仅作离线差异对照。正式启动使用部署后的 `cw.py`，该文件来自 `cw_native/__init__.py`，内容哈希已冻结。任何上游库或工具不可用都会阻止对应正式调用。
+
+## 3 · 复现实验前的检查
+
+- 使用同一任务顺序、Docker manifest、`mini.yaml`、mini-SWE-agent 2.4.6 和 `worker_compare.py`。执行器与网关文件位于各主机的 `/root/workspace/pro-v2-luna50-r1`，正式运行子目录取自 [plan.py](plan.py)。主机 0 为 deepswe，1 至 4 分别对应 llm-router-1 至 llm-router-4。3 号只运行判别器。0 号同时运行 API 网关和反馈序列器。
+- 复跑需先在独立检出中设置新的 RUN 和独立日志、缓存、端口、会话名。复用旧目录可能导致重复计费或历史污染。原始部署清单用于核验本轮数据，重新构建或更改参数必须另存清单，不允许覆写本轮清单以绕过核验。
+- 模型凭据只由原网关在 0 号读取。执行节点通过 SSH 环回转发访问 28707，0 号访问本地 28706。每个工作进程的原生模型走本机 28708 中继。判别器为 28709。先确认没有同端口服务。不要暴露公网监听。
+- 常驻转发在单独终端运行 `python -B -m survey.fleet tunnel`。本次 `survey05n` 沿用试接入已建立的同端口 SSH 通道，监管进程的停止标记在 `local/survey05/stop`。这不会共享请求会话或路由状态。新一轮监管进程读取其自己的 `local/<RUN>/stop`。
+- 只在空的运行目录执行下列准备命令。检查原生工具摘要、每台执行机的 11 条 SMOKE OK、网关的 GATEWAY MOCK OK、判别器 READY 和 link 的健康响应。模拟的模型调用不收费。拉镜像和冻结判别器预热需要网络、磁盘及 CPU。
+
+~~~powershell
+python -B -m survey.fleet prepare
+python -B -m survey.fleet native
+python -B -m survey.fleet deploy
+python -B -m survey.fleet judge 3
+python -B -m survey.fleet check 0
+python -B -m survey.fleet gateway 0
+python -B -m survey.fleet link
+python -B -m survey.fleet status
+~~~
+
+## 4 · 真实运行和回收
+
+**以下 start 会产生费用。** 通过上述检查后，在每台执行机对应的新运行目录创建空文件 `full`，然后运行 `python -B -m survey.fleet start`。不创建 full 时只跑首题的 MoM 和 Stage，同时等待放行。只传一个主机编号可单独启动该节点。正式 005 直接启用 full，试接入四份另行登记。
+
+任务按镜像分组，每题 11 个隔离工作区。一般每节点最多两路生成，其中至多一路 Open-Jev。0 号最多一路判分，其余最多两路。第 47 题生成和判分均限制并发。只释放本实验持有、摘要匹配且没有运行容器引用的镜像。adaptive 全集群仅一个未完成的选择，收到官方结果并核对账单后提交一次反馈，其他组不等待这一反馈。
+
+~~~powershell
+python -B -m survey.fleet status
+python -B -m survey.fleet snapshot
+python -B -m survey.replay
+python -B -m survey.audit --final
+python -B -m survey.metrics --final
+~~~
+
+原始快照保存在 `local/<RUN>`。不经 Git 传输题目全文、模型原文、凭据、容器输出或补丁。确认所有节点 COMPLETE、判分完整、审计和回放通过后，按 pid、工作目录和命令身份核实，仅关闭本批次专用进程与 SSH 转发，原始证据保留。
+
+## 5 · 中断处理
+
+在执行节点运行目录建立 `pause` 会阻止新生成，正在运行的调用及判分继续。不要重启仍有请求的网关。网络传输重试保持同一请求 ID。已提交的补丁继续判分，不为获得更好的结果重复采样。存在部分轨迹、判分日志或无用量错误时先核对记录。无法确认的用量单列，不能记成免费。中断恢复的具体记录随正式报告一同保存。
+
+[结果构建器](metrics.py) 对 50 题按题号配对，在同一轮抽样中重抽两组，按总费用比计算节省幅度，种子 20261219，共 20,000 次，取 2.5% 和 97.5% 分位数。正式表保留主模型与路由请求、缓存、推理、费用及逐题差异。未传 `--final` 的预览只写入独立的 `local/<RUN>/preview`，不会覆盖正式结果。
