@@ -119,6 +119,7 @@ def episode(arm,i,task,v,required,pin,wires,receipts,scores):
     step=attempt=1
     prior=committed=baseline=None
     previous=Counter()
+    last_receipt=None
     history=[]
     events=[]
     opening=v["choices"][0]["opening_sha256"]
@@ -142,6 +143,11 @@ def episode(arm,i,task,v,required,pin,wires,receipts,scores):
         w,q=paid(key,sess,level,step,attempt,wires,receipts,ctx)
         check(a["finish"] in ("stop","tool_calls","length","content_filter"),ctx+" 结束标记")
         complete=a["finish"] not in ("length","content_filter")
+        expired=recovery.expiration(arm,i,step,attempt,last_receipt,q,w,committed,baseline,history)
+        last_receipt=[q,w]
+        if expired is not None:
+            committed=baseline=None
+            history=[]
         changed=committed is not None and level!=committed
         updates=w["updates"]
         check(q["prev_profile"]==committed and q["switch_triggered"]==changed and
@@ -163,7 +169,7 @@ def episode(arm,i,task,v,required,pin,wires,receipts,scores):
             "latency_us":c["latency_us"],"tool_calls":len(e["calls"]),"multi":int(len(e["calls"])>1),
             "incomplete":int(not complete)})
         events.append(dict(arm=arm,index=i,key=key,step=step,attempt=attempt,effort=level,previous=prior,committed=committed,
-            change=int(changed),finish=a["finish"],status=a["outcome"],delta=delta,level0=w["baseline_effort"],
+            change=int(changed),expired_idle_s=expired,finish=a["finish"],status=a["outcome"],delta=delta,level0=w["baseline_effort"],
             updates=len(updates),choice=c,main=main,extra=extra,judge=j,elapsed_s=a["elapsed_s"]))
         prior=level
         previous=main
@@ -252,6 +258,7 @@ def audit(data,final=False):
     if final:
         check(all(len(g)==50 for g in groups.values()),"缺少官方判分")
         recovery.archive(data,evidence)
+        check(sum(e["expired_idle_s"] is not None for e in events)==1,"会话过期次数与记录不符")
         check(not receipts and not wires and not scores,
               f"未关联请求 {list(receipts)[:2]} {list(wires)[:2]} {list(scores)[:2]}")
     return groups,events,evidence

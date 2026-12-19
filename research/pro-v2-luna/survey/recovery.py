@@ -1,5 +1,7 @@
 """Check the recovered generation and charges without specifying any test verdict."""
 from collections import Counter
+from datetime import datetime
+from .replay import digest
 from audit_tests import check
 from .restore_diff import FILES, INDEX, ARM
 
@@ -13,6 +15,31 @@ AFFECTED={
 EXPORT={**FILES,"export-proof.json":"3a57d4ac1e1e9fdf19f48c4c5b43b85b93aed38cdc7de1e0a43bc1f742fcbbe3"}
 TIMEOUT={f"review-{INDEX}/{arm}.timeout.log":"6a6ce6644d6079ab896188c932776b24f4069116ea76a7a2c5d49f41d60166d7"
          for arm in ("adaptive","stage")}
+
+
+# This is an observed discontinuity, not permission to drop any configuration
+# history after a long tool call. Bind the two raw gateway and wire records.
+BOUNDARY="cbccb4b12ee0e6821455c569f3848e93384cecd24cf249757e509f17110f03ee"
+TTL_SECONDS=1800
+
+
+def expiration(arm,i,step,attempt,previous,q,w,committed,baseline,history):
+    if (arm,i,step,attempt)!=(ARM,INDEX,13,1):
+        return None
+    ctx=f"{arm} #{i} {q['calibration_id']} 会话中断"
+    check(previous and digest([previous,[q,w]])==BOUNDARY,ctx+" 回执或外发记录被修改")
+    before=previous[0]
+    elapsed=(datetime.fromisoformat(q["ts"])-datetime.fromisoformat(before["ts"])).total_seconds()
+    # Both timestamps follow the API response. Subtract request duration
+    # before comparing against the deployed SessionStore idle timeout.
+    idle=elapsed-q["total_ms"]/1000
+    check(idle>TTL_SECONDS and before["session_id"]==q["session_id"] and
+          previous[1]["prompt_cache_key"]==w["prompt_cache_key"] and
+          committed==baseline==before["profile"]==q["profile"]=="medium" and
+          history==previous[1]["updates"]==[{"index":18,"effort":"high"},{"index":22,"effort":"medium"}] and
+          q["prev_profile"] is None and not w["updates"] and not q["switch_triggered"] and
+          q["cached_tokens"]==0 and q["cache_write_tokens"]==22305,ctx+" 时长、历史或用量")
+    return round(idle,3)
 
 
 def verify(arm,i,record):

@@ -66,11 +66,12 @@ class ReceiptTest(unittest.TestCase):
         cls.idx,cls.required=audit.required_counts(audit.PRO)
         cls.pins=audit.json.loads((audit.PRO/"pins.json").read_bytes())
 
-    def fixture(self,arm):
+    def fixture(self,arm,index=None):
         for s in self.data:
             for task,v in s["exported"].get(arm,{}).items():
                 if "row" not in v:continue
                 i=self.idx[task]
+                if index is not None and i!=index:continue
                 ids=set(v["row"]["ids"])
                 ids.update(c["catalog_receipt"]["id"] for c in v["choices"] if "catalog_receipt" in c)
                 w={e["id"]:e for e in self.data[0]["wire"] if e["id"] in ids}
@@ -82,6 +83,21 @@ class ReceiptTest(unittest.TestCase):
     def reject(self,args):
         with self.assertRaisesRegex(ValueError,f"{args[0]} #{args[1]}"):
             audit.episode(*args)
+
+    def test_exact_timeout_does_not_weaken_other_cache_checks(self):
+        original=self.fixture("classifier",18)
+        counts,events=audit.episode(*deepcopy(original))
+        self.assertEqual([e["expired_idle_s"] for e in events if e["expired_idle_s"] is not None],[3166.553])
+        last=events[-1]
+        self.assertIsNone(last["committed"])
+        self.assertEqual((last["main"]["hit"],last["main"]["nano"],last["change"],counts["nano"]),
+                         (0,2891425,0,8521060))
+        for where,n,k,x in [(7,-1,"ts","2026-12-19T16:27:40+00:00"),(7,-2,"total_ms",50),
+                            (6,-1,"updates",[dict(index=1,effort="high")]),(7,-3,"prev_profile",None),
+                            (6,-3,"updates",[]),(7,-1,"cached_tokens",1)]:
+            copy=deepcopy(original)
+            copy[where][events[n]["key"]][k]=x
+            self.reject(copy)
 
     def test_fees_changed_together(self):
         args=self.fixture("stage")
