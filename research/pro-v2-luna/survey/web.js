@@ -1,0 +1,167 @@
+"use strict";
+const $=id=>document.getElementById(id);
+const {top:result,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
+const fx=(n,d=1)=>n==null?"—":Number(n).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
+const currency=(n,d=6)=>n==null?"—":"$"+fx(n/1e9,d);
+const ln=n=>fx(n,0);
+const plus=(x,d=1)=>(x>0?"+":"")+fx(x,d);
+const link=(id,method=true)=>'<button type="button" class="linkbtn" data-arm="'+id+'">'+(method?'<span class="project">'+info[id].project+'</span>':"")+names[id]+'</button>';
+const opts=list=>list.map(([v,s])=>'<option value="'+v+'">'+s+'</option>').join("");
+const nr=i=>String(i+1).padStart(2,"0");
+const tiny=t=>t.replace(/^instance_/,"").replace(/-[0-9a-f]{35,}.*$/,"").replace("__","/");
+const pct=(a,b)=>b?fx(a/b*100)+"%":"—";
+const cell=(s,c="")=>'<td class="'+c+'">'+s+'</td>';
+const row=(s,c="")=>'<tr class="'+c+'">'+s+'</tr>';
+const compare=(id,ref)=>comparisons.find(r=>r.arm===id&&r.baseline===ref);
+const relations={both:"都通过",won:"本组独解",lost:"对照独解",neither:"都未通过",unavailable:"等待判分"};
+const level={low:"Low",medium:"Medium",high:"High"};
+const signed=x=>x>0?"good":x<0?"bad":"";
+let method=result.arm;
+let chosenCase=(Object.keys(pairs[method]||{}).map(Number).find(i=>pairs[method][i].solved!==pairs.medium[i].solved)??0);
+let chosenStep=0;
+let mode="usd";
+let shown=methods.filter(a=>groups[a]);
+$("base").innerHTML=opts(["medium","session","low","high"].map(a=>[a,names[a]]));
+$("method").innerHTML=opts(shown.map(a=>[a,info[a].project+" / "+names[a]]));
+$("task").innerHTML=opts(cases.map((id,i)=>[i,nr(i)+"  "+tiny(id)]));
+$("title").textContent=result.title;
+$("conclusion").textContent=result.text;
+$("economy").textContent=result.economy;
+$("scale").innerHTML='<div class="scalebar">'+[0,10,20,30,40].map(n=>'<span>'+nr(n)+' – '+nr(n+9)+'</span>').join("")+'</div>';
+function relation(a,b,i){
+ const x=pairs[a][i], y=pairs[b][i];
+ if(!x||!y)return "unavailable";
+ return x.solved?(y.solved?"both":"won"):(y.solved?"lost":"neither");
+}
+function grid(){
+ const ref=$("base").value, order=$("sort").value;
+ const list=shown.slice();
+ if(order==="solved")list.sort((a,b)=>groups[b].solved-groups[a].solved||groups[a].nano-groups[b].nano);
+ if(order==="nano")list.sort((a,b)=>groups[a].nano-groups[b].nano);
+ $("grid").innerHTML=list.map(a=>{
+  const m=groups[a],c=compare(a,ref);
+  const tape=[0,10,20,30,40].map(start=>{
+   let bar="";
+   for(let i=start;i<start+10;i++){
+    const type=relation(a,ref,i);
+    const label=names[a]+" / "+nr(i)+" "+tiny(cases[i])+" / "+relations[type]+(pairs[a][i]?" / "+currency(pairs[a][i].nano):"");
+    bar+='<button class="spot '+type+'" type="button" data-case="'+i+'" data-method="'+a+'" title="'+label+'" aria-label="'+label+'" '+(type==="unavailable"?"disabled":"")+'></button>';
+   }
+   return "<span>"+bar+"</span>";
+  }).join("");
+  return row('<th scope="row">'+link(a)+'</th>'+cell(m.solved+"/"+m.n)+cell('<div class="tape">'+tape+'</div>')+
+    cell('<span class="good">'+c.wins+'</span> / <span class="bad">'+c.losses+'</span>')+cell(currency(m.nano,4))+
+    cell(plus(c.saved_pct)+"%",signed(c.saved_pct))+cell(m.changed),a===method?"current":"");
+ }).join("");
+ const b=groups[ref];
+ $("grid-note").textContent="对照为"+names[ref]+"，通过 "+b.solved+"/"+b.n+"，总费用 "+currency(b.nano)+"。正节省率代表成本更低。换档题数只统计同一题里实际变过档的任务。题号按题单顺序从 01 开始，CSV 从 0 开始。";
+}
+function article(){
+ const a=method, d=info[a],r=groups[a],b=$("base").value,c=compare(a,b),o=stats.behavior[a];
+ $("method").value=a;
+ const change=plus(c.pp)+" 个百分点";
+ const hit=x=>x&&x.calls?fx(x.rate)+"%（"+x.calls+" 次）":"无观测";
+ const test=c.baseline==="medium"?d.conclusion:"与"+names[b]+"同题对照，通过率相差 "+change+"，费用节省 "+plus(c.saved_pct)+"%。";
+ $("article").innerHTML='<div><div class="sub">'+d.project+' / '+d.original+'</div><h3>'+d.question+'</h3>'+
+  '<p>'+d.method+'</p><p>'+d.adapter+'</p><div class="links"><a href="'+d.url+'">上游项目</a><a href="'+d.link+'">适配细节</a>'+
+  (a==="saving"?'<a href="GATE.md">75% 门槛验证</a>':'')+'<a href="#cases">查看请求轨迹</a></div></div>'+
+  '<div class="callout"><div class="mini"><strong>通过 '+r.solved+'/'+r.n+'</strong><strong>'+currency(r.nano)+'</strong><strong>升档 '+r.up+' 次，降档 '+r.down+' 次</strong></div>'+
+  '<p>'+d.observed+'</p><p>'+test+'</p><p>相对'+names[b]+'的配对 95% 区间<br>通过差 '+plus(c.pp_low)+' 至 '+plus(c.pp_high)+' 个百分点，节省率 '+plus(c.saved_low)+'% 至 '+plus(c.saved_high)+'%</p>'+
+  '<p>工具轮缓存读占比　换档 '+hit(o.switch)+'　保持 '+hit(o.stay)+'</p></div>';
+ $("print-methods").innerHTML=shown.map(k=>'<article><h3>'+info[k].project+' / '+names[k]+'</h3><p>'+info[k].question+' '+info[k].method+'</p><p>'+info[k].adapter+'</p><p>'+info[k].observed+info[k].conclusion+'</p></article>').join("");
+}
+function selectMethod(id,nav){
+ method=id;chosenStep=0;
+ $("grid").querySelectorAll("tr").forEach(tr=>tr.classList.toggle("current",tr.querySelector("[data-arm]").dataset.arm===id));
+ article();
+ historyLine();
+ sequence();
+ if(nav)$(nav).scrollIntoView({block:"start"});
+}
+function historyLine(){
+ $("timeline").innerHTML=seq.map(u=>{
+  const msg="第 "+u.sequence+" 次，题 "+nr(u.index)+"，"+level[u.effort]+"，"+(u.role==="test"?"探索":"常用")+"，"+(u.solved?"通过":"未通过");
+  return '<button type="button" class="'+u.effort+'" data-method="adaptive" data-case="'+u.index+'" title="'+msg+'" aria-label="'+msg+'">'+u.sequence+'<br>'+(u.solved?"✓":"×")+'</button>';
+ }).join("");
+ const trials=seq.filter(x=>x.role==="test").length;
+ $("tip").textContent="已完成 "+seq.length+" 次反馈，其中探索 "+trials+" 次。绿色为 Low，蓝色为 Medium，紫色为 High。勾表示通过，叉表示未通过。";
+}
+function inspect(){
+ const v=pairs[method][chosenCase], entries=traces[method]?.[chosenCase]||[];
+ if(!v||!entries.length){$("inspect").textContent="本题仍在运行。";return;}
+ const [step,attempt,lv,why,nano,p,h,o,r,n,us]=entries[chosenStep];
+ const verdict=v.solved?"通过":"未通过";
+ $("inspect").innerHTML='<strong>'+names[method]+'　请求 '+(chosenStep+1)+' / '+entries.length+'　'+level[lv]+'</strong>'+
+ '<div><span>步骤 '+step+'，第 '+attempt+' 次尝试</span><span>路由依据 '+why+'</span><span>前一批工具 '+n+' 个</span><span>路由 '+fx(us/1000,2)+' 毫秒</span><span>含分类费 '+currency(nano,8)+'</span></div>'+
+ '<div><span>输入 '+ln(p)+'</span><span>其中缓存读 '+ln(h)+'</span><span>输出 '+ln(o)+'</span><span>其中推理 '+ln(r)+'</span><span>本题最终'+verdict+'，必测 '+v.passed+' / '+v.required+'</span></div>';
+}
+function sequence(){
+ $("task").value=String(chosenCase);
+ $("case-id").textContent=cases[chosenCase];
+ $("back").disabled=chosenCase<=0;$("next").disabled=chosenCase>=49;
+ const max=Math.max(18,...shown.map(a=>traces[a]?.[chosenCase]?.length||0));
+ $("sequences").innerHTML=shown.map(a=>{
+  const v=pairs[a][chosenCase];
+  const steps=traces[a]?.[chosenCase]||[];
+  const lane=steps.map(([s,t,l,why,amount],n)=>{
+   const label=names[a]+" / 请求 "+(n+1)+" / "+level[l]+" / "+why+" / "+currency(amount);
+   return '<button class="turn '+l+(t>1?" retry":"")+(method===a&&n===chosenStep?" selected":"")+'" type="button" data-step="'+n+'" data-method="'+a+'" title="'+label+'" aria-label="'+label+'"></button>';
+  }).join("");
+  return row('<th scope="row">'+link(a)+'</th>'+cell(!v?"—":v.solved?"通过":"未通过",!v?"":v.solved?"good":"bad")+
+   cell('<div class="lane" style="grid-template-columns:repeat('+max+',minmax(0,1fr))">'+lane+'</div>')+
+   cell(steps.length||"—")+cell(currency(v?.nano)),a===method?"current":"");
+ }).join("");
+ inspect();
+}
+
+const tables={
+ usd:{cols:["通过率","总费用","执行费用","分类 API","平均每题","每解决一题","主请求","分类请求"],
+  fmt:r=>[fx(r.rate,0)+"%",currency(r.nano),currency(r.main_nano),currency(r.router_nano),
+   currency(r.nano/r.n),r.solved?currency(r.nano/r.solved):"—",ln(r.main_calls),ln(r.router_calls)],
+  note:"每解决一题的成本包含所有未解出任务的消耗。清单的分类请求费用已并入总价。本地判别器不产生 API 账单。"},
+ tokens:{cols:["输入","缓存读","缓存写","读占比","输出","其中推理","Open-Jev 处理量"],
+  fmt:r=>[ln(r.prompt),ln(r.hit),ln(r.write),fx(r.hit_pct)+"%",ln(r.output),ln(r.reasoning),r.jev_tokens?ln(r.jev_tokens):"—"],
+  note:"模型输入含缓存读、写。输出含推理。清单组含独立分类用量。Open-Jev 单列为本地处理 Token，未重复计入 API。"},
+ route:{cols:["Low","Medium","High","升档","降档","Jev 次数","P50 毫秒","P95 毫秒","Jev 计算 P50 毫秒"],
+  fmt:r=>[ln(r.low),ln(r.medium),ln(r.high),ln(r.up),ln(r.down),ln(r.judge_calls),fx(r.p50_ms,2),fx(r.p95_ms,2),fx(r.jev_p50_ms,2)],
+  note:"档位按执行请求计。路由耗时含取证、通信与等待，不含整题固定后的保持和格式重试。Jev 计算时间单列。Vela 复用了历史开局信号。"}
+};
+function ledger(view){
+ const t=tables[view];
+ return "<thead><tr><th>方法</th>"+t.cols.map(h=>"<th>"+h+"</th>").join("")+"</tr></thead><tbody>"+
+ [...prior,...shown].map(a=>row("<th>"+names[a]+"</th>"+t.fmt(groups[a]).map(s=>cell(s)).join(""),a===shown[0]?"newrow":"")).join("")+"</tbody>";
+}
+function reprice(){
+ $("ledger").innerHTML=ledger(mode);
+ $("ledger-note").textContent=tables[mode].note;
+ document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===mode)));
+}
+function jumpCase(i){
+ chosenCase=i;chosenStep=0;sequence();
+}
+$("base").addEventListener("change",()=>{grid();article()});
+$("sort").addEventListener("change",grid);
+$("method").addEventListener("change",e=>selectMethod(e.target.value));
+$("task").addEventListener("change",e=>jumpCase(Number(e.target.value)));
+$("back").addEventListener("click",()=>jumpCase(Math.max(0,chosenCase-1)));
+$("next").addEventListener("click",()=>jumpCase(Math.min(49,chosenCase+1)));
+$("print").addEventListener("click",()=>window.print());
+document.addEventListener("click",e=>{
+ const btn=e.target.closest("button");
+ if(!btn)return;
+ const d=btn.dataset;
+ if(d.view){mode=d.view;reprice()}
+ else if(d.arm)selectMethod(d.arm,"approach");
+ else if(d.case!==undefined){chosenCase=Number(d.case);selectMethod(d.method,"cases")}
+ else if(d.step!==undefined){
+  method=d.method;chosenStep=Number(d.step);article();
+  for(const tr of document.querySelectorAll("#grid tr,#sequences tr")){
+   tr.classList.toggle("current",tr.querySelector("[data-arm]").dataset.arm===method);
+  }
+  document.querySelectorAll(".turn.selected").forEach(b=>b.classList.remove("selected"));
+  btn.classList.add("selected");inspect();
+ }
+});
+$("total").textContent="新增正式判分 "+stats.task_count+" 份，API 合计 "+currency(stats.total_nano,8)+"。另有 4 份接入试跑，合计 $0.028161555，已排除。";
+$("print-ledger").innerHTML=Object.keys(tables).map(k=>"<table class='account'>"+ledger(k)+"</table><p class='hint'>"+tables[k].note+"</p>").join("");
+grid();article();historyLine();sequence();reprice();

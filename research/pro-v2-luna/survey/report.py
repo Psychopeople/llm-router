@@ -1,0 +1,192 @@
+"""Publish both the lab notebook and the portable, offline same-task comparison."""
+import csv
+import json
+import sys
+
+from .metrics import ARMS, HISTORY, HERE, LEVELS, publish
+from .methods import METHODS, NAMES
+
+def cash(r):
+    return f'${r["nano"]/1e9:.6f}'
+
+def saving(r):
+    v=r["saved_pct"]
+    return f"节省 {v:.1f}%" if v>0 else f"多用 {-v:.1f}%" if v<0 else "费用相同"
+
+def difference(v):
+    return f"多通过 {v} 题" if v>0 else f"少通过 {-v} 题" if v<0 else "通过数相同"
+
+def names(levels):
+    return "、".join(f"{k.title()} {levels[k]} 次" for k in LEVELS if levels.get(k)) or "尚无决策"
+
+def distribution(d):
+    return "，".join(f"{k} {v}" for k,v in sorted(d.items(),key=lambda t:(-t[1],t[0])))
+
+def outcome(arm,row,b,vs,seq):
+    flag=b["reason"]
+    main=b["actions"]
+    s=f'开局选档为 {names(b["opening"])}。'
+    if arm=="mom":
+        s+="加权评分只决定开局，整题不变。"
+    elif arm=="task":
+        s+=f'共 {main} 次通道判断，工具型通道命中 {flag.get("lane_agentic",0)} 次。'
+    elif arm=="classifier":
+        s+=f'直接问了 {main} 次，实际升档 {row["up"]} 次、降档 {row["down"]} 次。'
+    elif arm=="stage":
+        s+=f'上游判断 {main} 次，其中按默认档回退 {flag.get("fall_open",0)} 次，触发保持 {b["holds"]} 次。'
+    elif arm in ("dual","saving"):
+        s+=f'在 {main} 次两问判断中，层级建议被采纳 {b["accepted"]} 次，思考建议被采纳 {b["reasoning_accepted"]} 次。'
+        if arm=="saving":
+            s+=f'主动节费拦截 {b["gated"]} 次，层级默认回退 {main-b["accepted"]} 次。'
+            if not b["gated"]:s+="本轮没有观测到门槛主动拦截，不能把成本差归给它。"
+        else:s+=f'层级未采纳的 {main-b["accepted"]} 次回到 Strong。'
+    elif arm=="catalog":
+        s+=f'独立分类 {main} 次，费用 ${float(row["router_usd"]):.6f}，占本组 {100*row["router_nano"]/row["nano"]:.1f}%。无效清单回退 {flag.get("invalid_catalog",0)} 次。'
+    elif arm=="complexity":
+        s+=f'复杂度判断分布为 {distribution(b["tiers"])}。后两类共同进入 High。'
+    elif arm=="alias":
+        s+=f'{row["main_calls"]} 次执行请求的别名、目标档及外发档一致。'
+    elif arm=="table":
+        s+=f'实际出现 {len(b["labels"])} 个标签组合，查表时只保留可映射的 OpenAI 档位。'
+    elif arm=="adaptive":
+        if seq:
+            changes=sum(q["incumbent_before"]!=q["incumbent_after"] for q in seq)
+            s+=f'按题探索 {b["roles"].get("test",0)} 次，常用档更换 {changes} 次，最后一次选档后的常用档为 {seq[-1]["incumbent_after"].title()}。'
+    active=[lv for lv in LEVELS if row[lv]]
+    if len(active)==1:
+        s+=f'所有主请求均走 {active[0].title()}，本次没有产生档位差异。'
+    elif row["changed"]:
+        s+=f'有 {row["changed"]} 题在执行中换过档。'
+    elif arm not in ("mom","table","adaptive"):
+        s+="选档只随题目变化，未出现题内换档。"
+    comp=vs[arm,"medium"]
+    sentence=f'与同题固定 Medium 相比，{difference(comp["wins"]-comp["losses"])}，费用{saving(comp)}。'
+    if arm=="alias":
+        sentence+="只能据此验证别名接入和观察复跑波动。"
+    if arm=="saving" and (arm,"dual") in vs:
+        r=vs[arm,"dual"]
+        sentence+=f'与双维组相比，{difference(r["wins"]-r["losses"])}，费用{saving(r)}。'
+    if arm=="adaptive":
+        sentence+="本次观察对应这一条有顺序的反馈历史。"
+    return dict(observed=s,conclusion=sentence)
+
+def interpretation(rows,vs):
+    new=[rows[a] for a in ARMS]
+    base=rows["medium"]
+    matched=[r for r in new if r["solved"]>=base["solved"] and r["nano"]<base["nano"]]
+    cheapest=min(new,key=lambda x:x["nano"])
+    best=min(new,key=lambda x:(-x["solved"],x["nano"]))
+    leader=min(matched,key=lambda x:x["nano"]) if matched else best
+    arm=leader["arm"]
+    c=vs[arm,"medium"]
+    if matched:
+        title=f'{NAMES[arm]}达到 {leader["solved"]}/50，比固定 Medium {saving(c)}'
+        text=f'{len(matched)} 组在本轮至少通过 {base["solved"]} 题，费用低于固定 Medium。其中{NAMES[arm]}花费最低，为 {cash(leader)}。'
+    else:
+        title="这轮没有方案同时达到固定 Medium 的通过数并降低费用"
+        text=f'新组最高通过 {best["solved"]}/50。在通过数相同的组中，{NAMES[arm]}费用最低，为 {cash(leader)}。'
+    text+=f'与固定 Medium 逐题对照，它多解出 {c["wins"]} 题，同时漏掉对方解出的 {c["losses"]} 题。'
+    inexpensive=f'新组总费用最低的是{NAMES[cheapest["arm"]]}，通过 {cheapest["solved"]}/50，费用 {cash(cheapest)}。'
+    session=rows["session"]
+    above=[r for r in new if r["solved"]>=session["solved"] and r["nano"]<session["nano"]]
+    inexpensive+=(f'有 {len(above)} 组达到上次 Session Policy 的通过数且更省。' if above else
+                   '没有新组同时达到上次 Session Policy 的通过数和更低费用。')
+    return dict(arm=arm,title=title,text=text,economy=inexpensive,cheapest=cheapest["arm"])
+
+def note_table(headers,rows):
+    def cells(row):return "| "+" | ".join(str(v) for v in row)+" |"
+    return "\n".join([cells(headers),cells(["---"]*len(headers)),*(cells(r) for r in rows)])
+
+def pp(v):
+    return f'{v:+.1f}' if v else '0.0'
+
+def markdown(dest,details,groups,vs,info,top,seq):
+    summary=list(groups.values())
+    new=[groups[k] for k in ARMS]
+    paid=sum(r["calls"] for r in new)
+    total=details["total_nano"]/1e9
+    amount=sum(r["router_nano"] for r in new)/1e9
+    with (HERE/"pilot.csv").open(encoding="utf8") as f:pilot=sum(float(z["cost_usd"]) for z in csv.DictReader(f))
+    lines=["# 实验 005 · 五个开源项目的推理强度策略",
+           "[交互报告](experiments.html) · [原始设计](PLAN.md) · [复核运行手册](RUNBOOK.md) · [上一轮](../dynamic/EXPERIMENT.md)",
+           "## 为什么做",
+           "上一轮同题实验里，固定 Medium 和 High 都通过 47 题，Session Policy 用更少费用通过 45 题。这次要看其他开源路由方法能否在同一批题上进一步降低成本，同时保住解决数。另一个问题是，接入单个模型后究竟有多少策略仍会换档。",
+           "## 本轮观察",f'**{top["title"]}。** '+top["text"],top["economy"],
+           "每组只跑一轮。先看新增解出和漏解的题数，再看费用。别名组是复跑对照。只用一个档位的组相当于再次采样该档，数据差异不能直接归因于切换策略。",
+           "## 同题结果",
+           "前六行为历史对照，后十一行为本次新跑。美元费用覆盖成功和未通过任务的全部可计量请求，含清单分类。每解决一题费用为整组总额除以解决数。",
+           note_table(["方法","通过","通过率","总费用","每题","每解决一题","主请求","独立分类 API","本地 Jev","题内换档数"],
+            [[NAMES[r["arm"]],f'{r["solved"]}/{r["n"]}',f'{r["rate"]:.0f}%',cash(r),f'${float(r["per_case"]):.6f}',
+              f'${float(r["per_solved"]):.6f}' if r["per_solved"] else "—",r["main_calls"],r["router_calls"],r["judge_calls"],
+              r["up"]+r["down"]] for r in summary]),
+           "## 费用和 Token",
+           f'正式新增 550 份判分，{paid:,} 次有用量的 API 请求，主模型 ${total-amount:.9f}，独立分类 ${amount:.9f}，合计 ${total:.9f}。[接入试跑](pilot.csv) 另有 4 份、55 次调用，共 ${pilot:.9f}，不计入对照。',
+           "推理 Token 已包含在输出中。缓存读写属于输入。每百万 Token 按普通输入 $0.10、缓存读 $0.01、短写 $0.125、长写 $0.25、输出 $0.50 复算。CPU 成本未折成 API 费用，Vela 开局信号复用上次结果。",
+           note_table(["方法","输入","缓存读","缓存写","读占比","输出","其中推理","执行费用","分类费用"],
+               [[NAMES[r["arm"]],f'{r["prompt"]:,}',f'{r["hit"]:,}',f'{r["write"]:,}',f'{r["hit_pct"]:.1f}%',
+                 f'{r["output"]:,}',f'{r["reasoning"]:,}',f'${float(r["main_usd"]):.6f}',f'${float(r["router_usd"]):.6f}']for r in summary]),
+           "## 固定 Medium 配对对照",
+           "胜与负分别表示本组单独解出的题数和只有对照解出的题数。正节省率表示费用更低。区间按同题配对重抽 20,000 次，随机种子 20261219。在线自适应组有顺序依赖，区间只能描述本次序列。多组比较和单次生成均不足以证明稳定非劣。",
+           note_table(["方法","胜 / 负","通过差（百分点）","95% 区间","费用节省","95% 区间","相对 Session 节省"],
+               [[NAMES[a],f'{r["wins"]} / {r["losses"]}',pp(r["pp"]),f'{pp(r["pp_low"])} 至 {pp(r["pp_high"])}',
+                f'{r["saved_pct"]:+.1f}%',f'{r["saved_low"]:+.1f}% 至 {r["saved_high"]:+.1f}%',
+                f'{vs[a,"session"]["saved_pct"]:+.1f}%']for a in ARMS for r in [vs[a,"medium"]]]),
+           "## 实际换档与时间",
+           "Low、Medium、High 按主执行请求计，换档按相邻请求的目标档计算。路由耗时包含取证、分类器排队和通信，剔除单纯保持与格式重试。Open-Jev 计算中位数取自原始服务回执。历史开局信号查表的时间不代表在线运行 Vela 的时间。",
+           note_table(["方法","Low","Medium","High","换档题数","升 / 降","路由 P50 毫秒","路由 P95 毫秒","Jev P50 毫秒"],
+               [[NAMES[r["arm"]],r["low"],r["medium"],r["high"],r["changed"],f'{r["up"]} / {r["down"]}',
+                f'{r["p50_ms"]:,.2f}',f'{r["p95_ms"]:,.2f}',f'{r["jev_p50_ms"]:,.2f}' if r["jev_p50_ms"] else "—"]for r in new]),
+           "## 逐项解释"]
+
+    for arm in ARMS:
+        item=info[arm]
+        result=groups[arm]
+        lines.extend([f'### {item["project"]} · {NAMES[arm]}',
+            item["question"],item["method"]+" "+item["adapter"],
+            f'本组通过 {result["solved"]}/50，费用 {cash(result)}。'+item["observed"],
+            item["conclusion"],
+            f'[上游实现]({item["url"]}) · [适配文件]({item["link"]})'])
+    lines.extend(["## 复现与限制",
+        "使用同一份 SWE-bench Pro V2 非 Hard 50 题。沿用 mini-SWE-agent 2.4.6、P2、固定镜像摘要、官方提交和判分。主执行每题 2940 秒，cost_limit 3.0，step_limit 0，每次输出上限 16,384 Token，官方判分上限 3000 秒。隐藏测试只参加判分。不同组分别生成，不复用对方的补丁和 API 回答。",
+        "同题同组保持一个 prompt_cache_key，换档使用 configuration_update。不同会话使用不同键。实际缓存读 Token 不能证明物理 KV 缓存完全共享，也不能单独归因于换档。每次请求单独核验发送档位和缓存更新链。",
+        "本轮只对比适配到单个执行模型的路由机制，不代表这些项目原生多模型部署下的性能。开源分类器给出的选择概率并非修复成功率。判别后端、输入压缩及档位合并均可能改变结果。",
+        "历史对照取此前正式可计量的同题结果。原报告中已归档的中断开销和无回执请求不再重复计算。当前核验范围与例外见[运行手册](RUNBOOK.md)。",
+        "CodeWhale 两组的独立边界验证、正对照和公式见[节费条件核验](GATE.md)。",
+        "[总表](summary.csv) · [配对差异](paired.csv) · [逐题结果](pairs.csv) · [逐请求记录](steps.csv) · [反馈顺序](workflow.csv) · [原生回放](replay.csv) · [双维与节费同状态复核](same_state.csv) · [机器可读的汇总](details.json)"])
+    (dest/"EXPERIMENT.md").write_text("\n\n".join(lines)+"\n",encoding="utf8")
+
+def build(final=False):
+    dest,details,summary,pairs,comparisons,seq=publish(final)
+    groups={r["arm"]:r for r in summary}
+    vs={(r["arm"],r["baseline"]):r for r in comparisons}
+    observed={a:outcome(a,groups[a],details["behavior"][a],vs,seq)
+                for a in ARMS if a in groups}
+    info={a:{**item,**observed.get(a,dict(observed="等待完整判分",conclusion=""))} for a,item in METHODS.items()}
+    for arm,cases in details["same_state"].items():
+        if cases["requests"]:
+            info[arm]["observed"]+=(f' 固定每次判断的原始输入，分别执行两套 Rust 逻辑，{cases["requests"]} 次里有 '
+              f'{cases["by_fallback"]} 次因默认回退而选档不同，{cases["by_gate"]} 次因节费门槛而不同。该复核仅解释当次选档。')
+    top=interpretation(groups,vs) if final else dict(title="联调预览，等待全部正式判分",
+        text="本地排版核验。各组当前任务不齐，禁止横向比较。",economy="统计表只列已核实部分。",arm="stage",cheapest="stage")
+    if final:markdown(dest,details,groups,vs,info,top,seq)
+    # Columns in traces are kept compact for local file:// access. Full receipts remain private.
+    traces={}
+    with (dest/"steps.csv").open(encoding="utf8",newline="") as f:
+        for row in csv.DictReader(f):
+            traces.setdefault(row["arm"],{}).setdefault(row["index"],[]).append(
+                [int(row["step"]),int(row["attempt"]),row["effort"],row["reason"],int(row["nano"])+int(row["router_nano"]),
+                 int(row["prompt"]),int(row["hit"]),int(row["output"]),int(row["reasoning"]),int(row["tools"]),int(row["latency_us"])])
+    case_names=json.loads((HERE.parent/"cases.json").read_bytes())
+    data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
+              stats=details,comparisons=comparisons,seq=seq,traces=traces,cases=[x["id"] for x in case_names],
+              pairs={a:{p["index"]:{k:p[k] for k in ("solved","calls","nano","prompt","output","reasoning","hit","write",
+                   "main_calls","router_calls","judge_calls","efforts","required","passed","status")}
+                   for p in pairs if p["arm"]==a} for a in (*HISTORY,*ARMS)})
+    html=(HERE/"web.html.in").read_text(encoding="utf8")
+    for name,key in [("web.css","/*CSS*/"),("web.js","/*JS*/")]:
+        html=html.replace(key,(HERE/name).read_text(encoding="utf8"))
+    encoded=json.dumps(data,ensure_ascii=False,separators=(",",":"),allow_nan=False).replace("<","\\u003c")
+    html=html.replace("/*DATA*/",encoded)
+    (dest/"experiments.html").write_text(html,encoding="utf8")
+
+if __name__=="__main__":build("--final" in sys.argv)

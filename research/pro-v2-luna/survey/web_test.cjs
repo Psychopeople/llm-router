@@ -1,0 +1,68 @@
+// Headless checks on the locally generated, network-independent report.
+const {chromium}=require("playwright");
+const {pathToFileURL}=require("node:url");
+const path=require("node:path");
+const fs=require("node:fs");
+const assert=require("node:assert/strict");
+const home=path.resolve(__dirname,"../local/survey05n/preview");
+const final=process.argv.includes("--final");
+const folder=final?__dirname:home;
+async function run(){
+ fs.mkdirSync(home,{recursive:true});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.REPORT_CHROME||undefined});
+ try{
+  for(const [width,height] of [[1440,970],[390,860]]){
+   const page=await browser.newPage({viewport:{width,height},locale:"zh-CN",offline:true});
+   const errors=[];
+   page.on("pageerror",e=>errors.push(e.message));
+   page.on("request",r=>{if(!r.url().startsWith("file:"))errors.push("external resource")});
+   await page.goto(pathToFileURL(path.join(folder,"experiments.html")).href);
+   assert.deepEqual(errors,[]);
+   const checkWidth=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+   await checkWidth();
+   const count=await page.locator("#grid tr").count();
+   assert(count>0);
+   if(final)assert.equal(count,11);
+   assert.equal(await page.locator(".spot").count(),count*50);
+   assert.equal(await page.locator("#ledger tbody tr").count(),count+6);
+   await page.screenshot({path:path.join(home,"screen-"+width+".png")});
+   for(const b of ["session","low","medium","high"])await page.selectOption("#base",b);
+   for(const s of ["solved","nano","project"])await page.selectOption("#sort",s);
+   const ids=await page.locator("#method option").evaluateAll(xs=>xs.map(x=>x.value));
+   for(const id of ids){
+    await page.selectOption("#method",id);
+    assert.equal(await page.locator("#grid .current [data-arm]").getAttribute("data-arm"),id);
+    assert((await page.locator("#article").innerText()).length>100);
+   }
+   await page.locator("#grid .spot:enabled").first().click();
+   assert((await page.locator("#inspect").innerText()).includes("输入"));
+   await page.locator(".turn").last().click();
+   assert.equal(await page.locator(".turn.selected").count(),1);
+   await page.selectOption("#task","49");
+   assert(await page.locator("#next").isDisabled());
+   await page.locator("#back").click();
+   assert.equal(await page.inputValue("#task"),"48");
+   await page.locator("#work summary").click();
+   await page.locator("#timeline button").first().click();
+   assert.equal(await page.inputValue("#method"),"adaptive");
+   for(const id of ["route","tokens","usd"]){
+    await page.locator('[data-view="'+id+'"]').click();
+    assert.equal(await page.locator('[data-view="'+id+'"]').getAttribute("aria-pressed"),"true");
+    await checkWidth();
+   }
+   await page.evaluate(()=>document.querySelector("#cases").scrollIntoView());
+   await page.screenshot({path:path.join(home,"case-"+width+".png")});
+   if(final){
+    assert.equal(await page.locator("#timeline button").count(),50);
+    assert.equal(await page.locator("#grid .spot:disabled").count(),0);
+    const paths=await page.locator("a[href]").evaluateAll(xs=>xs.map(x=>x.getAttribute("href")).filter(h=>!h.startsWith("#")&&!h.startsWith("https:")));
+    for(const ref of paths)assert(fs.existsSync(path.resolve(folder,ref)),ref);
+    if(width>1000)await page.pdf({path:path.join(home,"print.pdf"),preferCSSPageSize:true,printBackground:true});
+   }
+   assert.deepEqual(errors,[]);
+   console.log(width,count,"strategies, paired grid and all controls OK");
+   await page.close();
+  }
+ } finally {await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

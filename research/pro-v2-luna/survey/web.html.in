@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>同题换档实验 | GPT-6 Luna | Agent Router</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<header>
+ <div class="width mast">
+  <a aria-label="回到页首" class="brand" href="#summary">
+   <svg viewBox="0 0 32 32" aria-hidden="true" width="32" height="32"><rect x="1" y="1" width="30" height="30" fill="currentColor" rx="8"/><path d="M6 22h5l9-12h6M13 22h12m-9-6h8" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round"/><circle cx="25" cy="10" r="2.5" fill="#85f3d8"/></svg>Agent Router
+  </a>
+  <nav aria-label="目录"><a href="#summary">同题结果</a><a href="#approach">上游方法</a><a href="#cases">请求轨迹</a><a href="#costs">用量与费用</a><a href="#notes">复核</a></nav>
+  <a class="past" href="../experiments.html">往期实验</a>
+ </div>
+</header>
+<main class="width">
+ <noscript>图表需要浏览器启用 JavaScript。也可直接查看 <a href="EXPERIMENT.md">Markdown 实验记录</a>。</noscript>
+ <section id="summary">
+  <p class="issue">实验 005 <span>GPT-6 Luna</span> <span>SWE-bench Pro V2 非 Hard</span></p>
+  <h1>同一批修复任务，哪种切档策略更省？</h1>
+  <div class="lead"><h2 id="title"></h2><div><p id="conclusion"></p><p id="economy"></p></div></div>
+  <div class="bar">
+    <h2>逐题对照</h2>
+    <div class="control">
+      <label>对照组 <select id="base"></select></label>
+      <label>排序 <select id="sort"><option value="project">按开源项目</option><option value="solved">通过数优先</option><option value="nano">费用从低到高</option></select></label>
+    </div>
+  </div>
+  <div class="legend" id="legend"><span><i class="won"></i>本组独解</span><span><i class="lost"></i>对照独解</span><span><i class="both"></i>都通过</span><span><i class="neither"></i>都未通过</span><em>每格一题，点按查看这道题的实际请求</em></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="同题判分图，可横向滚动">
+    <table class="matrix">
+      <thead><tr><th scope="col">策略</th><th scope="col">通过</th><th scope="col" class="scale"><div id="scale"></div></th><th scope="col">独解 / 漏解</th><th scope="col">总费用</th><th scope="col">节省率</th><th scope="col">换档题数</th></tr></thead>
+      <tbody id="grid"></tbody>
+    </table>
+  </div>
+  <p class="hint" id="grid-note"></p>
+ </section>
+ <section id="approach">
+  <div class="bar"><h2>官方实现怎样接入</h2><label>查看策略 <select id="method"></select></label></div>
+  <article id="article"></article>
+  <details id="work"><summary>查看 gh-aw 的逐题选择和反馈顺序</summary>
+    <p>每列代表本组一次完整任务。按判分先后，下一次决策只读取已经完成的反馈。点按可跳转到对应请求。</p>
+    <div class="scroll"><div id="timeline"></div></div>
+    <p id="tip"></p>
+  </details>
+  <div id="print-methods"></div>
+ </section>
+ <section id="cases">
+  <div class="bar">
+    <h2>一次修复的完整换档过程</h2>
+    <div class="control cases">
+      <button type="button" id="back" aria-label="上一题">上一题</button><select id="task" aria-label="选择题目"></select><button id="next" type="button" aria-label="下一题">下一题</button>
+    </div>
+  </div>
+  <p id="case-id"></p>
+  <div class="legend requests"><span><i class="low"></i>Low</span><span><i class="medium"></i>Medium</span><span><i class="high"></i>High</span><em>横向每格为一次请求，圆点表示格式重试</em></div>
+  <div class="scroll" role="region" aria-label="换档和费用" tabindex="0">
+   <table class="traces"><thead><tr><th>策略</th><th>判分</th><th class="left">执行请求顺序</th><th>请求</th><th>费用</th></tr></thead><tbody id="sequences"></tbody></table>
+  </div>
+  <div id="inspect" aria-live="polite"></div>
+ </section>
+ <section id="costs">
+  <div class="bar"><h2>17 组费用与用量</h2><div class="switch" role="group" aria-label="计量视角"><button data-view="usd" aria-pressed="true">费用</button><button data-view="tokens" aria-pressed="false">Token</button><button data-view="route" aria-pressed="false">路由</button></div></div>
+  <div class="scroll" role="region" aria-label="费用及用量表" tabindex="0"><table class="account" id="ledger"></table></div>
+  <p class="hint" id="ledger-note"></p>
+  <div class="print" id="print-ledger"></div>
+ </section>
+ <section id="notes">
+  <h2>如何理解这些结果</h2>
+  <div class="notes">
+   <div>
+    <h3>控制变量</h3>
+    <p>沿用 50 题、固定镜像、mini-SWE-agent 2.4.6、P2 和官方判分。固定档与上轮两组沿用原成绩。新组各自生成补丁，每题运行一次。没有把不同组的回答互相复制。</p>
+    <p>同一模型切换 Low、Medium 和 High。切换时保持会话缓存键，重放 configuration_update。命中量来自 API 回执，仅凭读缓存的变化无法推断物理缓存是否共用。</p>
+   </div>
+   <div>
+    <h3>实际研究边界</h3>
+    <p>复用各项目的上游决策代码，保留实验自己的执行器。多模型候选映射为三档。独立清单分类由 Luna 关闭思考完成。Open-Jev 在 CPU 上运行，Vela 使用相同首条消息的既有信号。</p>
+    <p>通过数差距按题逐一核对。用相同的题号配对重抽 20,000 次，报告百分位区间。在线组有顺序依赖，多组各跑一次，无法认定小差异能稳定重现。</p>
+   </div>
+   <div>
+    <h3>计费范围</h3>
+    <p id="total"></p>
+    <p>按每百万 Token 计价。输入 $0.10，缓存读 $0.01，短写 $0.125，长写 $0.25，输出 $0.50。推理已含在输出，CPU 租金未折算为模型费用。</p>
+   </div>
+  </div>
+  <div class="links"><a href="EXPERIMENT.md">Markdown 记录</a><a href="PLAN.md">实验方案</a><a href="RUNBOOK.md">复核手册</a><a href="summary.csv">汇总表</a><a href="pairs.csv">逐题记录</a><a href="paired.csv">配对区间</a><a href="steps.csv">逐请求用量</a><a href="workflow.csv">历史反馈</a><a href="same_state.csv">双维回放</a><a href="versions.json">版本指纹</a></div>
+ </section>
+</main>
+<footer class="width"><span>Agent Router  /  Pro V2</span><button id="print">打印或另存为 PDF</button></footer>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>/*JS*/</script>
+</body>
+</html>
