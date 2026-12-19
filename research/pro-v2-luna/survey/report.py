@@ -33,7 +33,7 @@ def outcome(arm,row,b,vs,seq):
     elif arm=="classifier":
         s+=f'直接问了 {main} 次，实际升档 {row["up"]} 次、降档 {row["down"]} 次。'
     elif arm=="stage":
-        s+=f'上游判断 {main} 次，其中按默认档回退 {flag.get("fall_open",0)} 次，触发保持 {b["holds"]} 次。'
+        s+=f'上游判断 {main} 次，其中向较低锚点回退 {flag.get("fall_open",0)} 次，触发保持 {b["holds"]} 次。'
     elif arm in ("dual","saving"):
         s+=f'在 {main} 次两问判断中，层级建议被采纳 {b["accepted"]} 次，思考建议被采纳 {b["reasoning_accepted"]} 次。'
         if arm=="saving":
