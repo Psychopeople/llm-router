@@ -11,6 +11,7 @@ from audit_tests import check
 import compare
 from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
+from . import direct_contrast
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
@@ -272,6 +273,11 @@ def publish(final):
     direct_stats=direct_input.stats(measured,[e for e in order if e["key"] in covered])
     direct_stats["unmeasured"]=len(direct_ids-covered)
     if measured:table(dest/"direct_inputs.csv",sorted(measured,key=lambda x:(x["index"],x["step"],x["attempt"])))
+    paired_direct=audit.CACHE/"direct-contrast.json"
+    native_prefixes=direct_contrast.compare(
+        json.loads(paired_direct.read_bytes()) if paired_direct.exists() else {},measured,order,queues,final)
+    if native_prefixes:table(dest/"direct_contrast.csv",native_prefixes)
+    direct_stats["comparison"]=direct_contrast.stats(native_prefixes)
     turns=native_paths.turns(order)
     if turns:table(dest/"turns.csv",turns)
     pool=native_paths.pool(order,cases)

@@ -37,7 +37,7 @@ def size_of(state,questions,key):
     return dict(chars=length,body=size,fits=(0<length<=12000 and 0<size<20000))
 
 
-def measure():
+def measure(inspect=None):
     import routing as r
     rows=[]
     def read(p):
@@ -71,11 +71,19 @@ def measure():
                             native_body_bytes=native["body"],summary_body_bytes=small["body"],
                             native_fits=int(native["fits"]),latest_tools=len(info["calls"]),
                             omitted_tool_details=max(0,len(info["calls"])-2)))
+                if inspect is not None:
+                    # The optional visitor may return an independently measured
+                    # structured answer to run through the same native selector.
+                    measured=inspect(rows[-1],state,questions,clipped)
+                    if measured is not None:
+                        return measured
                 # This answer belongs to the summary. It only closes the
                 # original Rust channel and is never labeled a native score.
                 return prev
             before=len(rows)
-            direct(visible,diagnostic)
+            selected=direct(visible,diagnostic)
+            if inspect is not None:
+                rows[-1]["selected"]=selected["effort"]
             if len(rows)!=before+1:raise ValueError("unexpected classifier frequency")
     return rows
 

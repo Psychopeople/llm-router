@@ -1,0 +1,265 @@
+"""Offline libsy input contrast with the frozen Open-Jev, never the paid solver.
+
+Raw states travel through the experiment's existing SSH peers, in memory only.
+No content is sent to the HTTP service or stored in the report. The original
+decision questions, prefix boundaries, option order and 4096-token cap apply.
+"""
+import base64
+from collections import Counter
+from contextlib import redirect_stdout
+import gzip
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+
+LIMIT = 4096
+LEVELS = ("low", "medium", "high")
+EPOCH = "structured-prefix-v1"
+
+
+def require(value, message):
+    if not value:
+        raise ValueError("DirectClassifier: " + message)
+
+
+def hash_json(obj):
+    return sha256(json.dumps(obj, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+
+def worker(inspect_prefix, payload, phase):
+    """Extract exactly the native states or close the Rust channel with their measured labels."""
+    work = []
+    controls = set()
+    def inspect(row, state, questions, clipped):
+        key = row["request_id"]
+        if phase == "extract":
+            # One original summary per node is also scored as a positive control.
+            first = not controls and row["kind"] == "opening"
+            if first:
+                controls.add(key)
+            work.append(dict(row=row.copy(), state=state, questions=questions,
+                             control=clipped if first else None))
+        else:
+            supplied = payload.get(key)
+            if supplied is not None:
+                require(row == supplied["row"], "prefix changed between passes")
+                if supplied["native"] is not None:
+                    return supplied["native"]
+    measured = inspect_prefix(inspect)
+    if phase == "extract":
+        return work
+    return {r["request_id"]: r["selected"] for r in measured if r["request_id"] in payload
+            and payload[r["request_id"]]["native"] is not None}
+
+
+def lengths(tokenizer, records, prompts):
+    require(len(records) == 1 and records[0]["id"] == "route" and
+            set(records[0]["answer_keys"]) == set(LEVELS), "route question")
+    rendered = [tokenizer.apply_chat_template([{"role": "user", "content": x}],
+                tokenize=False, add_generation_prompt=True, enable_thinking=False)
+                for x in prompts(records[0])]
+    encoded = tokenizer(rendered, padding=False, truncation=False)["input_ids"]
+    sizes = list(map(len, encoded))
+    require(len(sizes) == 3 and min(sizes) > 0, "candidate lengths")
+    return sizes
+
+
+def infer_cached(cache, infer, key, text, questions, tag):
+    """A disconnect can resume only a hash-matched, independent offline forward."""
+    path = cache / (key + "-" + tag + ".json")
+    if not path.exists():
+        response = infer("classifier", text, questions)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(response, allow_nan=False))
+        tmp.replace(path)
+    response = json.loads(path.read_bytes())
+    require(response["state_hash"] == hash_json(text) and response["question_hash"] == hash_json(questions),
+            "cached response identity")
+    return response
+
+
+def judge_side(payload, execute):
+    import judge
+    pins = payload["pins"]
+    root = judge.ROOT
+    home = Path.cwd()
+    require(json.loads(Path("judge-pins.json").read_bytes()) == pins and
+            sha256(Path("judge.py").read_bytes()).hexdigest() == payload["judge_sha"], "judge deployment")
+    for rel, sha in pins["hashes"].items():
+        require(sha256((root / rel).read_bytes()).hexdigest() == sha, "source " + rel)
+    cfg = json.loads((root / "data/jev/package/checkpoint/model.json").read_bytes())
+    require(cfg["max_length"] == LIMIT, "model context limit")
+    os.environ.update(HF_HOME=str(root / "data/hf"), HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
+                      HF_HUB_DISABLE_TELEMETRY="1", TOKENIZERS_PARALLELISM="false",
+                      OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
+    sys.path.insert(0, str(root / "open-jev"))
+    cache = home / EPOCH
+    if execute:
+        # Never start a second full model while formal decisions are being made.
+        pid = Path("judge.pid").read_text().strip()
+        require(not Path("/proc", pid).exists(), "online judge is still running")
+        cache.mkdir(exist_ok=True)
+        with TemporaryDirectory() as tmp:
+            judge.HERE = Path(tmp)
+            infer = judge.load()
+            require(json.loads((judge.HERE / "judge-pins.json").read_bytes()) == pins, "fresh model changed")
+    from jev.api import compile_request, candidate_prompts
+    from transformers import AutoTokenizer
+    tokenizer = AutoTokenizer.from_pretrained(cfg["model_id"], revision=cfg["revision"], local_files_only=True)
+    tokenizer.padding_side = "right"
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    out = {}
+    for item in payload["items"]:
+        row, state, questions = item["row"], item["state"], item["questions"]
+        key = row["request_id"]
+        require(len(key) == 32 and all(ch in "0123456789abcdef" for ch in key) and key not in out, "request ID")
+        old = json.loads((home / "scores" / (key + ".json")).read_bytes())
+        require(old["id"] == key and old["arm"] == "classifier" and old["state_hash"] == row["summary_hash"]
+                and hash_json(state) == row["native_hash"] and hash_json(questions) ==
+                row["question_hash"] == old["question_hash"], "unaligned state")
+        sizes = lengths(tokenizer, compile_request(state, questions), candidate_prompts)
+        result = dict(row=row, sizes=sizes, native=None, control=False)
+        if execute:
+            if item["control"] is not None:
+                require(hash_json(item["control"]) == row["summary_hash"], "summary changed")
+                probe = infer_cached(cache, infer, key, item["control"], questions, "summary")
+                require(all(probe[k] == old[k] for k in ("logits", "scores", "answers", "processed", "logical")),
+                        "summary did not reproduce")
+                result["control"] = True
+            if max(sizes) <= LIMIT:
+                result["native"] = infer_cached(cache, infer, key, state, questions, "native")
+                require(result["native"]["logical"] == sum(sizes), "candidate token mismatch")
+        out[key] = result
+    return out
+
+
+def dispatch(phase, payload):
+    if phase in ("measure", "infer"):
+        return judge_side(payload, phase == "infer")
+    env = dict(__name__="direct_input", __package__=None)
+    exec(compile(payload["module"], "<survey.direct_input>", "exec"), env)
+    return worker(env["measure"], payload["responses"], phase)
+
+
+def request(node, phase, data):
+    from .fleet import remote, RUN, PY
+    encoded = base64.b64encode(gzip.compress(Path(__file__).read_bytes())).decode()
+    program = f'import base64,gzip;exec(compile(gzip.decompress(base64.b64decode("{encoded}")),"<direct_contrast>","exec"))'
+    py = "/root/workspace/open-jev-bf16/env/bin/python" if node == 3 else PY[node]
+    raw = remote(node, f"cd {RUN};nice -n 16 {py} -B -c '{program}' {phase}",
+                 gzip.compress(json.dumps(data, separators=(",", ":"), allow_nan=False).encode()))
+    return json.loads(gzip.decompress(raw))
+
+
+def run(execute, nodes):
+    from . import direct_input, audit
+    src = Path(direct_input.__file__).read_text(encoding="utf8")
+    items = []
+    by_node = {}
+    for n in nodes:
+        data = request(n, "extract", dict(module=src, responses={}))
+        by_node[n] = [d["row"]["request_id"] for d in data]
+        items.extend(data)
+        print(n, len(data), "native prefixes", flush=True)
+    response = request(3, "infer" if execute else "measure",
+        dict(pins=audit.PINS["jev"], judge_sha=audit.PINS["files"]["judge.py"], items=items))
+    require(len(response) == len(items), "missing judge results")
+    if execute:
+        for n, keys in by_node.items():
+            subset = {k: response[k] for k in keys}
+            selected = request(n, "return", dict(module=src, responses=subset))
+            require(set(selected) == {k for k, r in subset.items() if r["native"] is not None}, "Rust coverage")
+            for k, target in selected.items():
+                response[k]["selected"] = target
+    for kind in ("opening", "tools"):
+        results = [d for d in response.values() if d["row"]["kind"] == kind]
+        print(kind, len(results), "within 4096", sum(max(d["sizes"]) <= LIMIT for d in results),
+              "scored", sum(d["native"] is not None for d in results), flush=True)
+    if execute:
+        name = audit.CACHE / "direct-contrast.json"
+        partial = name.with_suffix(".partial")
+        partial.write_text(json.dumps(response, allow_nan=False))
+        partial.replace(name)
+
+
+def compare(measured, inputs, events, queues, final):
+    from . import audit
+    known = {v["request_id"]: v for v in inputs}
+    choices = {e["key"]: e for e in events if e["arm"] == "classifier" and e["choice"].get("judge")}
+    require(len(known) == len(inputs) and (not final or (known and choices.keys() == known.keys() == measured.keys())),
+            "paired comparison coverage")
+    controls = []
+    output = []
+    for key, record in measured.items():
+        info = record["row"]
+        require(key in choices and info == known.get(key), "measured prefix changed")
+        sizes = record["sizes"]
+        require(len(sizes) == 3 and all(type(n) is int and n > 0 for n in sizes), "length evidence")
+        active = max(sizes) <= LIMIT
+        if record["control"]:
+            require(info["kind"] == "opening", "control must be opening")
+            controls.append(next(n for n, ids in queues.items() if info["index"] in ids))
+        require(active == (record["native"] is not None) == ("selected" in record), "silent truncation or lost response")
+        cost = tokens = changed = None
+        delta = None
+        probabilities = {}
+        old = choices[key]["effort"]
+        if active:
+            native, target = record["native"], record["selected"]
+            require(target in LEVELS and native["state_hash"] == info["native_hash"] and
+                    native["question_hash"] == info["question_hash"] and native["logical"] == sum(sizes),
+                    "structured query or tokens")
+            judged = dict(native, id=key, arm="classifier", queue_ms=0)
+            audit.judge_check("classifier", dict(judge=judged, calibration_id=key, effort=target,
+                              target=target), {key: judged}, key + " native")
+            probabilities = native["scores"]["route"]
+            require(set(probabilities) == set(LEVELS), "wrong candidates")
+            tokens, cost = native["processed"], native["compute_ms"]
+            changed = int(target != old)
+            delta = LEVELS.index(target) - LEVELS.index(old)
+        output.append(dict(index=info["index"], request_id=key, kind=info["kind"], step=info["step"],
+            summary=old, native=record.get("selected"), different=changed, delta=delta,
+            eligible=int(active), native_longest=max(sizes), native_logical=sum(sizes),
+            native_processed=tokens, native_compute_ms=cost, http_fits=info["native_fits"],
+            low_p=probabilities.get("low"), medium_p=probabilities.get("medium"), high_p=probabilities.get("high"),
+            replicated_summary=int(record["control"]), question=info["question_hash"],
+            native_hash=info["native_hash"], summary_hash=info["summary_hash"]))
+    require(not final or sorted(controls) == sorted(audit.WORKERS), "summary controls")
+    return sorted(output, key=lambda v: (v["index"], v["step"]))
+
+
+def stats(rows):
+    results = {}
+    for kind in ("all", "opening", "tools"):
+        subset = [r for r in rows if kind == "all" or r["kind"] == kind]
+        valid = [r for r in subset if r["eligible"]]
+        results[kind] = dict(n=len(subset), scored=len(valid), over=len(subset) - len(valid),
+            changed=sum(r["different"] for r in valid), higher=sum(r["delta"] > 0 for r in valid),
+            lower=sum(r["delta"] < 0 for r in valid), over_http=sum(not r["http_fits"] for r in valid),
+            over_model_only=sum(not r["eligible"] and r["http_fits"] for r in subset),
+            summary=dict(Counter(r["summary"] for r in valid)), native=dict(Counter(r["native"] for r in valid)),
+            controls=sum(r["replicated_summary"] for r in subset))
+    return results
+
+
+if __name__ == "__main__":
+    if __package__:
+        import argparse
+        from .plan import WORKERS
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--score", action="store_true", help="Only after the online judge has stopped")
+        parser.add_argument("nodes", type=int, nargs="*")
+        args = parser.parse_args()
+        if set(args.nodes)-set(WORKERS) or len(set(args.nodes)) != len(args.nodes):
+            parser.error("expected distinct execution nodes")
+        if args.score and args.nodes:
+            parser.error("complete measurement needs all workers")
+        run(args.score, args.nodes or WORKERS)
+    else:
+        with redirect_stdout(sys.stderr):
+            output = dispatch(sys.argv[1], json.loads(gzip.decompress(sys.stdin.buffer.read())))
+        sys.stdout.buffer.write(gzip.compress(json.dumps(output, allow_nan=False).encode()))

@@ -188,7 +188,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
            [[NAMES[a],v["n"],v["extra_calls"],f'${v["extra_nano"]/1e9:.9f}',f'{v["extra_compute_us"]/1e6:.1f}',
              v["different_steps"],v["different_cases"]] for a,v in details["turn_stats"].items()]),
         "另用 gh-aw 上游 Go 路由表只提供 Luna 三档，按每一条原始开局重新选档，仅比决策。历史固定 High 的 50 个首轮输入也单独核对。不同候选池的回放没有额外判分。",
-        "[CodeWhale 逐题额外调用](turns.csv) · [gh-aw 两种候选池](offers.csv) · [vLLM 信号对照](VLLM.md) · [Switchyard 前缀](stage_native/prefix_check.md) · [状态行对照](stage_observations.csv) · [结构化请求长度](direct_inputs.csv) · [CodeWhale 清单边界](cw_native/CATALOG.md) · [LiteLLM 传输](LITELLM.md) · [逐请求本机复核](lite_transport.csv) · [gh-aw 顺序回放](orders.csv)",
+        "[CodeWhale 逐题额外调用](turns.csv) · [gh-aw 两种候选池](offers.csv) · [vLLM 信号对照](VLLM.md) · [Switchyard 前缀](stage_native/prefix_check.md) · [状态行对照](stage_observations.csv) · [结构化请求长度](direct_inputs.csv) · [原始输入换档对照](direct_contrast.csv) · [节点迁移](allocation.csv) · [CodeWhale 清单边界](cw_native/CATALOG.md) · [LiteLLM 传输](LITELLM.md) · [逐请求本机复核](lite_transport.csv) · [gh-aw 顺序回放](orders.csv)",
         "## gh-aw 如果改变答题顺序或失败代价",
         "以下只用固定档历史成绩。每次先执行原版 JS，再查所选档位的历史成败和费用。每种失败代价使用相同的 1,000 个排列。三档的美元换算比例固定，正式实验仅使用 balanced。表中为排列分布，不能解读成新题通过率或 1,000 次独立模型实验。",
         note_table(["设置","一次失败代价","通过数中位","通过数 P5–P95","费用中位","49 次 Low 的序列","达到 Medium 通过数且更省"],
@@ -256,7 +256,17 @@ def build(final=False):
         info["classifier"]["observed"]+=(f' 同前缀复建 {ds["calls"]} 个原版输入，'
             f'{ds["over"]} 个超出实验 HTTP 服务的长度上限，其中开局 {ds["openings_over"]}/{ds["openings"]}。'
             f'统一摘要有 {ds["omitted_batches"]} 批只展开末两项，省略 {ds["omitted_calls"]} 项工具细节。'
-            '此检查没有用原版长输入重新推理。')
+            '以上只检查传输长度。')
+        comparison=ds["comparison"]
+        full=comparison["all"]
+        if full["n"]:
+            first,tools=comparison["opening"],comparison["tools"]
+            info["classifier"]["observed"]+=(
+                f' 另以同一 Open-Jev 重新判别原生结构化输入。{full["scored"]}/{full["n"]} 个前缀能完整放进 4096 Token，'
+                f'其中 {full["over_http"]} 个超出在线传输限制。其余 {full["over"]} 个前缀超过判别器窗口，未截断打分。'
+                f'开局 {first["changed"]}/{first["scored"]} 次、工具返回后 {tools["changed"]}/{tools["scored"]} 次选档不同。'
+                f'相对摘要，原生输入升档 {full["higher"]} 次，降档 {full["lower"]} 次。'
+                '只比较同一前缀的选择，未重新执行解题或判分。')
         if ds["unmeasured"]:info["classifier"]["observed"]+=f'另有 {ds["unmeasured"]} 次未复建长度。'
     for arm,v in details["turn_stats"].items():
         if not v["n"]:continue
