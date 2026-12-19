@@ -161,6 +161,12 @@ def markdown(dest,details,groups,vs,info,top,seq):
                [[NAMES[a],f'{r["wins"]} / {r["losses"]}',pp(r["pp"]),f'{pp(r["pp_low"])} 至 {pp(r["pp_high"])}',
                 f'{r["saved_pct"]:+.1f}%',f'{r["saved_low"]:+.1f}% 至 {r["saved_high"]:+.1f}%',
                 f'{vs[a,"session"]["saved_pct"]:+.1f}%']for a in ARMS for r in [vs[a,"medium"]]]),
+           "## 哪些组可以当作复跑对照",
+           "只有整组所有主请求都使用同一档位，才按该档的复跑对照列出。另将别名组与相同的 Session Policy 配对。即使所选档位相同，重新生成、执行时序和可用预算也会使结果不同。费用差按本轮减去对照计算，负值代表更省。比较仅针对这批题，不能据此断言某项策略永远不换档。",
+           note_table(["本轮","对照","通过数","独解 / 漏解","主模型费用差","独立分类费","合计费用差"],
+              [[NAMES[r["arm"]],NAMES[r["baseline"]],f'{r["solved"]} / {r["baseline_solved"]}',f'{r["wins"]} / {r["losses"]}',
+                f'${r["main_difference"]/1e9:+.6f}',f'${r["router_nano"]/1e9:.6f}',f'${r["total_difference"]/1e9:+.6f}'] for r in details["controls"]]),
+           "[导出复跑分解](controls.csv)",
            "## 实际换档与时间",
            "Low、Medium、High 按主执行请求计，换档按相邻请求的目标档计算。路由耗时包含取证、分类器排队和通信，剔除单纯保持与格式重试。Open-Jev 计算中位数取自原始服务回执。历史开局信号查表的时间不代表在线运行 Vela 的时间。",
            note_table(["方法","Low","Medium","High","换档题数","升 / 降","路由 P50 毫秒","路由 P95 毫秒","Jev P50 毫秒"],
@@ -212,6 +218,13 @@ def build(final=False):
     observed={a:outcome(a,groups[a],details["behavior"][a],vs,seq)
                 for a in ARMS if a in groups}
     info={a:{**item,**observed.get(a,dict(observed="等待完整判分",conclusion=""))} for a,item in METHODS.items()}
+    for control in details["controls"]:
+        a=control["arm"]
+        base=NAMES[control["baseline"]]
+        info[a]["conclusion"]+=(
+            f' 另与{base}对照，新增解出 {control["wins"]} 题，同时漏掉 {control["losses"]} 题。'
+            f'主请求费用差为 ${control["main_difference"]/1e9:+.6f}，独立分类费为 ${control["router_nano"]/1e9:.6f}。'
+            '重新生成引入的差异也会影响这两个数字。')
     counter=details["order_replay"]
     if counter:
         u,v=counter["solved"],counter["nano"]

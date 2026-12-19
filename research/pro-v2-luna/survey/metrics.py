@@ -10,7 +10,7 @@ import numpy as np
 from audit_tests import check
 import compare
 from dynamic import audit as historical
-from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay
+from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
@@ -246,6 +246,8 @@ def publish(final):
     summary,pairs=summaries(groups,events,evidence,cases)
     order=sorted(events,key=lambda e:(ARMS.index(e["arm"]),e["index"],e["step"],e["attempt"]))
     steps=[step_row(e) for e in order]
+    controls=replicates.contrasts(groups)
+    if controls:table(dest/'controls.csv',controls)
     compare_rows=paired(groups)
     seq=workflow(data[0]["adaptive"])
     outcomes={a:behavior(a,order) for a in ARMS}
@@ -309,7 +311,7 @@ def publish(final):
     lite={a:sum(r["arm"]==a for r in native) for a in ("alias","complexity")}
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
-    details=dict(final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
+    details=dict(controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
                  order_replay=order_replay.summarize(randomized,groups),
                  stage_observations=stage_replay.stats(paired_stage),lite_transport=lite,sensitivity=robust,turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
