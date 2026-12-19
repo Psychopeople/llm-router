@@ -182,7 +182,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
            [[NAMES[a],v["n"],v["extra_calls"],f'${v["extra_nano"]/1e9:.9f}',f'{v["extra_compute_us"]/1e6:.1f}',
              v["different_steps"],v["different_cases"]] for a,v in details["turn_stats"].items()]),
         "另用 gh-aw 上游 Go 路由表只提供 Luna 三档，按每一条原始开局重新选档，仅比决策。历史固定 High 的 50 个首轮输入也单独核对。不同候选池的回放没有额外判分。",
-        "[CodeWhale 逐题额外调用](turns.csv) · [gh-aw 两种候选池](offers.csv) · [vLLM 信号对照](VLLM.md) · [Switchyard 前缀](stage_native/prefix_check.md) · [结构化请求长度](direct_inputs.csv) · [CodeWhale 清单边界](cw_native/CATALOG.md) · [LiteLLM 传输](LITELLM.md) · [逐请求本机复核](lite_transport.csv)",
+        "[CodeWhale 逐题额外调用](turns.csv) · [gh-aw 两种候选池](offers.csv) · [vLLM 信号对照](VLLM.md) · [Switchyard 前缀](stage_native/prefix_check.md) · [状态行对照](stage_observations.csv) · [结构化请求长度](direct_inputs.csv) · [CodeWhale 清单边界](cw_native/CATALOG.md) · [LiteLLM 传输](LITELLM.md) · [逐请求本机复核](lite_transport.csv)",
         "## 两道中断任务的影响",
         "第 18 题的清单组第 30 次主请求返回 HTTP 500。保留这次中断及全部已知费用。工作区根据原写入命令恢复并核对 9 项证据，未重新请求模型。没有原始完整补丁可逐字节对照，单列去掉该题和第 19 题的结果。",
         "4 号机出现内存等待并长时间失联。两次判分在产生结果前超时，恢复后沿用原补丁判分。另有两组生成超时，保留原轨迹，其中直接分类组从完整工具输出恢复补丁并在两个干净容器中逐字节核对。恢复未重新请求模型。见[处置和证据](INCIDENT.md)。",
@@ -212,6 +212,13 @@ def build(final=False):
     observed={a:outcome(a,groups[a],details["behavior"][a],vs,seq)
                 for a in ARMS if a in groups}
     info={a:{**item,**observed.get(a,dict(observed="等待完整判分",conclusion=""))} for a,item in METHODS.items()}
+    z=details["stage_observations"]
+    if z["batches"]:
+        info["stage"]["observed"]+=(
+            f' 对 {z["batches"]} 个工具批次做同一前缀的离线对照，仅改变是否提供由退出码转换的状态行。'
+            f'包含 {z["multiple"]} 次多工具返回，{z["nonzero"]} 批有非零退出码。'
+            f'严重度改变 {z["severity"]} 次，综合分数改变 {z["score"]} 次，选档改变 {z["different"]} 次，涉及 {z["cases"]} 题。'
+            f'保留状态行后有 {z["higher"]} 次选得更高，{z["different"]-z["higher"]} 次更低。仅回放选档。')
     ds=details["direct_stats"]
     if ds["calls"]:
         info["classifier"]["observed"]+=(f' 同前缀复建 {ds["calls"]} 个原版输入，'

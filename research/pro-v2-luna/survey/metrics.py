@@ -10,7 +10,7 @@ import numpy as np
 from audit_tests import check
 import compare
 from dynamic import audit as historical
-from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace
+from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
@@ -292,17 +292,22 @@ def publish(final):
             for sess,v in rep.items():proofs.append(dict(node=n,session=sess,**v))
         table(dest/"replay.csv",sorted(proofs,key=lambda r:(r["arm"],r["index"])))
         traces={r["session"]:r["trace_sha256"] for r in proofs}
+    stage=[]
     forms=[]
     for n in WORKERS:
+        side=audit.CACHE/f"stage-{n}.json"
+        if side.exists():stage.extend(json.loads(side.read_bytes()))
         path=audit.CACHE/f"lite-{n}.json"
         if path.exists():forms.extend(json.loads(path.read_bytes()))
+    paired_stage=stage_replay.validate(stage,order,traces,final)
+    if paired_stage:table(dest/"stage_observations.csv",paired_stage)
     native=lite_trace.validate(forms,order,traces,final)
     if native:table(dest/"lite_transport.csv",native)
     lite={a:sum(r["arm"]==a for r in native) for a in ("alias","complexity")}
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
     details=dict(final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
-                 lite_transport=lite,sensitivity=robust,turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
+                 stage_observations=stage_replay.stats(paired_stage),lite_transport=lite,sensitivity=robust,turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
                  unpriced=sum(r["unpriced"] for r in summary[len(HISTORY):]),
                  total_nano=sum(r["nano"] for r in summary[len(HISTORY):]),
