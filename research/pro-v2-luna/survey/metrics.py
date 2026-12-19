@@ -1,0 +1,225 @@
+"""Public, prompt-free paired data for the five-project Pro V2 study."""
+from collections import Counter
+import csv
+import json
+import math
+from pathlib import Path
+import sys
+
+import numpy as np
+from audit_tests import check
+import compare
+from dynamic import audit as historical
+from . import audit
+from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
+
+HERE=audit.HERE
+ROOT=HERE.parent
+HISTORY=("none","low","medium","high","ladder","session")
+ORDER=HISTORY+ARMS
+COUNTS="calls main_calls router_calls judge_calls prompt hit write long output reasoning missing nano main_nano router_nano".split()
+MOVES="low medium high up down changed retry".split()
+DYNAMIC="wire_changes tool_calls multi incomplete latency_us jev_tokens logical compute_us queue_us".split()
+BILL="prompt hit write long output reasoning missing nano".split()
+RESAMPLES=20000
+SEED=20261219
+
+def table(path,rows):
+    check(rows and all(row.keys()==rows[0].keys() for row in rows),"CSV format "+str(path))
+    with path.open("w",encoding="utf8",newline="") as f:
+        writer=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+def usd(nano):
+    return f"{nano/1e9:.9f}"
+
+def history():
+    cases,fixed,prior_extra,_=compare.audit(ROOT,True)
+    dyn,steps=historical.audit(historical.snapshot(),True)
+    groups={**fixed,**dyn}
+    keys=set()
+    with (ROOT/"dynamic/pairs.csv").open(encoding="utf8") as f:
+        for row in csv.DictReader(f):
+            arm,i=row["arm"],int(row["index"])
+            c=groups[arm][i]
+            check(cases[i]["id"]==row["task"] and (arm,i) not in keys and
+                  all(c[k]==int(row[k]) for k in BILL+["solved","calls"] if k!="missing"),f"{arm} 历史对照 {i}")
+            keys.add((arm,i))
+            c.update(main_calls=c["calls"],main_nano=c["nano"])
+            if arm in LEVELS:c[arm]=c["calls"]
+    check(len(keys)==300,"历史数据缺行")
+    return groups,prior_extra
+
+def qtile(vals,q):
+    return round(float(np.quantile(vals,q)),4) if len(vals) else None
+
+def comparison(groups,arm,base,draws):
+    ids=sorted(groups[arm])
+    a,b=groups[arm],groups[base]
+    check(all(i in b for i in ids),"not paired")
+    rows=np.array([[a[i]["solved"]-b[i]["solved"],a[i]["nano"],b[i]["nano"]] for i in ids],dtype=np.int64)
+    sample=rows[draws].sum(axis=1)
+    delta=100*sample[:,0]/len(ids)
+    saving=100*(1-sample[:,1]/sample[:,2])
+    win=int((rows[:,0]>0).sum())
+    loss=int((rows[:,0]<0).sum())
+    n=win+loss
+    # Exact two-sided McNemar, exploratory. In particular this does not
+    # establish non-inferiority or account for selection among strategies.
+    p=min(1.,sum(math.comb(n,i) for i in range(min(win,loss)+1))*2/2**n)
+    return dict(arm=arm,baseline=base,n=len(ids),wins=win,losses=loss,ties=len(ids)-n,
+        pp=round(100*(win-loss)/len(ids),4),pp_low=qtile(delta,.025),pp_high=qtile(delta,.975),
+        saved_pct=round(100*(1-rows[:,1].sum()/rows[:,2].sum()),4),saved_low=qtile(saving,.025),
+        saved_high=qtile(saving,.975),exact_p=round(p,6) if "adaptive" not in (arm,base) else None)
+
+def paired(groups):
+    rows=[]
+    draws={}
+    for arm in ARMS:
+        size=len(groups[arm])
+        if not size:continue
+        if size not in draws:
+            draws[size]=np.random.default_rng(SEED).integers(0,size,(RESAMPLES,size))
+        refs=["medium","session","low","high"]
+        if arm=="saving" and set(groups[arm])==set(groups["dual"]):refs.append("dual")
+        for ref in refs:rows.append(comparison(groups,arm,ref,draws[size]))
+    return rows
+
+def compact(d):
+    return json.dumps(d,ensure_ascii=False,separators=(",",":"),sort_keys=True,allow_nan=False)
+
+def step_row(event):
+    c=event["choice"]
+    j=c.get("judge",{})
+    z=c.get("catalog_receipt",{})
+    calls=c["evidence"]["calls"]
+    ret={k:event[k] for k in ("arm","index","step","attempt","effort","previous","delta","change","committed","level0","updates","finish","status","elapsed_s")}
+    ret.update(session=c["session"],request_id=event["key"],opening_sha256=c["opening_sha256"],input_sha256=c["input_sha256"],
+        state_sha256=c["state_sha256"],kind=c["evidence"]["kind"],reason=c["reason"],latency_us=c["latency_us"],
+        tools=len(calls),issues="|".join(x["issue"] for x in calls),source_label=c.get("label"),model_pair=c.get("source_pair"),
+        vela_score=c.get("vela_score"),vela_lane=c.get("vela_lane"),tier=c.get("tier"),thinking=c.get("thinking"),
+        effective_tier=c.get("effective_tier"),effective_thinking=c.get("effective_thinking"),
+        accepted=c.get("tier_accepted"),thinking_accepted=c.get("thinking_accepted"),saving_gate=c.get("gated"),
+        alias=c.get("alias",c.get("lite_alias")),judge_question=j.get("question_hash"),judge_input=j.get("state_hash"),
+        judge_compute_ms=j.get("compute_ms"),queue_ms=j.get("queue_ms"),jev_tokens=j.get("processed"),logical=j.get("logical"),
+        judge_answers=compact(j["answers"]) if j else None,
+        routing_id=z.get("id"),routing_input=z.get("input_hash"),routing_output=z.get("output_hash"),
+        routing_finish=z.get("finish"))
+    for group,prefix in (("main",""),("extra","router_")):
+        ret.update({prefix+k:event[group][k] for k in BILL})
+    ret.update(usd=usd(event["main"]["nano"]+event["extra"]["nano"]))
+    return ret
+
+def summaries(groups,events,evidence,cases):
+    pairs=[]
+    rows=[]
+    for arm in ORDER:
+        g=groups[arm]
+        if not g:continue
+        old=arm in HISTORY
+        selected=[e for e in events if e["arm"]==arm]
+        times=[e["choice"]["latency_us"]/1000 for e in selected if e["choice"]["reason"] not in ("task_hold","format_retry")]
+        compute=[e["judge"]["compute_us"]/1000 for e in selected if e["judge"]]
+        total=compare.aggregate(g,g.keys())
+        def counts(c):
+            r={k:c[k] for k in COUNTS+MOVES+DYNAMIC}
+            if old:
+                for key in DYNAMIC:r[key]=None
+                if arm not in ("ladder","session"):
+                    r["retry"]=None
+                    if arm=="none":
+                        for lv in LEVELS:r[lv]=None
+            r.update(usd=usd(c["nano"]),router_usd=usd(c["router_nano"]),main_usd=usd(c["main_nano"]))
+            return r
+        rows.append(dict(arm=arm,origin="history" if old else "survey05n",n=len(g),solved=total["solved"],
+            rate=round(total["solved"]/len(g)*100,4),**counts(total),per_case=usd(total["nano"]/len(g)),
+            per_solved=usd(total["nano"]/total["solved"]) if total["solved"] else None,
+            hit_pct=round(100*total["hit"]/total["prompt"],3),p50_ms=qtile(times,.5),p95_ms=qtile(times,.95),
+            jev_p50_ms=qtile(compute,.5),agent_s=round(total["seconds"],3) if not old else None,
+            verify_s=round(total["verify_s"],3) if not old else None))
+        for i,c in sorted(g.items()):
+            v=evidence.get(arm,{}).get(i,{})
+            row=v.get("row",{})
+            owner=next(n for n,q in QUEUES.items() if i in q)
+            pairs.append(dict(arm=arm,index=i,task=cases[i]["id"],solved=c["solved"],**counts(c),
+                node=owner if not old else None,session=row.get("session"),patch=row.get("sha256"),
+                passed=v.get("passed"),required=v.get("required"),agent_s=row.get("seconds"),verify_s=row.get("verify_s"),
+                status=row.get("status"),efforts="".join(x["effort"][0].upper() for x in v.get("choices",[]))))
+    return rows,pairs
+
+def behavior(arm,events):
+    raw=[e for e in events if e["arm"]==arm]
+    steps=[e for e in raw if e["choice"]["reason"] not in ("task_hold","format_retry")]
+    choices=[e["choice"] for e in steps]
+    flags=Counter(c["reason"] for c in choices)
+    counter=lambda xs:dict(Counter(xs).most_common())
+    out=dict(reason=dict(flags),actions=len(choices),hold=len(raw)-len(steps),
+             opening=counter(e["effort"] for e in steps if e["choice"]["evidence"]["kind"]=="opening"),
+             activated=counter(c["effort"] for c in choices),outcomes=counter(e["status"] for e in raw))
+    if arm in ("dual","saving"):
+        out.update(accepted=sum(c["tier_accepted"] for c in choices),reasoning_accepted=sum(c["thinking_accepted"] for c in choices),
+            gated=sum(bool(c["gated"]) for c in choices),tier=counter(c["tier"] for c in choices),
+            thought=counter(c["thinking"] for c in choices))
+    elif arm=="complexity":out["tiers"]=counter(c["tier"] for c in choices)
+    elif arm=="catalog":out["thought"]=counter(str(c.get("thinking")) for c in choices)
+    elif arm=="table":out["labels"]=counter(c["label"] for c in choices)
+    elif arm=="stage":out["holds"]=sum("hold" in c["reason"] for c in choices)
+    elif arm=="adaptive":out["roles"]=counter(c["lease"]["decision"]["role"] for c in choices)
+    if arm in JEV:
+        out["queue_p50"]=qtile([c["judge"]["queue_ms"] for c in choices],.5)
+        out["judge_p95"]=qtile([c["judge"]["compute_ms"] for c in choices],.95)
+    # Only warm follow-up tool turns are relevant to the switch comparison.
+    # Cache hit rates are descriptive. Prompt length, role and task are not controlled here.
+    for switch in (0,1):
+        xs=[e for e in raw if e["choice"]["evidence"]["kind"]=="tools" and e["change"]==switch]
+        hit=sum(e["main"]["hit"] for e in xs)
+        p=sum(e["main"]["prompt"] for e in xs)
+        out["switch" if switch else "stay"]=dict(calls=len(xs),hit=hit,prompt=p,rate=round(100*hit/p,3) if p else None)
+    return out
+
+def workflow(seq):
+    rows=[]
+    for e in seq:
+        if "feedback" not in e:continue
+        d=e["decision"]
+        rows.append(dict(sequence=e["sequence"]+1,index=e["index"],effort=d["effort"],reason=d["reason"],
+            role=d["role"],incumbent_before=d["incumbent_before"],incumbent_after=d["incumbent"],
+            tests_used_before=d["tests_used"],prior_hash=e["prior_hash"],solved=e["feedback"]["solved"],
+            usd=f'{e["feedback"]["usd"]:.9f}',patch=e["patch"],started=e["started"],finished=e["finished"]))
+    return rows
+
+def publish(final):
+    data=audit.load()
+    new,events,evidence=audit.audit(data,final)
+    earlier,extras=history()
+    groups={**earlier,**new}
+    dest=HERE if final else audit.CACHE/"preview"
+    dest.mkdir(exist_ok=True,parents=True)
+    cases=json.loads((ROOT/"cases.json").read_bytes())
+    summary,pairs=summaries(groups,events,evidence,cases)
+    order=sorted(events,key=lambda e:(ARMS.index(e["arm"]),e["index"],e["step"],e["attempt"]))
+    steps=[step_row(e) for e in order]
+    compare_rows=paired(groups)
+    seq=workflow(data[0]["adaptive"])
+    outcomes={a:behavior(a,order) for a in ARMS}
+    if final:
+        check(len(summary)==17 and len(pairs)==850 and len(seq)==50 and len(compare_rows)==45,"缺少实验组")
+        check(len(steps)==sum(r["main_calls"] for r in summary[6:]),"请求数不匹配")
+        check(sum(s["nano"]+s["router_nano"] for s in steps)==sum(r["nano"] for r in summary[6:]),"账目不匹配")
+        proofs=[]
+        for n in WORKERS:
+            rep=json.loads((audit.CACHE/f"replay-{n}.json").read_bytes())
+            for sess,v in rep.items():proofs.append(dict(node=n,session=sess,**v))
+        table(dest/"replay.csv",sorted(proofs,key=lambda r:(r["arm"],r["index"])))
+    for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
+        if rs:table(dest/(name+".csv"),rs)
+    details=dict(final=final,run=audit.RUN,behavior=outcomes,prior_extra=extras,seed=SEED,draws=RESAMPLES,
+                 redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
+                 total_nano=sum(r["nano"] for r in summary[len(HISTORY):]),
+                 task_count=sum(r["n"] for r in summary[len(HISTORY):]))
+    (dest/"details.json").write_text(json.dumps(details,ensure_ascii=False,indent=2,sort_keys=True)+"\n",encoding="utf8")
+    print("final" if final else "preview",details["task_count"],"graded,",len(steps),"requests,",len(seq),"feedback events")
+    return dest,details,summary,pairs,compare_rows,seq
+
+if __name__=="__main__":publish("--final" in sys.argv)
