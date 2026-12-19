@@ -204,6 +204,9 @@ def markdown(dest,details,groups,vs,info,top,seq):
         "第 18 题的清单组第 30 次主请求返回 HTTP 500。保留这次中断及全部已知费用。工作区根据原写入命令恢复并核对 9 项证据，未重新请求模型。没有原始完整补丁可逐字节对照，保留原样本。",
         "4 号机出现内存等待并长时间失联。两次判分在产生结果前超时，恢复后沿用原补丁判分。另有两组生成超时，保留原轨迹，其中直接分类组从完整工具输出恢复补丁并在两个干净容器中逐字节核对。恢复未重新请求模型。见[处置和证据](INCIDENT.md)。",
         "第 33 题的历史自适应组在第 5 次主请求收到 HTTP 504。此前仅检查文件与搜索源码，原镜像两次导出均为空补丁。保留这次超时，反馈采用实际判分和前四次已知费用。第 40 题迁移后仅首轮 Linux 版本行变化，三个依赖 Vela 的组使用对应实际输入重算的原模型信号。",
+        "单独检查缺一笔费用对历史自适应的影响。使用原版 JS 调整第 43 次反馈中的费用，在第一次选档变化处停止。加价只用于压力测试，实际账单保留未知。逐步记录见 [feedback_cost.csv](feedback_cost.csv)。",
+        note_table(["假设额外费用","核对的后续选择","首次选档分歧（序列位置）"],
+            [[f'${r["extra_nano"]/1e9:.9f}',r["checked"],r["first_change"] or "无"] for r in details["feedback_cost"].values()]),
         sensitivity_note(details,groups),
         "以下 17 组同时移除第 19 题。末两列将 50 题逐一各去掉一题，统计有几次能在余下 49 题里至少达到对照的通过数且 API 总费用更低。这是对单题影响的检查，不能视作 50 轮独立实验。在线自适应组仍沿用实际反馈序列。",
         note_table(["方法","通过","费用","相对 Medium 节省","相对 Session 节省","逐一去题达标 · Medium","逐一去题达标 · Session"],
@@ -244,6 +247,20 @@ def build(final=False):
             f' 0 号机离线重放 {timing["n"]} 次选择，每个前缀独立运行三次原版 JS 并取中位数，'
             f'耗时 P50 为 {timing["p50_ms"]:.2f} 毫秒，P95 为 {timing["p95_ms"]:.2f} 毫秒。'
             '计入校验和 Node 启动，不含等待上一题判分、传输与排队。正式运行未独立计时该调用。')
+    probes=details["feedback_cost"]
+    if probes:
+        ceiling=probes["prior_low_max"]
+        start=probes["recorded"]["checked"]
+        boundary=min((v for v in probes.values() if v["first_change"] is not None),
+                     key=lambda record:record["extra_nano"],default=None)
+        same=(f'后续 {start} 次选择均相同' if not ceiling["first_change"]
+              else f'第 {ceiling["first_change"]} 次选择开始不同')
+        text=(f' 第 43 次反馈缺一笔费用。用此前 Low 单次最高费用 ${ceiling["extra_nano"]/1e9:.9f} '
+              f'作为额外费用代入原版 JS，{same}。')
+        if boundary:
+            text+=(f'所测增量中，首次造成选档差异的最小值是 ${boundary["extra_nano"]/1e9:.6f}，'
+                   f'在序列第 {boundary["first_change"]} 次出现。')
+        info["adaptive"]["observed"]+=text+'这是费用敏感性检查，未推算实际账单或新的通过率。'
     counter=details["order_replay"]
     if counter:
         u,v=counter["solved"],counter["nano"]

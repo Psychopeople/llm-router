@@ -11,7 +11,7 @@ from audit_tests import check
 import compare
 from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
-from . import direct_contrast, gh_clock
+from . import direct_contrast, gh_clock, gh_impact
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
@@ -282,6 +282,8 @@ def publish(final):
     if controls:table(dest/'controls.csv',controls)
     compare_rows=paired(groups)
     seq=workflow(data[0]["adaptive"])
+    fee_rows=gh_impact.replay(data[0]["adaptive"],events,final=final)
+    if fee_rows:table(dest/"feedback_cost.csv",fee_rows)
     timing=audit.CACHE/"gh-clock.json"
     measurements=json.loads(timing.read_bytes()) if timing.exists() else []
     elapsed=gh_clock.validate(measurements,data[0]["adaptive"],final)
@@ -359,7 +361,7 @@ def publish(final):
         if rs:table(dest/(name+".csv"),rs)
     details=dict(controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
                  gh_selector=dict(n=len(elapsed),p50_ms=qtile(elapsed,.5),p95_ms=qtile(elapsed,.95)),
-                 price_levels=prices,order_replay=order_replay.summarize(randomized,groups),
+                 feedback_cost=gh_impact.summary(fee_rows),price_levels=prices,order_replay=order_replay.summarize(randomized,groups),
                  stage_observations=stage_replay.stats(paired_stage),lite_transport=lite,sensitivity=robust,turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
                  unpriced=sum(r["unpriced"] for r in summary[len(HISTORY):]),
