@@ -61,11 +61,17 @@ def judge_check(arm,chosen,records,ctx):
               p[out["choice"]]>=max(p.values())-1e-6 and 0<=out["confidence"]<=1 and
               p.keys()==out["probabilities"].keys() and all(0<=v<=1 and abs(v-z/sum(exp))<1e-5 and
               abs(v-out["probabilities"][name])<1e-5 for (name,v),z in zip(p.items(),exp)),ctx+" 概率 "+k)
+        uniform=1/len(p)
+        expected=(max(out["probabilities"].values())-uniform)/(1-uniform)
+        check(abs(expected-out["confidence"])<1e-6,ctx+" 置信度 "+k)
     if arm=="classifier":
         check(chosen["effort"]==chosen["target"]==rec["answers"]["route"]["choice"],ctx+" libsy")
     elif arm=="complexity":
         check(chosen["lite_alias"]=="luna-"+chosen["effort"] and chosen["reason"]=="jev_classifier",ctx+" LiteLLM")
     else:
+        accepted=not rec["answers"]["tier"].get("abstained") and chosen["tier_confidence_bp"]>=5000
+        gated=arm=="saving" and accepted and chosen["tier"]=="strong" and chosen["tier_bp"]["strong"]<7500
+        check(chosen["tier_accepted"]==accepted and chosen["gated"]==gated,ctx+" 门控记录与原始分类不符")
         check(chosen["saving"]==(arm=="saving") and chosen["min_confidence_bp"]==5000 and
               chosen["gate_bp"]==7500 and chosen["confidence_source"]=="format_response" and
               (not chosen["gated"] or arm=="saving" and chosen["tier_accepted"] and

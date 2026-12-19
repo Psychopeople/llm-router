@@ -1,0 +1,58 @@
+{
+  "sha256": {
+    "api.py": "f22aa50c00d64aa91c2d415c1973f59bdaad11d1de51308ae5454326b8cbf350",
+    "metrics.py": "cb460c78b877a24708a0a8f8ca6b51f9602491f6ea24cd14e9a828c03d92f78b",
+    "cw-native": "881b3570c4a4c4c72b3ef96e7bb5e4b4fb207a18889d52f4ff10101ad68053c5"
+  },
+  "sweep": {
+    "open_jev": {
+      "points": 10001,
+      "gated": 0
+    },
+    "near_boundary": {
+      "points": 201,
+      "gated": 0
+    },
+    "independent_confidence_control": {
+      "points": 10001,
+      "gated": 2499
+    }
+  },
+  "edge": [
+    {
+      "strong_prob": 0.749949,
+      "confidence_bp": 4999,
+      "strong_bp": 7499,
+      "accepted": false,
+      "gated": false
+    },
+    {
+      "strong_prob": 0.74995,
+      "confidence_bp": 4999,
+      "strong_bp": 7500,
+      "accepted": false,
+      "gated": false
+    },
+    {
+      "strong_prob": 0.749974,
+      "confidence_bp": 4999,
+      "strong_bp": 7500,
+      "accepted": false,
+      "gated": false
+    },
+    {
+      "strong_prob": 0.749975,
+      "confidence_bp": 4999,
+      "strong_bp": 7500,
+      "accepted": false,
+      "gated": false
+    },
+    {
+      "strong_prob": 0.75,
+      "confidence_bp": 5000,
+      "strong_bp": 7500,
+      "accepted": true,
+      "gated": false
+    }
+  ]
+}
