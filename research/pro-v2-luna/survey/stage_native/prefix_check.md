@@ -67,3 +67,11 @@ python3 -B survey/stage_native/prefix_check.py local/survey05/stage05 --adapter-
 - [原生 ToolSignals](https://github.com/NVIDIA-NeMo/Switchyard/blob/91549522e52d991d1a3cf3bc89d41a10f8a89ff1/crates/libsy/src/algorithms/util/tool_signals.rs#L1177-L1281) 以声明的工具调用统计读写，以实际结果统计错误，两个滑动窗口[单独计算](https://github.com/NVIDIA-NeMo/Switchyard/blob/91549522e52d991d1a3cf3bc89d41a10f8a89ff1/crates/libsy/src/algorithms/util/tool_signals.rs#L1443-L1529)。因此未执行的写入也会增加生产活动指标，结果数仍是 1。
 - 原生 Direct 输入保留全部声明和仅有的一条观察。统一摘要只展开有结果的读取。
 - [正式执行入口](../worker05.py#L30-L40) 仅在下一次模型请求前决策，[正式回放](../replay.py#L50-L55) 只读取真实请求之前的前缀。正常提交终止后无下一次模型请求。合成样例用于识别接口边界，不能把它计为真实实验多发的一次请求。
+
+## 用真实历史拆开返回码与正文的作用
+
+[stage_replay.py](../stage_replay.py) 针对每个已经判分的阶段路由会话，在原机调用同一个冻结 Rust 二进制两遍。输入是当次请求之前的完整可见前缀。先重放原始转换，要求档位、原因、证据及诊断与正式日志完全一致。第二遍把历史中每条工具返回的退出码头去掉，保留工具调用顺序、调用 ID、用户和模型的内容，以及原始可见输出。截断回复沿用 Rust 实现的头尾连接方式。若输出本身嵌套新的退出码对象，会拒绝比较，避免隐式加回退出码。格式重试沿用前一档，单独排除。
+
+对照变动覆盖整个可见前缀，早期状态造成的后续保持也会计入差异。不能把一次换档差异直接归给当前最新的错误。对照没有再次运行主模型，不会生成新补丁或新判分。
+
+在 `research/pro-v2-luna` 运行 `python -B -m survey.stage_replay`，可另传执行节点编号进行局部检查。完整报告要求逐一核对 [工具观测对照表](../stage_observations.csv) 与 [原生回放](../replay.csv) 的用户会话、请求、输入和轨迹摘要。评分出现差异的次数、最终选择改变的次数及方向分别计算。
