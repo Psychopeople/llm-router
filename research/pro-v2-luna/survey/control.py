@@ -5,9 +5,9 @@ from hashlib import sha256
 from threading import Lock
 import time
 if __package__:
-    from . import gh_routes
+    from . import gh_native as gh_routes
 else:
-    import gh_routes
+    import gh_native as gh_routes
 HERE=Path(__file__).resolve().parent
 
 class Sequence:

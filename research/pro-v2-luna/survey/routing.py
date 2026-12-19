@@ -7,12 +7,12 @@ import time
 import urllib.request, urllib.error
 from http.client import HTTPException
 if __package__:
-    from . import cw, judge, stage, gh_routes
+    from . import cw_native as cw, judge, native_adapters as upstream, gh_native as gh_routes
     from .plan import ARMS, LEVELS, JEV
     from dynamic.evidence import batch, _commands
     from dynamic.decision import Decisions
 else:
-    import cw, judge, stage, gh_routes
+    import cw, judge, native_adapters as upstream, gh_native as gh_routes
     from plan import ARMS, LEVELS, JEV
     from evidence import batch, _commands
     from decision import Decisions
@@ -39,24 +39,24 @@ def post(port, path, payload, headers=None, wait=240):
             if time.monotonic()>=end: raise
             time.sleep(1.5)
 
-def vela(arm,opening,follow=False):
+def vela(arm,opening,follow=False,tokens=0):
     digest=sha(opening)
     if digest not in SIGNAL:
         raise ValueError("Missing exact Vela input "+digest)
     sig=SIGNAL[digest]
-    score=.30*float(sig["difficulty"])+.35*float(sig["needs.deliberation"])+.1*float(sig["needs.verification"])-.35*int(sig["brief"])
+    record=upstream.balance(sig,follow,tokens)
+    score,ban,lane=record["score"],record["band"],record["lane"]
     if abs(score-float(sig["score"]))>1e-6: raise ValueError("Vela score drift")
-    ban="off" if score<.4 else "medium" if score<.675 else "high" if score<1.15 else "max"
     if arm=="mom":
         result=dict(reason="weighted_"+ban,effort={"off":"low","max":"high"}.get(ban,ban))
     elif arm=="task":
-        # Exact Balance opening lane with the declared bash tool. A subsequent tool loop
-        # has priority over semantic bands and uses the same agentic lane.
-        result=dict(reason="tool_loop" if follow else "lane_"+sig["lane"],effort="high" if follow else sig["first"])
+        choices={"agentic":"high","long_context":"high","facts":"low","recovery":"high","code":"medium",
+                 "hard":"high","standard":"medium","frontier":"high","fast":"low"}
+        result=dict(reason="lane_"+lane,effort=choices[lane])
     elif arm=="table":
         result=gh_routes.table(opening,sig)
     else: raise ValueError(arm)
-    return dict(**result,vela_input=digest,vela_score=score,vela_lane=sig["lane"])
+    return dict(**result,vela_input=digest,vela_score=score,vela_lane=lane)
 
 def clip(text,n):
     text=" ".join(text.split())
@@ -77,28 +77,28 @@ def summary(messages,info):
             rows.append(f"Command: {clip(cmd,100)}. Exit: {c['returncode']}. Output: {clip(c['output'],178)}")
     return "\n".join(rows)[:1500]
 
-def classify(arm,response):
-    if response["question_hash"]!=judge.fingerprint(judge.Q[arm]) or response["arm"]!=arm:
-        raise ValueError("Question or arm mismatch")
-    scores=response["scores"]
-    for k,q in judge.Q[arm].items():
-        vals=scores[k]
+def consult(arm,key,text,questions):
+    obj=dict(id=key,arm=arm,text=text,questions=questions)
+    response=post(28709,"/decide",obj,wait=480)
+    if (response["id"]!=key or response["state_hash"]!=judge.fingerprint(text)
+            or response["arm"]!=arm or response["question_hash"]!=judge.fingerprint(questions)):
+        raise ValueError("Open-Jev request mismatch")
+    for k,q in questions.items():
+        vals=response["scores"][k]
         if (set(q["criteria"])!=set(vals) or abs(sum(vals.values())-1)>1e-4
-            or not all(0<=v<=1 for v in vals.values())):
-            raise ValueError("Invalid score vector")
-    if arm in ("dual","saving"):
-        return cw.select(scores,arm=="saving")
-    group="target" if arm=="classifier" else "tier"
-    label=max(judge.Q[arm][group]["criteria"],key=scores[group].__getitem__)
-    if arm=="classifier":
-        return dict(effort=label,reason="direct_target",target=label)
-    levels={"SIMPLE":"low","MEDIUM":"medium","COMPLEX":"high","REASONING":"high"}
-    return dict(effort=levels[label],reason="jev_tier",tier=label)
+                or not all(0<=v<=1 for v in vals.values())):
+            raise ValueError("Invalid scores")
+    return response
+
+def cw_decision(resp,saving):
+    answers=resp["answers"]
+    return cw.select(resp["scores"],saving,confidence={k:v["confidence"] for k,v in answers.items()},
+            choices={k:v["choice"] for k,v in answers.items()},abstained=[k for k,v in answers.items() if v.get("abstained")])
 
 def catalog(text,key):
     cid=sha("catalog-id/"+key)[:32]
     session=sha("catalog-session/"+key)[:32]
-    data=dict(model="low",messages=cw.catalog(text),max_completion_tokens=512,stream=False)
+    data=dict(model="none",messages=cw.catalog(text),max_completion_tokens=512,stream=False)
     headers={"X-Session-Id":session,"X-Agent-Step":"1","X-Agent-Attempt":"1","X-Router-Calibration-Id":cid}
     out=post(28708,"/v1/chat/completions",data,headers,wait=232)
     item=out["choices"][0]
@@ -126,7 +126,7 @@ class Survey:
         self.core=Decisions("session",HERE) if arm=="alias" else None
         self.mapping=aliases() if self.core else {}
         self.held=None
-        self.last=None
+        self.lite=upstream.Complexity() if arm=="complexity" else None
 
     def close(self):
         if self.core: self.core.close()
@@ -156,17 +156,25 @@ class Survey:
         elif self.held and arm in ("mom","table","adaptive"):
             result=dict(effort=self.held,reason="task_hold")
         elif arm in ("mom","task","table"):
-            result=vela(arm,opening,kind!="opening")
+            result=vela(arm,opening,kind!="opening",base["prompt"])
         elif arm=="adaptive":
             d=self.lease["decision"]
             result=dict(effort=d["effort"],reason=d["reason"],lease=self.lease)
         elif arm=="stage":
-            result=stage.decide(messages)
-        elif arm in JEV:
-            obj=dict(id=key,arm=arm,text=state)
-            response=post(28709,"/decide",obj,wait=480)
-            if response["id"]!=key or response["state_hash"]!=judge.fingerprint(state): raise ValueError("Jev identity")
-            result=dict(**classify(arm,response),judge=response)
+            result=upstream.libsy(messages,"stage")
+        elif arm=="classifier":
+            # Switchyard supplies the direct-mode question; only the local
+            # encoder input is compacted, using the same bounds as other arms.
+            def direct(req):
+                if not req["input"]: raise ValueError("empty Switchyard input")
+                response=consult(arm,key,state,req["questions"])
+                return response
+            result=upstream.libsy(messages,"classifier",direct)
+        elif arm in ("dual","saving"):
+            response=consult(arm,key,cw.state(state),cw.questions())
+            result=dict(**cw_decision(response,arm=="saving"),judge=response)
+        elif arm=="complexity":
+            result=self.lite.decide(state,lambda text,qs:consult(arm,key,text,qs))
         elif arm=="catalog":
             result=catalog(state,key)
         else: raise ValueError(arm)
