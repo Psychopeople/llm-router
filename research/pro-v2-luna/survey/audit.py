@@ -10,8 +10,8 @@ import sys
 
 from audit_tests import check, required_counts, unique
 from dynamic.audit import bill, unique_id
-from . import gh_native, recovery
-from .plan import ARMS, WORKERS, LEVELS, JEV, RUN, QUEUES
+from . import allocation, gh_native, recovery
+from .plan import ARMS, WORKERS, LEVELS, JEV, RUN
 from .replay import digest
 
 HERE=Path(__file__).resolve().parent
@@ -34,14 +34,16 @@ def verify_deployment(data,final):
     check(PINS["run"]==RUN and len(data)==5 and data[3]["pins"]==PINS["jev"],"部署或 Open-Jev 版本")
     for f in (PRO/"cases.json",PRO/"pins.json",VELA):
         check(sha256(f.read_bytes()).hexdigest()==files[f.name],f"{f.name} 已变化")
+    queues=allocation.placement(data,final)
     for node,s in enumerate(data):
         check(not node or not s["routing"] and not s["wire"] and not s["redeliveries"],f"{node} 意外网关")
-        check(s["queue"]==QUEUES[node] and set(s["exported"])<=set(ARMS),f"{node} 题单或策略变化")
+        check(set(s["exported"])<=set(ARMS),f"{node} 策略变化")
         expected=files.keys() if node in WORKERS else ("judge.py",)
         for name in expected:
             if name=="run05.py" and not final and not s["exported"]:continue
             check(s["hashes"].get(name)==files[name],f"节点 {node} {name} 版本冲突")
     check(not data[3]["exported"],"判别服务不应生成补丁")
+    return queues
 
 def judge_check(arm,chosen,records,ctx):
     rec=chosen["judge"]
@@ -224,7 +226,7 @@ def verify_workflow(sequence,episodes,final):
             check(e["decision"]==decision,f'adaptive #{e["index"]} 上游 JS 决策不一致')
 
 def audit(data,final=False):
-    verify_deployment(data,final)
+    queues=verify_deployment(data,final)
     index,required=required_counts(PRO)
     pins=json.loads((PRO/"pins.json").read_bytes())
     wires=unique_id(data[0]["wire"],"id")
@@ -243,7 +245,7 @@ def audit(data,final=False):
             for task,v in g.items():
                 i=index[task]
                 ctx=f"{arm} #{i} 节点 {node}"
-                check(i in QUEUES[node] and i not in groups[arm],ctx+" 题目归属或重复")
+                check(i in queues[node] and i not in groups[arm],ctx+" 题目归属或重复")
                 if "row" not in v:
                     check(not final,ctx+" 未完成")
                     continue

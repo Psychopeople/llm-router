@@ -152,7 +152,7 @@ def step_row(event):
     ret.update(usd=None if unpriced else known,unpriced=unpriced,known_usd=known)
     return ret
 
-def summaries(groups,events,evidence,cases):
+def summaries(groups,events,evidence,cases,queues=QUEUES):
     pairs=[]
     rows=[]
     for arm in ORDER:
@@ -182,7 +182,8 @@ def summaries(groups,events,evidence,cases):
         for i,c in sorted(g.items()):
             v=evidence.get(arm,{}).get(i,{})
             row=v.get("row",{})
-            owner=next(n for n,q in QUEUES.items() if i in q)
+            owner=next((n for n,q in queues.items() if i in q),None)
+            check(old or owner is not None,"缺失实际执行节点")
             pairs.append(dict(arm=arm,index=i,task=cases[i]["id"],solved=c["solved"],**counts(c),
                 node=owner if not old else None,session=row.get("session"),patch=row.get("sha256"),
                 passed=v.get("passed"),required=v.get("required"),agent_s=row.get("seconds"),verify_s=row.get("verify_s"),
@@ -244,7 +245,10 @@ def publish(final):
     price_rows,prices=gh_levels.results(groups,audit.CACHE,randomized,final)
     if price_rows:table(dest/"orders.csv",price_rows)
     cases=json.loads((ROOT/"cases.json").read_bytes())
-    summary,pairs=summaries(groups,events,evidence,cases)
+    queues={n:s["queue"] for n,s in enumerate(data)}
+    summary,pairs=summaries(groups,events,evidence,cases,queues)
+    handoffs=[s["handoff"] for s in data if "handoff" in s]
+    if handoffs:table(dest/"allocation.csv",handoffs)
     order=sorted(events,key=lambda e:(ARMS.index(e["arm"]),e["index"],e["step"],e["attempt"]))
     steps=[step_row(e) for e in order]
     controls=replicates.contrasts(groups)

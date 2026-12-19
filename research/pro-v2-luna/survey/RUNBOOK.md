@@ -10,7 +10,7 @@ PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命�
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_lite_trace survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_lite_trace survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -98,7 +98,15 @@ python -B -m survey.report --final
 
 原始快照保存在 `local/<RUN>`。不经 Git 传输题目全文、模型原文、凭据、容器输出或补丁。确认所有节点 COMPLETE、判分完整、审计和回放通过后，按 pid、工作目录和命令身份核实，仅关闭本批次专用进程与 SSH 转发，原始证据保留。
 
-## 5 · 中断处理
+## 5 · 未开题的整组迁移
+
+4 号机的内存不足以同时运行多个 ProtonMail 容器，改用单槽后，它将成为最长的队列。按 [事先约定](PLAN.md)，尾部尚未开始的 39 号交给 0 号机，32 和 34 号交给 2 号机。此处及 CSV 中索引从 0 开始。每题全部 11 组一起移动。预计最终 0、1、2、4 号机依次处理 13、20、11、6 道题。3 号机继续服务冻结的 Open-Jev。
+
+[allocation.py](allocation.py) 只处理本轮特定的三道题。4 号机先用 pause 排空已提交的工作，等生成、判分和反馈都完成后用 stop 退出原调度器，网关和 SSH 通道保持运行。在工作目录执行 `python -B -m survey.allocation --move 4` 取得排他锁并确认三道题没有工作目录、调用日志、工作流租约或反馈，随后仅更新队列，原始队列和调度日志前缀摘要另存。恢复 4 号机单槽调度。接收节点须先到达 COMPLETE，确认原队列每一组都已判分且历史反馈已确认，才能执行 `python -B -m survey.allocation --move 0` 或 `--move 2` 并恢复该机已有的 run05.py。接收回执引用同一份释放凭据。调度先后可能影响 adaptive 的到达顺序，实际历史见 workflow.csv。
+
+正式汇总会检查三个迁移回执、日志前缀、逐题归属和 50 题唯一覆盖，输出 allocation.csv。过程中只有已经接收的节点可出现对应轨迹。未使用迁移的独立新实验仍按原题单核验。上述动作不改冻结的 plan.py、run05.py、镜像、资源上限、判分或策略。
+
+## 6 · 中断处理
 
 在执行节点运行目录建立 `pause` 会阻止新生成，正在运行的调用及判分继续。不要重启仍有请求的网关。网络传输重试保持同一请求 ID。已提交的补丁继续判分，不为获得更好的结果重复采样。存在部分轨迹、判分日志或无用量错误时先核对记录。无法确认的用量单列，不能记成免费。本次第 18、19 题的[中断处置和补丁核验](INCIDENT.md)记录了四组执行或判分超时和一次上游 HTTP 500。4 号机从恢复后只用一个执行槽，保留原容器资源限制和时限。运行中的其他机器曾用 [defer.py](defer.py) 提前处理下一题不依赖历史反馈的组。恢复工具只适用于这一次特定的轨迹和镜像，不能在已有判分的目录再次执行。
 
