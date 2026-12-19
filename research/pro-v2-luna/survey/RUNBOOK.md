@@ -6,16 +6,29 @@
 
 ## 1 · 只读复核
 
-PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命令不会调用付费 API 或更新工作流反馈。末两条需要 550 份判分、所有工作节点的回放文件及历史账本。
+PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命令不会调用付费 API 或更新工作流反馈。带 `--final` 的 005 命令需要 550 份判分、所有工作节点的回放文件及历史账本。完整对照还需要 Go 1.27 和原生构建目录。
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
 python -B -m survey.metrics --final
+python -B -m survey.report --final
 ~~~
+
+各项目的额外源码对照均与求解主循环隔离。运行时不能用 Python 的优化选项关闭断言。
+
+| 范围 | 如何运行 | 经过的边界 |
+| --- | --- | --- |
+| [vLLM](VLLM.md) | `python -B -m survey.vllm_check` | 另行编译上游分类答案发布函数和数值谓词，核对 63 个首条输入、阈值和配方优先级。 |
+| [Switchyard](stage_native/prefix_check.md) | `python -B survey/stage_native/prefix_check.py --projection-only`，以及 Linux 上的完整前缀命令 | 分开检查模型分类输入与 Stage 原版记忆、保持、覆盖、回退。 |
+| [CodeWhale](cw_native/CATALOG.md) | `python -B -m unittest survey.cw_native.test_catalog_contract`，另见 [置信度检查](GATE.md) | 对照用户轮次、单候选、截断处理和 Rust 判别函数。汇总时输出 turns.csv，每题记录工具批次带来的额外分类开销。 |
+| [LiteLLM](LITELLM.md) | `python -B -m survey.lite_boundary 1` | 在已部署机器上限制网络为环回地址，验证原生 Router 请求、别名、四级分类和格式重试。 |
+| [gh-aw](gh_native.md) | `python -B -m unittest survey.test_gh_matrix` | 用原表遍历 240 个标签组合和候选子集，检查 JS 历史反馈。offers.csv 单列只提供 Luna 三档的查表结果，无新增解题成绩。 |
+
+离线用例被跳过时不计为通过。网页复核需配置好 Node 的 Playwright 和 Chrome，运行 `node survey/web_test.cjs --final`。组件测试可在全量完成前去掉报告和网页测试两处的 `--final`，此时产物仅写入本机预览目录。
 
 [审计模块](audit.py) 将每条正式决策与原生模型的尝试记录、网关日志、线上发送记录和原始用量逐条连接。按会话复原已提交的档位、配置更新顺序和缓存键。格式错误不会消耗新的路由机会。输出截断等未完成响应计费，已提交历史保持上次完整状态。对照官方测试清单、首判日志、补丁哈希和 reward。独立分类费用不计入执行器自己的 `estimated_nano`，会完整加回实验总额。未传 `--final` 时只核对不同主机快照中都已可见的完整记录，不能据此确认全套完成。
 
