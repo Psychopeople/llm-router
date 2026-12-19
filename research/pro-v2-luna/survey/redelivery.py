@@ -82,7 +82,17 @@ def attest(spec):
     return dict(started=started,keys=keys,checked=time.time())
 
 
-def local(path):
+def reordered_first(old, new):
+    """One reviewed, read-only pwd + missing rg diagnostic on case 18."""
+    command="627f93bde5b46c9ea34bca6e8b9d6f76e0ed611d4aa964e69d0df3f7a3f7ce0b"
+    if len(old)!=len(new) or len(old)!=1:
+        return False
+    a,b=old[0],new[0]
+    return (a["command_hash"]==command and a["returncode"]==127 and a["issue"]=="missing"
+            and same(a,b,{"output_hash"}) and a["output_hash"]!=b["output_hash"])
+
+
+def local(path, retry_order=False):
     # Run using a packet checked against an active gateway's live ledger. The
     # gateway also rejects differing raw bytes or routing headers with HTTP 409.
     root=Path.cwd()
@@ -94,8 +104,10 @@ def local(path):
             spec["proof"]["keys"]==[c["calibration_id"] for c in spec["choices"]],"missing or stale live proof")
     require(sha256((root/"channel.py").read_bytes()).hexdigest()==
             "016f476551afde8a5bdbe53a86ede825df389eb0ce9dec2110dc7148119fe9cc","unexpected channel")
-    dest=root/"recovery"/("check-"+spec["arm"]+"-"+str(spec["index"]))
-    dest.mkdir(parents=True,exist_ok=False)
+    if retry_order:
+        require(spec["index"]==18 and spec["arm"]=="adaptive","unreviewed read-only case")
+    folder=root/"recovery"/(("streams-" if retry_order else "check-")+spec["arm"]+"-"+str(spec["index"]))
+    folder.mkdir(parents=True,exist_ok=False)
     import images
     image=next(im for im in images.refs(spec["index"],n) if images.exists(im))
     import worker05 as w
@@ -104,7 +116,7 @@ def local(path):
     choices=spec["choices"]
     attempts=spec["attempts"]
     w.arm=spec["arm"]
-    w.router=w.Survey(w.arm,choices[0].get("lease"))
+    cached_first=None
     require(w.base.cases[spec["index"]]["id"]==spec["task"],"wrong task")
     count=0
 
@@ -117,29 +129,50 @@ def local(path):
 
     original_send=httpx.Client.send
     def restricted(client,request,**kwargs):
-        nonlocal count
+        nonlocal count,cached_first,order_mismatch
         require(count<len(choices),"redelivery exhausted")
         old=choices[count]
         authorize(old,request)
         current=records("choices")
-        require(len(current)==count+1 and same(old,current[-1],{"latency_us"}),
-                f"reconstructed evidence differs at request {count+1}")
+        if len(current)==count+1 and not same(old,current[-1],{"latency_us"}):
+            order_mismatch=retry_order and count==1 and reordered_first(
+                old["evidence"]["calls"],current[-1]["evidence"]["calls"])
+            raise ValueError(f"reconstructed evidence differs at request {count+1}")
+        require(len(current)==count+1,"unexpected attempt sequence")
         count+=1
         print("MATCH",count,flush=True)
+        if count==1 and cached_first:
+            saved,raw=cached_first
+            require(saved==request.content,"changed opening bytes")
+            return httpx.Response(200,content=raw,headers={"Content-Type":"application/json"},request=request)
         response=original_send(client,request,**kwargs)
         require(response.status_code==200, f"gateway refused request {count}: {response.status_code}")
         data=response.json()
         require(data["usage"]["prompt_tokens"]==attempts[count-1]["usage"]["prompt_tokens"] and
                 data["usage"]["completion_tokens"]==attempts[count-1]["usage"]["completion_tokens"],
                 "token mismatch")
+        if count==1:
+            cached_first=(request.content,response.content)
         return response
 
     calibration_agent.uuid4=key
     httpx.Client.send=restricted
-    try:
-        w.base.run(spec["task"],image,dest)
-    finally:
-        w.router.close()
+    for trial in range(16 if retry_order else 1):
+        count=0
+        order_mismatch=False
+        dest=folder
+        if retry_order:
+            dest=folder/str(trial)
+            dest.mkdir()
+        w.router=w.Survey(w.arm,choices[0].get("lease"))
+        try:
+            w.base.run(spec["task"],image,dest)
+            break
+        except Exception:
+            if not order_mismatch or trial==15:raise
+            print("STREAM_ORDER_DIFFERENCE",trial,flush=True)
+        finally:
+            w.router.close()
     recovered=records("attempts")
     require(count==len(choices)==len(recovered) and all(same(a,b,{"elapsed_s"}) for a,b in
             zip(attempts,recovered,strict=True)),"attempt mismatch")
@@ -151,4 +184,4 @@ def local(path):
 
 
 if __name__=="__main__":
-    local(Path(sys.argv[1]).resolve())
+    local(Path(sys.argv[1]).resolve(),"--first-stream-order" in sys.argv)

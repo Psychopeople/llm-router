@@ -3,7 +3,7 @@ from hashlib import sha256
 import json
 from types import SimpleNamespace
 import unittest
-from .redelivery import authorize, same, ticket
+from .redelivery import authorize, same, ticket, reordered_first
 
 
 class RedeliveryTest(unittest.TestCase):
@@ -48,6 +48,16 @@ class RedeliveryTest(unittest.TestCase):
             self.request.headers[field]=prv
         self.request.url="http://127.0.0.1:28708/workflow/finish"
         with self.assertRaises(ValueError):authorize(self.a,self.request)
+
+    def test_stream_retry_applies_to_only_the_reviewed_read(self):
+        cmd='cd /app && pwd && rg -n "useShouldMoveOut|ConversationView" . --glob \'!node_modules\''
+        a=dict(command_hash=sha256(cmd.encode()).hexdigest(),issue="missing",returncode=127,output_hash="a")
+        b=dict(a,output_hash="b")
+        self.assertTrue(reordered_first([a],[b]))
+        self.assertFalse(reordered_first([a],[a]))
+        self.assertFalse(reordered_first([a],[dict(b,returncode=0)]))
+        self.assertFalse(reordered_first([a],[b,b]))
+        self.assertFalse(reordered_first([dict(a,command_hash="c")],[dict(b,command_hash="c")]))
 
     def test_different_evidence_is_rejected(self):
         self.assertTrue(same({"key":1,"latency_us":7},{"key":1,"latency_us":9},{"latency_us"}))
