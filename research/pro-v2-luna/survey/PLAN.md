@@ -13,12 +13,23 @@
 | classifier | Switchyard 的多候选直接选择，Open-Jev 在开局及每个工具批次后选择三档之一。 |
 | stage | Switchyard 原始阶段信号的三目标池。 |
 | dual | CodeWhale 快慢层级与推理强度联合选择，两个问题通过一次 Open-Jev 请求，六组合压到三档。 |
-| catalog | CodeWhale 候选清单，独立 GPT-6 Luna Low 分类会话返回 JSON。每个执行决策前调用一次，限 512 个输出 Token，非法选择回退 Medium。另列路由调用的实际费用。 |
+| catalog | CodeWhale 候选清单，独立 GPT-6 Luna None 分类会话返回 JSON。每个执行决策前调用一次，限 512 个输出 Token，非法选择回退 Medium。另列路由调用的实际费用。 |
 | saving | 与 dual 配对，同样的两问和映射，开启 Strong 的 75% 节费门槛。 |
 | complexity | LiteLLM Jev 四级分类，SIMPLE / MEDIUM / COMPLEX / REASONING 映射为 Low / Medium / High / High。 |
 | alias | LiteLLM 静态别名本身不选档。复用 004 Session Policy 的同一 Go 二进制和先验，经过三档别名映射，重新生成验证映射一致性。重复采样波动不能归因于别名。 |
 | table | gh-aw 的标签和原始 cost-balanced 排名表，取首个可映射 OpenAI 档位，开局选定。 |
 | adaptive | gh-aw 的 incumbent/challenger。把修复任务视为一个重复工作流，冷启动 Medium，各档使用独立逻辑标识，最多 20 次候选试验。在取到上一题首判和正常费用后再对下一题决策。按可用节点申请顺序记录序列。 |
+
+### 上游源码接入记录
+
+2026-12-19，按追加的优先复用官方实现要求，将正式目录从 `survey05` 切换到 `survey05n`。试接入的四份轨迹完全排除，正式 550 份全部重新独立生成。对旧轨迹逐请求回放 [pilot.csv](pilot.csv)，MoM 32/32、Stage 20/23 个档位一致。四次试接入合计 55 个模型请求，计 $0.028161555，单列为额外消耗。
+
+- MoM 与任务分流调用同一份 [vLLM 官方配方及 Go 引擎](build_mom.py)。保留原先的首轮 Vela 输出缓存，未运行官方完整多模型服务。
+- [Switchyard](stage_native/README.md) 使用原版 libsy。阶段模型按全部可见前缀重建会话。直接分类器保留上游选项和指令，送给 Open-Jev 的正文改用统一可见摘要。
+- [CodeWhale](cw_native/README.md) 从固定源码提取并编译 Rust 函数。按上游清单决策请求的关闭推理设置，独立分类器从原计划 Low 调为 None。主模型三个执行档位不变。两问决策保留 Open-Jev 原始置信度，分别统计未采纳回退和主动节费。
+- [LiteLLM](native_adapters.py) 使用 1.113.2 的 ComplexityRouter 和 Router 别名注册。换用本地 Jev 客户端，API 传输仍由原实验网关负责。
+- [gh-aw](gh_native.md) 使用上游 Go 标签与路由表、JS 历史归并和自适应选择器。所有档位共享同一个修复工作流，只有已完成的本组判分进入下一次选择。
+- 本次探讨各项目的路由机制在同一个执行模型下是否有用。模型清单、可用档位、输入摘要、本地分类后端、计价单位及调度均由适配层提供。不同项目本身的整套生产环境和模型组合没有实测。
 
 ### 度量和解释
 
