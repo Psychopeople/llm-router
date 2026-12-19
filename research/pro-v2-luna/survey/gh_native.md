@@ -1,0 +1,46 @@
+# gh-aw 原生决策器
+
+[原映射说明](gh_routes.md)中的 Python 代码保留用于离线交叉验证。真实决策入口是 [gh_native.py](gh_native.py)。它不导入 Python 版算法，缺文件、校验失败、子进程异常和回执冲突均会阻止该次决策。运行时不访问外部服务，不传入隐藏测试、标准补丁或其他组成绩。
+
+## 哪些地方直接执行上游代码
+
+| 环节 | 实际执行的原始代码 | 实验适配 |
+|---|---|---|
+| 标签 | [AWF InferLabels](https://github.com/github/gh-aw-firewall/blob/3381f70dbeb470e488e07b02e2672bafbbef0dd0/containers/router/heuristics.go) | 提取模板中公开的 PR 正文。原规则把难度留空，改用既有 Vela 难度信号四舍五入到 0～4 |
+| 查表 | [ParseTable](https://github.com/github/gh-aw-firewall/blob/3381f70dbeb470e488e07b02e2672bafbbef0dd0/containers/router/table.go)、[Table.Route](https://github.com/github/gh-aw-firewall/blob/3381f70dbeb470e488e07b02e2672bafbbef0dd0/containers/router/route.go) 和未经裁剪的 [cost-balanced.json](https://github.com/github/gh-aw-firewall/blob/3381f70dbeb470e488e07b02e2672bafbbef0dd0/containers/router/routing/cost-balanced.json) | 上游先对 OpenAI 的 Low、Medium、High 候选排名，继承首选档位，将执行模型统一为 GPT-6 Luna |
+| 历史摘要 | [gh-aw buildSummary](https://github.com/github/gh-aw/blob/48701bc5869d8454b76eed3728aada772bb06d5f/actions/setup/js/prepare_routing_history.cjs) | 单个修复工作流，Medium 冷启动，每轮仅一个活跃任务。总计 20 次挑战预算 |
+| 自适应选择 | [AWF selectAdaptive](https://github.com/github/gh-aw-firewall/blob/3381f70dbeb470e488e07b02e2672bafbbef0dd0/containers/api-proxy/adaptive-select.js) | 用三个逻辑别名绕开上游对同一模型不同档位的合并。保留官方每个候选的 20 次限制 |
+| 反馈写回 | [gh-aw receiptBound 和 applyRun](https://github.com/github/gh-aw/blob/48701bc5869d8454b76eed3728aada772bb06d5f/actions/setup/js/routing_history.cjs) | 只接纳前序已完成题的官方成败和模型账单，逐条校验档位并重建序列。未判分和未计量项不生成反馈 |
+
+Go 文件按原始字节提取，共六个。仅以 [gh_table_main.go](gh_table_main.go) 代替原命令行入口，保留官方表校验、标签、过滤和排序。JS 部分直接用 Node 加载完整的官方模块，无片段重写、npm 依赖或 GitHub Actions 运行时。[gh_driver.cjs](gh_driver.cjs) 负责序列、计价单位和回执衔接。每轮调用会在内存重放此前结果以重建状态，不会重新执行题目或重复持久化反馈。只使用顺序，每轮在逻辑时钟前进一分钟，整轮都在 60 天窗口内。
+
+同一模型三档单价相同，未测档位的主要差异来自用量。采用上一轮的 0.005 美元失败价值，对应 AWF balanced 的 500 记分单位。在选档器的临时报价接口中，以一个完整工作流为一个虚拟输出单位，通过 [独立画像 100 题](../../routefm-150/original/episodes.csv) 的费用比计算尚未试用的档位相对价格。该单位只在选择器调用期间用于换算，未进入官方历史记录、Token 账本或模型请求。已试过的档位使用本组账单，费用平滑、衰减、比较和接替均由上游实现计算。
+
+## 构建和部署
+
+在 `research/pro-v2-luna` 目录运行。使用 Python 3.10+、Node 18+ 和 Go 1.27。当前 Windows 主机构建版本为 Python 3.12、Node 24.22.3 和 Go 1.27.5。
+
+```powershell
+python -B -m survey.gh_build --fetch
+python -B -m unittest survey.test_gh_native -v
+```
+
+已缓存两份上游源码存档时，省略 `--fetch` 即可离线构建。可用 `--go` 指定 Go 编译器路径。工具从 `local/survey05/gh-aw.tar.gz` 和 `local/survey05/gh-native/awf.tar.gz` 读取白名单文件，逐个校验 SHA-256。Go 编译关闭模块下载和 CGO，启用 JSON v2，构建 Windows 和 Linux amd64 程序。构建产物、上游文件和两份 MIT 许可位于 `local/survey05/gh-native`，不提交二进制或外部归档。
+
+用 `survey.gh_native.deployment()` 获取 Linux 部署清单。将返回的 20 个路径按原文件名放在同一目录，设置 `gh-table` 可执行。Node 可从同目录的 `node`、系统 PATH 或 `GH_NODE` 指定的绝对路径加载。若上游文件与构建清单在独立目录，可用 `GH_NATIVE_DIR` 指向该目录。原版选择器和历史聚合文件缺失时不允许启用 Python 替代。
+
+```python
+from survey import gh_native
+choice = gh_native.table("Fix this package", {"difficulty": "1.1"})
+first = gh_native.adaptive([])
+second = gh_native.adaptive([{"effort": first["effort"], "solved": 1, "usd": 0.004}])
+```
+
+## 离线核验
+
+2026 年 12 月 19 日本地 8 项检查全部通过。
+
+- Go 读取 240 项原生路由表。上次 63 个不同公开首轮输入和 96 个合成输入的标签、排名、来源候选、档位与 Python 映射一致。
+- 32 串各 50 个合成历史前缀直接经过 Node 原生三阶段处理，1,600 次选档、动作角色、在任档位、拟任档位和探索次数均与独立实现一致。成本和概率的最大绝对误差低于 1.1 × 10⁻¹⁷。
+- 其中 8 次理由文本不同。在同一个候选已经用完 20 次挑战时，原版先剔除该候选，返回 `no_challenger`。最初的 Python 对照只检查总预算，返回 `explore_denied`。实际执行保留上游理由。先前的简版选择器对照使用相同的外部汇总并把候选测试计数设为零，未测到此差异。
+- 另核对了失败接任、回执绑定、异常历史、文件缺失与摘要篡改。Linux amd64 编译产物通过 ELF 头和 Go 构建参数检查，SHA-256 为 `857fee2d901882d3b194b4bc3bb6357d0210145860dc588f29ffdf5f5e8e714c`。本地实际运行的是 Windows 对应程序。跨平台上线仍须在目标节点检验运行时。
