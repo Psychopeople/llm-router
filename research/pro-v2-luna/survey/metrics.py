@@ -10,7 +10,7 @@ import numpy as np
 from audit_tests import check
 import compare
 from dynamic import audit as historical
-from . import audit, crosscheck
+from . import audit, crosscheck, native_paths
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 HERE=audit.HERE
@@ -203,6 +203,19 @@ def publish(final):
     compare_rows=paired(groups)
     seq=workflow(data[0]["adaptive"])
     outcomes={a:behavior(a,order) for a in ARMS}
+    turns=native_paths.turns(order)
+    if turns:table(dest/"turns.csv",turns)
+    pool=native_paths.pool(order,cases)
+    table(dest/"offers.csv",pool)
+    turn_stats=native_paths.turn_stats(turns)
+    pool_stats=native_paths.pool_stats(pool)
+    for arm,v in turn_stats.items():
+        row=next((r for r in summary if r["arm"]==arm),None)
+        if not row:continue
+        check((v["n"],v["main_calls"],v["extra_calls"]+v["n"],v["first_nano"]+v["extra_nano"],v["different_cases"])==
+              (row["n"],row["main_calls"],row["judge_calls"]+row["router_calls"],row["router_nano"],row["changed"]),
+              f"{arm} 调用边界错误")
+    check(pool_stats["table"]["n"]==len(new["table"]),"路由表开局缺失")
     cross=crosscheck.replay(order)
     if cross:table(dest/"same_state.csv",cross)
     if final:
@@ -217,6 +230,7 @@ def publish(final):
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
     details=dict(final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
+                 turn_stats=turn_stats,pool_stats=pool_stats,
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
                  total_nano=sum(r["nano"] for r in summary[len(HISTORY):]),
                  task_count=sum(r["n"] for r in summary[len(HISTORY):]))

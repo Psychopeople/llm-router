@@ -146,7 +146,14 @@ def markdown(dest,details,groups,vs,info,top,seq):
             f'本组通过 {result["solved"]}/50，费用 {cash(result)}。'+item["observed"],
             item["conclusion"],
             f'[上游实现]({item["url"]}) · [适配文件]({item["link"]})'])
-    lines.extend(["## 复现与限制",
+    lines.extend(["## 适配边界与额外成本",
+        "CodeWhale 原版在外层用户轮次选择方案。这批任务每题只有一轮真实用户输入。表中额外分类只计算收到工具结果后再次发起的分类，格式重试不重复分类。费用与耗时均来自实际记录。若改变首次选档或后续路径，主模型成本和最终结果都可能变化。",
+        note_table(["组","开局数","额外分类","其中额外 API 费用","额外 Jev 计算秒数","与开局不同的请求","涉及题数"],
+           [[NAMES[a],v["n"],v["extra_calls"],f'${v["extra_nano"]/1e9:.9f}',f'{v["extra_compute_us"]/1e6:.1f}',
+             v["different_steps"],v["different_cases"]] for a,v in details["turn_stats"].items()]),
+        "另用 gh-aw 上游 Go 路由表只提供 Luna 三档，按每一条原始开局重新选档，仅比决策。历史固定 High 的 50 个首轮输入也单独核对。不同候选池的回放没有额外判分。",
+        "[CodeWhale 逐题额外调用](turns.csv) · [gh-aw 两种候选池](offers.csv) · [vLLM 信号对照](VLLM.md) · [Switchyard 前缀](stage_native/prefix_check.md) · [CodeWhale 清单边界](cw_native/CATALOG.md) · [LiteLLM 传输](LITELLM.md)",
+        "## 复现与限制",
         "使用同一份 SWE-bench Pro V2 非 Hard 50 题。沿用 mini-SWE-agent 2.4.6、P2、固定镜像摘要、官方提交和判分。主执行每题 2940 秒，cost_limit 3.0，step_limit 0，每次输出上限 16,384 Token，官方判分上限 3000 秒。隐藏测试只参加判分。不同组分别生成，不复用对方的补丁和 API 回答。",
         "同题同组保持一个 prompt_cache_key，换档使用 configuration_update。不同会话使用不同键。实际缓存读 Token 不能证明物理 KV 缓存完全共享，也不能单独归因于换档。每次请求单独核验发送档位和缓存更新链。",
         "本轮只对比适配到单个执行模型的路由机制，不代表这些项目原生多模型部署下的性能。开源分类器给出的选择概率并非修复成功率。判别后端、输入压缩及档位合并均可能改变结果。",
@@ -162,6 +169,22 @@ def build(final=False):
     observed={a:outcome(a,groups[a],details["behavior"][a],vs,seq)
                 for a in ARMS if a in groups}
     info={a:{**item,**observed.get(a,dict(observed="等待完整判分",conclusion=""))} for a,item in METHODS.items()}
+    for arm,v in details["turn_stats"].items():
+        if not v["n"]:continue
+        text=(f' 相比只在开局分类，工具返回后额外分类 {v["extra_calls"]} 次。'
+              f'{v["different_cases"]} 题中共 {v["different_steps"]} 次主请求偏离开局档位。'
+              if v["different_cases"] else f' 工具返回后额外分类 {v["extra_calls"]} 次，所有主请求都保持开局档位。')
+        if arm=="catalog":
+            text+=(f'额外分类花费 ${v["extra_nano"]/1e9:.6f}，仅指分类请求。'
+                   f'结束标记非 stop 的分类 {v["nonstop"]} 次，已解析但未明确思考档 {v["missing_thinking"]} 次。')
+        else:
+            text+=f'额外的本地 Jev 计算共 {v["extra_compute_us"]/1e6:.1f} 秒。'
+        info[arm]["observed"]+=text
+    native=details["pool_stats"]
+    p,h=native["table"],native["high_history"]
+    if p["n"]:
+        info["table"]["observed"]+=(f' 若候选严格限于 Luna，原表重选为 {names(p["strict"])}，'
+            f'有 {p["different"]} 题与正式映射不同。另核对固定 High 历史开局，{h["n"]-h["different"]}/{h["n"]} 题选 High。回放只比较选档。')
     for arm,cases in details["same_state"].items():
         if cases["requests"]:
             info[arm]["observed"]+=(f' 固定每次判断的原始输入，分别执行两套 Rust 逻辑，{cases["requests"]} 次里有 '
