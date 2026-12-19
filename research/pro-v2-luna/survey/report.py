@@ -121,13 +121,17 @@ def sensitivity_note(details,groups):
               f'完整 50 题有 {len(original)} 个，移除第 19 题后有 {len(restricted)} 个。')
         note+=("变化涉及"+"、".join(NAMES[a] for a in changes)+"。" if changes else "符合条件的组没有变化。")
         notes.append(note)
-    clean={r["arm"]:dict(solved=r["exclude_both_solved"],nano=r["exclude_both_nano"]) for r in rows}
-    for base in ("medium","session"):
-        before=[a for a in ARMS if qualify(groups[a],groups[base])]
-        after=[a for a in ARMS if qualify(clean[a],clean[base])]
-        names_changed="、".join(NAMES[a] for a in ARMS if (a in before)!=(a in after))
-        notes.append(f"同时去掉第 18、19 题，余下 48 题中相对{NAMES[base]}达标的有 {len(after)} 组。"+
-                     (f"与完整结果的差异涉及{names_changed}。" if names_changed else "达标名单与完整结果一致。"))
+    for label,desc in (("clean","去掉第 18、19、33 题后，余下 47 题"),
+                       ("common","再去掉开局版本不同的第 40 题，余下 46 题")):
+        subset={r["arm"]:dict(solved=r[label+"_solved"],nano=r[label+"_nano"]) for r in rows}
+        parts=[]
+        for base in ("medium","session"):
+            before=[a for a in ARMS if qualify(groups[a],groups[base])]
+            after=[a for a in ARMS if qualify(subset[a],subset[base])]
+            changed="、".join(NAMES[a] for a in ARMS if (a in before)!=(a in after))
+            parts.append(f'相对{NAMES[base]}达标的有 {len(after)} 组'+
+                         (f"（与完整结果相比有变化的为{changed}）" if changed else "（名单不变）"))
+        notes.append(desc+"，"+"，".join(parts)+"。")
     return "".join(notes)
 
 def markdown(dest,details,groups,vs,info,top,seq):
@@ -144,7 +148,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
            "## 本轮观察",f'**{top["title"]}。** '+top["text"],top["economy"],
            "每组只跑一轮。先看新增解出和漏解的题数，再看费用。别名组是复跑对照。只用一个档位的组相当于再次采样该档，数据差异不能直接归因于切换策略。",
            "## 同题结果",
-           "前六行为历史对照，后十一行为本次新跑。美元费用覆盖成功和未通过任务的全部可计量请求，含清单分类。每解决一题费用为整组可计量总额除以解决数。第 18 题清单组最后一个主请求返回 HTTP 500，用量及费用未知。该组和本轮总额按可核对部分统计。",
+           "前六行为历史对照，后十一行为本次新跑。美元费用覆盖成功和未通过任务的全部可计量请求，含清单分类。每解决一题费用为整组可计量总额除以解决数。第 18 题清单组和第 33 题历史自适应组分别有一次 HTTP 500 和 504，未收到用量。两组和本轮总额只统计可核对部分。",
            note_table(["方法","通过","通过率","总费用","每题","每解决一题","主请求","独立分类 API","本地 Jev","题内换档数"],
             [[NAMES[r["arm"]],f'{r["solved"]}/{r["n"]}',f'{r["rate"]:.0f}%',cash(r),f'${float(r["per_case"]):.6f}',
               f'${float(r["per_solved"]):.6f}' if r["per_solved"] else "—",r["main_calls"],r["router_calls"],r["judge_calls"],
@@ -197,17 +201,19 @@ def markdown(dest,details,groups,vs,info,top,seq):
            for k,v in details["price_levels"].items()]),
         "另有一次发送前的输入校验中止。第 40 题迁移到不同内核后，按实际首轮消息重新运行原版 Vela，原始尝试没有到达主模型。全题 11 组独立运行。见[补充信号](vela39.json)和[处置记录](INCIDENT.md)。",
         "## 两道中断任务的影响",
-        "第 18 题的清单组第 30 次主请求返回 HTTP 500。保留这次中断及全部已知费用。工作区根据原写入命令恢复并核对 9 项证据，未重新请求模型。没有原始完整补丁可逐字节对照，单列去掉该题和第 19 题的结果。",
+        "第 18 题的清单组第 30 次主请求返回 HTTP 500。保留这次中断及全部已知费用。工作区根据原写入命令恢复并核对 9 项证据，未重新请求模型。没有原始完整补丁可逐字节对照，保留原样本。",
         "4 号机出现内存等待并长时间失联。两次判分在产生结果前超时，恢复后沿用原补丁判分。另有两组生成超时，保留原轨迹，其中直接分类组从完整工具输出恢复补丁并在两个干净容器中逐字节核对。恢复未重新请求模型。见[处置和证据](INCIDENT.md)。",
+        "第 33 题的历史自适应组在第 5 次主请求收到 HTTP 504。此前仅检查文件与搜索源码，原镜像两次导出均为空补丁。保留这次超时，反馈采用实际判分和前四次已知费用。第 40 题迁移后仅首轮 Linux 版本行变化，三个依赖 Vela 的组使用对应实际输入重算的原模型信号。",
         sensitivity_note(details,groups),
-        "以下 17 组同时移除同一题。末两列将 50 题逐一各去掉一题，统计有几次能在余下 49 题里至少达到对照的通过数且 API 总费用更低。这是对单题影响的检查，不能视作 50 轮独立实验。在线自适应组仍沿用实际反馈序列。",
+        "以下 17 组同时移除第 19 题。末两列将 50 题逐一各去掉一题，统计有几次能在余下 49 题里至少达到对照的通过数且 API 总费用更低。这是对单题影响的检查，不能视作 50 轮独立实验。在线自适应组仍沿用实际反馈序列。",
         note_table(["方法","通过","费用","相对 Medium 节省","相对 Session 节省","逐一去题达标 · Medium","逐一去题达标 · Session"],
             [[NAMES[r["arm"]],f'{r["solved"]}/49',cash(r),f'{r["medium_saved_pct"]:+.1f}%',f'{r["session_saved_pct"]:+.1f}%',
               f'{r["medium_count_at_least_as_many_and_cheaper"]}/50',f'{r["session_count_at_least_as_many_and_cheaper"]}/50'] for r in details["sensitivity"]]),
-        "同时移除第 18、19 题后，各组在剩余 48 题的结果如下。",
-        note_table(["方法","通过","费用","相对 Medium 节省","相对 Session 节省"],
-            [[NAMES[r["arm"]],f'{r["exclude_both_solved"]}/48',f'${r["exclude_both_nano"]/1e9:.6f}',
-              f'{r["medium_exclude_both_saved_pct"]:+.1f}%',f'{r["session_exclude_both_saved_pct"]:+.1f}%'] for r in details["sensitivity"]]),
+        "同时移除第 18、19、33 题后，剩余 47 题均有完整费用。再去掉首轮系统版本行不同的第 40 题得到 46 题。节省比例基于相同的 47 题。48 题的中间结果保留在 CSV 中。排除只改变汇总范围，不重置既有反馈。",
+        note_table(["方法","通过 / 47","费用 · 47 题","相对 Medium 节省","相对 Session 节省","通过 / 46","费用 · 46 题"],
+            [[NAMES[r["arm"]],f'{r["clean_solved"]}/47',f'${r["clean_nano"]/1e9:.6f}',
+              f'{r["medium_clean_saved_pct"]:+.1f}%',f'{r["session_clean_saved_pct"]:+.1f}%',
+              f'{r["common_solved"]}/46',f'${r["common_nano"]/1e9:.6f}'] for r in details["sensitivity"]]),
         "[下载单题影响和费用区间](sensitivity.csv)",
         "## 复现与限制",
         "使用同一份 SWE-bench Pro V2 非 Hard 50 题。沿用 mini-SWE-agent 2.4.6、P2、固定镜像摘要、官方提交和判分。主执行每题 2940 秒，cost_limit 3.0，step_limit 0，每次输出上限 16,384 Token，官方判分上限 3000 秒。隐藏测试只参加判分。不同组分别生成，不复用对方的补丁和 API 回答。",
@@ -308,7 +314,7 @@ def build(final=False):
             def amount(k):return int(row[k]) if row[k] else None
             traces.setdefault(row["arm"],{}).setdefault(row["index"],[]).append(
                 [int(row["step"]),int(row["attempt"]),row["effort"],row["reason"],None if int(row["unpriced"]) else int(row["nano"])+int(row["router_nano"]),
-                 amount("prompt"),amount("hit"),amount("output"),amount("reasoning"),int(row["tools"]),int(row["latency_us"]),float(row["expired_idle_s"]) if row["expired_idle_s"] else None,int(row["router_nano"])])
+                 amount("prompt"),amount("hit"),amount("output"),amount("reasoning"),int(row["tools"]),int(row["latency_us"]),float(row["expired_idle_s"]) if row["expired_idle_s"] else None,int(row["router_nano"]),int(row["http_status"])])
     case_names=json.loads((HERE.parent/"cases.json").read_bytes())
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
               impact=sensitivity_note(details,groups),

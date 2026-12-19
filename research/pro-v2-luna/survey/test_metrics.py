@@ -21,7 +21,16 @@ class ComparisonTests(unittest.TestCase):
                          (48,48000,50))
         self.assertEqual((x["medium_min_diff"],x["medium_max_diff"]),(-1,0))
         self.assertEqual(x["session_count_at_least_as_many_and_cheaper"],1)
+        self.assertEqual((x["clean_n"],x["clean_solved"],x["clean_nano"],x["clean_output"]),(47,47,47000,141))
+        self.assertEqual((x["common_n"],x["common_nano"],x["session_common_saved_pct"]),(46,46000,50))
         self.assertEqual(g["catalog"][18]["nano"],25000)
+        g["adaptive"][32].update(unpriced=1,nano=10000)
+        g["adaptive"][39].update(nano=17000)
+        marked=next(r for r in m.sensitivity(g) if r["arm"]=="adaptive")
+        self.assertEqual((marked["clean_nano"],marked["common_nano"]),(111000,92000))
+        g["adaptive"][1].update(unpriced=1)
+        with self.assertRaises(ValueError):m.sensitivity(g)
+        g["adaptive"][1]["unpriced"]=0
         g["session"][50]=g["session"].pop(48)
         with self.assertRaises(ValueError):m.sensitivity(g)
 

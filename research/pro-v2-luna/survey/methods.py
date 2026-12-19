@@ -58,6 +58,6 @@ METHODS={
     "难度用同一开局的 Vela 预测取整。只继承候选档位，实际不调用表内的其他模型。此表的跨模型排名未针对 Luna 重新校准。","gh_native.md"),
  "adaptive":item("gh-aw","Adaptive Routing",
     "用已完成任务的真实结果，能否逐题学到一个稳定且成本低的常用档？",
-    "官方 JS 的 buildSummary、selectAdaptive 和 applyRun 串行处理历史。Medium 起步，探索总额度 20 次。上一题正式判分和账单到齐才选下一题。",
+    "官方 JS 的 buildSummary、selectAdaptive 和 applyRun 串行处理历史。Medium 起步，探索总额度 20 次。上一题正式判分和可核对的费用入账后才选下一题。",
     "把 50 个修复任务视为同一工作流，三个档位用独立逻辑名标识。未测档位的相对价格取独立 100 题画像。顺序会影响后续选择。","gh_native.md"),
 }

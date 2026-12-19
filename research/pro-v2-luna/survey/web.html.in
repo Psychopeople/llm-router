@@ -94,13 +94,13 @@
     <p>按每百万 Token 计价。输入 $0.10，缓存读 $0.01，短写 $0.125，长写 $0.25，输出 $0.50。推理已含在输出，CPU 租金未折算为模型费用。</p>
    </div>
   </div>
-  <p class="hint">第 18 题清单组最后一次主请求返回 HTTP 500，其费用未知。原始写入在干净容器中重放，未保留完整原始补丁。第 19 题有四组受 4 号机中断影响。两组沿用原补丁重新判分，两组保留生成超时，其中一份补丁由完整工具记录恢复并经两个干净容器核对。主表包含本题。<a href="INCIDENT.md">中断记录与复核证据</a></p>
+  <p class="hint">第 18 题清单组最后一次主请求返回 HTTP 500，其费用未知。原始写入在干净容器中重放，未保留完整原始补丁。第 19 题有四组受 4 号机中断影响。两组沿用原补丁重新判分，两组保留生成超时，其中一份补丁由完整工具记录恢复并经两个干净容器核对。第 33 题历史自适应组第 5 次请求返回 HTTP 504，费用未知，前四步只读，按空补丁判分。第 40 题迁移后，首轮 Linux 版本行发生变化。主表保留全部题。<a href="INCIDENT.md">中断记录与复核证据</a></p>
   <details id="robust">
    <summary>去掉受中断影响的题目，结论会变吗？</summary>
    <p id="impact"></p>
-   <p>49 题同时去掉第 19 题，48 题同时去掉第 18 和第 19 题。节省列用 49 题计算。后两列把 50 题逐一各去掉一题，统计还能达到参照组通过数且费用更低的次数。这些样本高度重叠。历史自适应组沿用实际反馈顺序。</p>
+   <p>47 题同时去掉第 18、19、33 题，46 题再去掉第 40 题。节省列用 47 题计算。后两列把 50 题逐一各去掉一题，统计还能达到参照组通过数且费用更低的次数。这些样本高度重叠。历史自适应组沿用实际反馈顺序。</p>
    <div class="scroll" tabindex="0" role="region" aria-label="逐一排除单个任务">
-    <table class="account"><thead><tr><th scope="col">方法</th><th scope="col">通过 / 49</th><th scope="col">费用 · 49 题</th><th scope="col">通过 / 48</th><th scope="col">费用 · 48 题</th><th scope="col">比 Medium 节省</th><th scope="col">比 Session 节省</th><th scope="col">达标 · Medium</th><th scope="col">达标 · Session</th></tr></thead><tbody id="omit"></tbody></table>
+    <table class="account"><thead><tr><th scope="col">方法</th><th scope="col">通过 / 47</th><th scope="col">费用 · 47 题</th><th scope="col">通过 / 46</th><th scope="col">费用 · 46 题</th><th scope="col">比 Medium 节省</th><th scope="col">比 Session 节省</th><th scope="col">达标 · Medium</th><th scope="col">达标 · Session</th></tr></thead><tbody id="omit"></tbody></table>
    </div>
   </details>
   <div class="links"><a href="sensitivity.csv">单题影响</a><a href="EXPERIMENT.md">Markdown 记录</a><a href="PLAN.md">实验方案</a><a href="RUNBOOK.md">复核手册</a><a href="summary.csv">汇总表</a><a href="controls.csv">复跑分解</a><a href="pairs.csv">逐题记录</a><a href="paired.csv">配对区间</a><a href="steps.csv">逐请求用量</a><a href="workflow.csv">历史反馈</a><a href="same_state.csv">双维回放</a><a href="orders.csv">顺序回放</a><a href="stage_observations.csv">退出码对照</a><a href="direct_contrast.csv">原生输入对照</a><a href="allocation.csv">节点迁移</a><a href="lite_transport.csv">传输复核</a><a href="versions.json">版本指纹</a></div>

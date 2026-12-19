@@ -16,6 +16,7 @@ from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
 from .restore_edits import INDEX as SERVER_ERROR
+from .readonly_timeout import INDEX as ADAPTIVE_TIMEOUT
 
 HERE=audit.HERE
 ROOT=HERE.parent
@@ -96,6 +97,10 @@ def sensitivity(groups):
     check(all(set(groups[a])==ids for a in ORDER),"敏感性分析必须有 17 组相同的 50 题")
     rows=[]
     keys=("solved","nano","prompt","hit","output","reasoning","calls")
+    # Drop incidents symmetrically. Test kernel drift separately because the
+    # seven additional arms on the migrated host received the same opening.
+    omit_sets={"clean":{INTERRUPTED,SERVER_ERROR,ADAPTIVE_TIMEOUT},
+               "common":{INTERRUPTED,SERVER_ERROR,ADAPTIVE_TIMEOUT,39}}
     totals={a:{k:sum(v[k] for v in groups[a].values()) for k in keys} for a in ORDER}
     for arm in ORDER:
         g=groups[arm]
@@ -108,6 +113,17 @@ def sensitivity(groups):
                    exclude_both_n=48,exclude_both_solved=row["solved"]-omitted["solved"],
                    exclude_both_nano=row["nano"]-omitted["nano"],
                    exclude_both_usd=usd(row["nano"]-omitted["nano"]))
+        for label,excluded in omit_sets.items():
+            keep=ids-excluded
+            row[label+"_n"]=len(keep)
+            row[label+"_exclude"]="|".join(map(str,sorted(excluded)))
+            for key in (*keys, "unpriced"):
+                row[label+"_"+key]=sum(g[i][key] for i in keep)
+            row[label+"_usd"]=usd(row[label+"_nano"])
+            check(row[label+"_unpriced"]==0,"剔除后仍有未知费用")
+            for base in ("medium","session"):
+                base_nano=sum(groups[base][i]["nano"] for i in keep)
+                row[base+"_"+label+"_saved_pct"]=round(100*(1-row[label+"_nano"]/base_nano),4)
         for base in ("medium","session"):
             b=groups[base]
             diffs=[]
@@ -139,7 +155,7 @@ def step_row(event):
     z=c.get("catalog_receipt",{})
     calls=c["evidence"]["calls"]
     ret={k:event[k] for k in ("arm","index","step","attempt","effort","previous","delta","change","expired_idle_s","committed","level0","updates","finish","status","elapsed_s")}
-    ret.update(session=c["session"],request_id=event["key"],opening_sha256=c["opening_sha256"],input_sha256=c["input_sha256"],
+    ret.update(http_status=event["http_status"],session=c["session"],request_id=event["key"],opening_sha256=c["opening_sha256"],input_sha256=c["input_sha256"],
         state_sha256=c["state_sha256"],kind=c["evidence"]["kind"],reason=c["reason"],latency_us=c["latency_us"],
         latency_scope=latency_scope(event["arm"]),
         tools=len(calls),issues="|".join(x["issue"] for x in calls),source_label=c.get("label"),model_pair=c.get("source_pair"),
@@ -240,7 +256,8 @@ def workflow(seq):
         rows.append(dict(sequence=e["sequence"]+1,index=e["index"],effort=d["effort"],reason=d["reason"],
             role=d["role"],incumbent_before=d["incumbent_before"],incumbent_after=d["incumbent"],
             tests_used_before=d["tests_used"],prior_hash=e["prior_hash"],solved=e["feedback"]["solved"],
-            usd=f'{e["feedback"]["usd"]:.9f}',patch=e["patch"],started=e["started"],finished=e["finished"]))
+            usd=f'{e["feedback"]["usd"]:.9f}',usd_basis="known_subtotal" if e["index"]==ADAPTIVE_TIMEOUT else "complete",
+            patch=e["patch"],started=e["started"],finished=e["finished"]))
     return rows
 
 def publish(final):
