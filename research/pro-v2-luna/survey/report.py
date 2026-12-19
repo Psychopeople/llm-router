@@ -158,7 +158,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
         "同题同组保持一个 prompt_cache_key，换档使用 configuration_update。不同会话使用不同键。实际缓存读 Token 不能证明物理 KV 缓存完全共享，也不能单独归因于换档。每次请求单独核验发送档位和缓存更新链。",
         "本轮只对比适配到单个执行模型的路由机制，不代表这些项目原生多模型部署下的性能。开源分类器给出的选择概率并非修复成功率。判别后端、输入压缩及档位合并均可能改变结果。",
         "历史对照取此前正式可计量的同题结果。原报告中已归档的中断开销和无回执请求不再重复计算。当前核验范围与例外见[运行手册](RUNBOOK.md)。",
-        "CodeWhale 两组的独立边界验证、正对照和公式见[节费条件核验](GATE.md)。",
+        f'从原始 logits 复算的 [Open-Jev 判别](decision_check.csv) 共 {details["decision_checks"]:,} 次。温度校准、概率、置信度及上游选择均复核，校验过程中未重新运行神经网络。CodeWhale 两组的公式与正对照见[节费条件核验](GATE.md)。',
         "[总表](summary.csv) · [配对差异](paired.csv) · [逐题结果](pairs.csv) · [逐请求记录](steps.csv) · [反馈顺序](workflow.csv) · [原生回放](replay.csv) · [双维与节费同状态复核](same_state.csv) · [机器可读的汇总](details.json)"])
     (dest/"EXPERIMENT.md").write_text("\n\n".join(lines)+"\n",encoding="utf8")
 

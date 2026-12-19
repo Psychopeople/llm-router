@@ -10,7 +10,7 @@ import numpy as np
 from audit_tests import check
 import compare
 from dynamic import audit as historical
-from . import audit, crosscheck, native_paths, direct_input
+from . import audit, crosscheck, native_paths, direct_input, decision_check
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 HERE=audit.HERE
@@ -203,6 +203,10 @@ def publish(final):
     compare_rows=paired(groups)
     seq=workflow(data[0]["adaptive"])
     outcomes={a:behavior(a,order) for a in ARMS}
+    verification=audit.CACHE/"decision-check.json"
+    proof=json.loads(verification.read_bytes()) if verification.exists() else []
+    decisions=decision_check.validate(proof,order,final)
+    if decisions:table(dest/"decision_check.csv",sorted(decisions,key=lambda r:(r["arm"],r["index"],r["request_id"])))
     direct_ids={e["key"] for e in order if e["arm"]=="classifier" and "judge" in e["choice"]}
     measured=[]
     for n in WORKERS:
@@ -240,7 +244,7 @@ def publish(final):
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
     details=dict(final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
-                 turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,
+                 turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
                  total_nano=sum(r["nano"] for r in summary[len(HISTORY):]),
                  task_count=sum(r["n"] for r in summary[len(HISTORY):]))
