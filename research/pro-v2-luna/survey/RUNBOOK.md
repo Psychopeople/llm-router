@@ -10,7 +10,7 @@ PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命�
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_lite_trace survey.test_restore_edits survey.test_stage_replay
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_lite_trace survey.test_restore_edits survey.test_stage_replay survey.test_order_replay
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -18,6 +18,7 @@ python -B -m survey.direct_input
 python -B -m survey.decision_check 1
 python -B -m survey.lite_trace
 python -B -m survey.stage_replay
+python -B -m survey.order_replay
 python -B -m survey.metrics --final
 python -B -m survey.report --final
 ~~~
@@ -89,6 +90,7 @@ python -B -m survey.direct_input
 python -B -m survey.decision_check 1
 python -B -m survey.lite_trace
 python -B -m survey.stage_replay
+python -B -m survey.order_replay
 python -B -m survey.report --final
 ~~~
 
