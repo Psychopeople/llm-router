@@ -10,7 +10,7 @@ PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命�
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -33,6 +33,8 @@ python -B -m survey.report --final
 [审计模块](audit.py) 将每条正式决策与原生模型的尝试记录、网关日志、线上发送记录和原始用量逐条连接。按会话复原已提交的档位、配置更新顺序和缓存键。格式错误不会消耗新的路由机会。输出截断等未完成响应计费，已提交历史保持上次完整状态。对照官方测试清单、首判日志、补丁哈希和 reward。独立分类费用不计入执行器自己的 `estimated_nano`，会完整加回实验总额。未传 `--final` 时只核对不同主机快照中都已可见的完整记录，不能据此确认全套完成。
 
 [回放模块](replay.py) 在原始节点依次读取 `traj.json` 每个请求之前的可见前缀，包括官方以用户角色保留的 FormatError。重跑原生决策逻辑，替换所有在线判别器传输，复用当次已经保存的 Open-Jev 输出，不重复计费。清单后端只保留分类结果和文本哈希，因此可以复建输入、验证已解码标签及回执，不能用哈希还原原始生成文本。Open-Jev 的 logits、温度、概率和选择分别复核。自适应策略从空历史用上游 JS 再算全部 50 次选择，且后一个请求必须晚于前一次反馈。
+
+[Switchyard 原始输入](direct_input.py) 的 `direct(messages, choose)` 将上游结构化输入和整道问题原封不动交给 `choose(state, questions)`。回调应返回包含 `answers.route.choice` 的答复。9 个合成前缀已在 1 号机调用原生 libsy 并在 3 号机通过 Open-Jev 的 compile_request 和 format_response，使用模拟分数，不代表判别准确率。执行 `python -B -m survey.direct_input` 读取已完成的真实前缀，验证当时的摘要和问题哈希，返回长度、哈希和省略条数。判别输出只用于关闭离线 Rust 通道。受限于实验服务的 12,000 字符 JSON 状态和小于 20,000 字节请求体，当前正式组继续使用统一摘要。界限属于本研究的服务配置。
 
 ## 2 · 上游构建
 

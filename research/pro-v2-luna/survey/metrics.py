@@ -10,7 +10,7 @@ import numpy as np
 from audit_tests import check
 import compare
 from dynamic import audit as historical
-from . import audit, crosscheck, native_paths
+from . import audit, crosscheck, native_paths, direct_input
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 HERE=audit.HERE
@@ -203,6 +203,16 @@ def publish(final):
     compare_rows=paired(groups)
     seq=workflow(data[0]["adaptive"])
     outcomes={a:behavior(a,order) for a in ARMS}
+    direct_ids={e["key"] for e in order if e["arm"]=="classifier" and "judge" in e["choice"]}
+    measured=[]
+    for n in WORKERS:
+        source=audit.CACHE/f"direct-{n}.json"
+        if source.exists():
+            measured.extend(r for r in json.loads(source.read_bytes()) if r["request_id"] in direct_ids)
+    covered={r["request_id"] for r in measured}
+    direct_stats=direct_input.stats(measured,[e for e in order if e["key"] in covered])
+    direct_stats["unmeasured"]=len(direct_ids-covered)
+    if measured:table(dest/"direct_inputs.csv",sorted(measured,key=lambda x:(x["index"],x["step"],x["attempt"])))
     turns=native_paths.turns(order)
     if turns:table(dest/"turns.csv",turns)
     pool=native_paths.pool(order,cases)
@@ -230,7 +240,7 @@ def publish(final):
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
     details=dict(final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
-                 turn_stats=turn_stats,pool_stats=pool_stats,
+                 turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
                  total_nano=sum(r["nano"] for r in summary[len(HISTORY):]),
                  task_count=sum(r["n"] for r in summary[len(HISTORY):]))
