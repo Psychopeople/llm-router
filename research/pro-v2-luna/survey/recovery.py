@@ -1,9 +1,10 @@
 """Check the recovered generation and charges without specifying any test verdict."""
 from collections import Counter
+from hashlib import sha256
 from datetime import datetime
 from .replay import digest
 from audit_tests import check
-from . import restore_edits as server_error
+from . import restore_edits as server_error, readonly_timeout as timeout
 from .restore_diff import FILES, INDEX, ARM
 
 # Evidence pinned before those patches were graded. Never accept a replacement sample.
@@ -46,18 +47,34 @@ def expiration(arm,i,step,attempt,previous,q,w,committed,baseline,history):
 FAILED_PAIR="9dc1b66fc57eb6d20bfed1667b5f57484abef7d76a2c386c63b67659567befae"
 
 
+# Only the two observed interruptions have missing usage. Bind the HTTP code,
+# task, IDs and exact unmodified wire/receipt/attempt/decision in both cases.
+ERRORS = {server_error.FAILED: (server_error, 500, FAILED_PAIR),
+          timeout.FAILED: (timeout, 504, timeout.FAILED_PAIR)}
+
+
 def missing(arm,i,q,w,a,c):
-    check((arm,i)==(server_error.ARM,server_error.INDEX) and
-          q["calibration_id"]==server_error.FAILED and a["http_status"]==q["http_status_code"]==500 and
+    source,status,expected=ERRORS[q["calibration_id"]]
+    check((arm,i)==(source.ARM,source.INDEX) and
+          q["calibration_id"]==source.FAILED and a["http_status"]==q["http_status_code"]==status and
           a["outcome"]=="error" and "usage" not in a and "estimate" not in a and
           q.get("estimated_cost_usd") is None and q.get("prompt_tokens") is None and
-          digest([q,w,a,c])==FAILED_PAIR,f"{arm} #{i} {q['calibration_id']} 未计价请求")
+          digest([q,w,a,c])==expected,f"{arm} #{i} {q['calibration_id']} 未计价请求")
     return Counter(calls=1,unpriced=1)
 
 
 def verify(arm,i,record):
     row=record["row"]
     ctx=f"{arm} #{i} 恢复证据"
+    if (arm,i)==(timeout.ARM,timeout.INDEX):
+        check(record.get("export_hashes")=={**timeout.ORIGINAL,"export-proof.json":sha256(timeout.PROOF).hexdigest()}
+              and row["sha256"]==timeout.PATCH and row["patch_bytes"]==0 and row["seconds"]==73.96
+              and row.get("seconds_source")=="last_tool_minus_first_response_plus_first_and_failed_elapsed"
+              and row.get("export_recovery")=="read_only" and row["status"]=="Timeout"
+              and row.get("unpriced")==[timeout.FAILED] and len(row["ids"])==5 and row["ids"][-1]==timeout.FAILED
+              and row["session"]==timeout.SESSION and row["estimated_nano"]==timeout.MAIN_NANO,
+              ctx+" 超时请求、只读轨迹或补丁")
+        return
     if (arm,i)==(server_error.ARM,server_error.INDEX):
         check(record.get("export_hashes")=={**server_error.ORIGINAL,"export-proof.json":server_error.PROOF} and
               row["sha256"]==server_error.PATCH and row["patch_bytes"]==18127 and row["seconds"]==669.26 and

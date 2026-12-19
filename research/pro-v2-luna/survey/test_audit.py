@@ -122,6 +122,27 @@ class ReceiptTest(unittest.TestCase):
         copy[3]["row"]["unpriced"]=[]
         self.reject(copy)
 
+    def test_adaptive_timeout_is_not_a_free_or_repeated_request(self):
+        from . import metrics, recovery
+        original=self.fixture("adaptive",32)
+        cnt,events=audit.episode(*deepcopy(original))
+        self.assertEqual((cnt["unpriced"],cnt["nano"],cnt["main_calls"],cnt["router_calls"]),
+                         (1,765515,5,0))
+        last=events[-1]
+        self.assertEqual((last["http_status"],last["key"]),(504,recovery.timeout.FAILED))
+        self.assertIsNone(metrics.step_row(last)["usd"])
+        for where,field,value in [(7,"status_code",500),(7,"estimated_cost_usd",0.0),
+                                  (6,"wire_effort","medium"),(7,"completion_tokens",0)]:
+            copy=deepcopy(original)
+            copy[where][last["key"]][field]=value
+            self.reject(copy)
+        copy=deepcopy(original)
+        copy[3]["choices"][-1]["latency_us"]+=1
+        self.reject(copy)
+        copy=deepcopy(original)
+        copy[3]["row"]["unpriced"]=[]
+        self.reject(copy)
+
     def test_fees_changed_together(self):
         args=self.fixture("stage")
         row=args[3]["row"]

@@ -152,7 +152,8 @@ def episode(arm,i,task,v,required,pin,wires,receipts,scores):
         level=c["effort"]
         e=c["evidence"]
         kind="retry" if attempt>1 else "opening" if not prior else "tools"
-        failed=key==recovery.server_error.FAILED
+        failed=key in recovery.ERRORS
+        http_status=recovery.ERRORS[key][1] if failed else 200
         if failed:
             check(key==row["ids"][-1] and a["outcome"]=="error" and row.get("unpriced")==[key],ctx+" 终止位置")
         else:
@@ -168,7 +169,7 @@ def episode(arm,i,task,v,required,pin,wires,receipts,scores):
         if arm=="alias":check(c["alias"]=="luna-"+level and SHA.fullmatch(c["source_hash"]),ctx+" 别名")
         if arm in ("mom","table","task") and (kind=="opening" or arm=="task" and kind=="tools"):
             check(c["vela_input"]==opening,ctx+" Vela")
-        w,q=paid(key,sess,level,step,attempt,wires,receipts,ctx,500 if failed else 200)
+        w,q=paid(key,sess,level,step,attempt,wires,receipts,ctx,http_status)
         finish="http_error" if failed else a["finish"]
         check(failed or finish in ("stop","tool_calls","length","content_filter"),ctx+" 结束标记")
         complete=not failed and finish not in ("length","content_filter")
@@ -198,7 +199,7 @@ def episode(arm,i,task,v,required,pin,wires,receipts,scores):
             "latency_us":c["latency_us"],"tool_calls":len(e["calls"]),"multi":int(len(e["calls"])>1),
             "incomplete":int(not failed and not complete)})
         events.append(dict(arm=arm,index=i,key=key,step=step,attempt=attempt,effort=level,previous=prior,committed=committed,
-            change=int(changed),expired_idle_s=expired,finish=finish,status=a["outcome"],delta=delta,level0=w["baseline_effort"],
+            change=int(changed),expired_idle_s=expired,http_status=http_status,finish=finish,status=a["outcome"],delta=delta,level0=w["baseline_effort"],
             updates=len(updates),choice=c,main=main,extra=extra,judge=j,elapsed_s=a["elapsed_s"]))
         prior=level
         previous=main
@@ -210,7 +211,8 @@ def episode(arm,i,task,v,required,pin,wires,receipts,scores):
         else:attempt+=1
     check(total["main_nano"]==row["estimated_nano"] and total["main_nano"]+total["router_nano"]==total["nano"],name+" 费用")
     if total["unpriced"]:
-        check(total["router_nano"]==recovery.server_error.ROUTER_NANO and total["router_calls"]==30,name+" 中断分类费")
+        expected=(recovery.server_error.ROUTER_NANO,30) if arm=="catalog" else (0,0)
+        check(total["unpriced"]==1 and (total["router_nano"],total["router_calls"])==expected,name+" 中断分类费")
     total["changed"]=int(bool(total["up"] or total["down"]))
     return total,events
 
@@ -293,7 +295,8 @@ def audit(data,final=False):
     if final:
         check(all(len(g)==50 for g in groups.values()),"缺少官方判分")
         recovery.archive(data,evidence)
-        check(sum(e["main"]["unpriced"] for e in events)==1,"未计价请求数量不符")
+        check(Counter(e["key"] for e in events if e["main"]["unpriced"])==Counter(recovery.ERRORS.keys()),
+              "未计价请求 ID 或数量不符")
         check(sum(e["expired_idle_s"] is not None for e in events)==1,"会话过期次数与记录不符")
         check(not receipts and not wires and not scores,
               f"未关联请求 {list(receipts)[:2]} {list(wires)[:2]} {list(scores)[:2]}")
