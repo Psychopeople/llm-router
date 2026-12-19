@@ -48,9 +48,16 @@ def run_remote():
             previous={}
             try:
                 positions=[j for j,m in enumerate(msgs) if m.get("extra",{}).get("calibration_id")]
+                if attempts[-1]["outcome"]=="error":
+                    # The provider returned no assistant message. Rebuild the
+                    # final decision from the prefix before the exit record.
+                    if msgs[-1]["role"]!="exit" or row["unpriced"]!=[attempts[-1]["calibration_id"]]:
+                        raise ValueError("unbound final error")
+                    positions.append(len(msgs)-1)
                 for chosen,a,j in zip(choices,attempts,positions,strict=True):
                     key=chosen["calibration_id"]
-                    if not (key==a["calibration_id"]==msgs[j]["extra"]["calibration_id"]):
+                    observed=(row["unpriced"][0] if msgs[j]["role"]=="exit" else msgs[j]["extra"]["calibration_id"])
+                    if not (key==a["calibration_id"]==observed):
                         raise ValueError((arm,row["index"],key,"position"))
                     new=router.decide(msgs[:j],previous,key)
                     omit={"step","attempt","outcome","policy","session","calibration_id","latency_us"}

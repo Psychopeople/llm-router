@@ -52,12 +52,21 @@ async function run(){
    }
    await page.evaluate(()=>document.querySelector("#cases").scrollIntoView());
    await page.screenshot({path:path.join(home,"case-"+width+".png")});
+   for(const [a,i,n,term] of [["catalog",17,30,"HTTP 500"],["classifier",18,13,"网关会话过期"]]){
+    const spot=page.locator('#grid .spot[data-case="'+i+'"][data-method="'+a+'"]');
+    if(!final&&(!await spot.count()||await spot.isDisabled()))continue;
+    await spot.click();
+    const calls=page.locator('.turn[data-method="'+a+'"]');
+    assert.equal(await calls.count(),n);
+    await calls.last().click();
+    assert((await page.locator("#inspect").innerText()).includes(term));
+   }
    await page.locator("#robust summary").click();
    assert((await page.locator("#impact").innerText()).length>0);
    await checkWidth();
    if(final){
     assert.equal(await page.locator("#omit tr").count(),17);
-    assert(await page.locator("#omit tr").evaluateAll(rows=>rows.every(r=>r.children[1].innerText.endsWith("/49"))));
+    assert(await page.locator("#omit tr").evaluateAll(rows=>rows.every(r=>r.children[1].innerText.endsWith("/49")&&r.children[3].innerText.endsWith("/48"))));
     assert.equal(await page.locator("#timeline button").count(),50);
     assert.equal(await page.locator("#grid .spot:disabled").count(),0);
     const paths=await page.locator("a[href]").evaluateAll(xs=>xs.map(x=>x.getAttribute("href")).filter(h=>!h.startsWith("#")&&!h.startsWith("https:")));

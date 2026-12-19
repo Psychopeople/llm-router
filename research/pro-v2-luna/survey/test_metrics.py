@@ -17,6 +17,8 @@ class ComparisonTests(unittest.TestCase):
         x=next(r for r in rows if r["arm"]=="catalog")
         self.assertEqual((x["n"],x["solved"],x["nano"],x["output"]),(49,49,49000,147))
         self.assertEqual((x["medium_diff"],x["medium_saved_pct"]),(0,50))
+        self.assertEqual((x["exclude_both_solved"],x["exclude_both_nano"],x["session_exclude_both_saved_pct"]),
+                         (48,48000,50))
         self.assertEqual((x["medium_min_diff"],x["medium_max_diff"]),(-1,0))
         self.assertEqual(x["session_count_at_least_as_many_and_cheaper"],1)
         self.assertEqual(g["catalog"][18]["nano"],25000)

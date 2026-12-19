@@ -3,6 +3,7 @@ from collections import Counter
 from datetime import datetime
 from .replay import digest
 from audit_tests import check
+from . import restore_edits as server_error
 from .restore_diff import FILES, INDEX, ARM
 
 # Evidence pinned before those patches were graded. Never accept a replacement sample.
@@ -42,9 +43,31 @@ def expiration(arm,i,step,attempt,previous,q,w,committed,baseline,history):
     return round(idle,3)
 
 
+FAILED_PAIR="9dc1b66fc57eb6d20bfed1667b5f57484abef7d76a2c386c63b67659567befae"
+
+
+def missing(arm,i,q,w,a,c):
+    check((arm,i)==(server_error.ARM,server_error.INDEX) and
+          q["calibration_id"]==server_error.FAILED and a["http_status"]==q["http_status_code"]==500 and
+          a["outcome"]=="error" and "usage" not in a and "estimate" not in a and
+          q.get("estimated_cost_usd") is None and q.get("prompt_tokens") is None and
+          digest([q,w,a,c])==FAILED_PAIR,f"{arm} #{i} {q['calibration_id']} 未计价请求")
+    return Counter(calls=1,unpriced=1)
+
+
 def verify(arm,i,record):
     row=record["row"]
     ctx=f"{arm} #{i} 恢复证据"
+    if (arm,i)==(server_error.ARM,server_error.INDEX):
+        check(record.get("export_hashes")=={**server_error.ORIGINAL,"export-proof.json":server_error.PROOF} and
+              row["sha256"]==server_error.PATCH and row["patch_bytes"]==18127 and row["seconds"]==669.26 and
+              row.get("seconds_source")=="last_tool_minus_first_response_plus_first_and_failed_elapsed" and
+              row.get("export_recovery")=="recorded_writes" and row["status"]=="InternalServerError" and
+              row.get("unpriced")==[server_error.FAILED] and len(row["ids"])==30 and
+              row["ids"][-1]==server_error.FAILED and row["estimated_nano"]==server_error.MAIN_NANO,
+              ctx+" 中断请求、轨迹或补丁")
+        return
+    check("unpriced" not in row,ctx+" 未知的缺失用量")
     if (arm,i)!=(ARM,INDEX):
         check(not set(row).intersection({"export_recovery","seconds_source"}) and
               "export_hashes" not in record,ctx+" 意外的导出替换")

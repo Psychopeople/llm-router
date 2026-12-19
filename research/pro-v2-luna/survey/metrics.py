@@ -14,12 +14,13 @@ from . import audit, crosscheck, native_paths, direct_input, decision_check, lit
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
+from .restore_edits import INDEX as SERVER_ERROR
 
 HERE=audit.HERE
 ROOT=HERE.parent
 HISTORY=("none","low","medium","high","ladder","session")
 ORDER=HISTORY+ARMS
-COUNTS="calls main_calls router_calls judge_calls prompt hit write long output reasoning missing nano main_nano router_nano".split()
+COUNTS="calls unpriced main_calls router_calls judge_calls prompt hit write long output reasoning missing nano main_nano router_nano".split()
 MOVES="low medium high up down changed retry".split()
 DYNAMIC="wire_changes tool_calls multi incomplete latency_us jev_tokens logical compute_us queue_us".split()
 BILL="prompt hit write long output reasoning missing nano".split()
@@ -101,7 +102,11 @@ def sensitivity(groups):
         row=dict(arm=arm,excluded_index=INTERRUPTED,n=49,
                  excluded_solved=omit["solved"],excluded_nano=omit["nano"],
                  **{k:int(value-omit[k]) for k,value in totals[arm].items()})
-        row.update(usd=usd(row["nano"]),rate=round(100*row["solved"]/49,4))
+        omitted=g[SERVER_ERROR]
+        row.update(usd=usd(row["nano"]),rate=round(100*row["solved"]/49,4),
+                   exclude_both_n=48,exclude_both_solved=row["solved"]-omitted["solved"],
+                   exclude_both_nano=row["nano"]-omitted["nano"],
+                   exclude_both_usd=usd(row["nano"]-omitted["nano"]))
         for base in ("medium","session"):
             b=groups[base]
             diffs=[]
@@ -109,7 +114,9 @@ def sensitivity(groups):
             for i in range(50):
                 diffs.append(totals[arm]["solved"]-g[i]["solved"]-totals[base]["solved"]+b[i]["solved"])
                 savings.append(100*(1-(totals[arm]["nano"]-g[i]["nano"])/(totals[base]["nano"]-b[i]["nano"])))
-            row.update({base+"_diff":diffs[INTERRUPTED],base+"_saved_pct":round(savings[INTERRUPTED],4),
+            reduced=totals[base]["nano"]-b[INTERRUPTED]["nano"]-b[SERVER_ERROR]["nano"]
+            row.update({base+"_exclude_both_saved_pct":round(100*(1-row["exclude_both_nano"]/reduced),4),
+                        base+"_diff":diffs[INTERRUPTED],base+"_saved_pct":round(savings[INTERRUPTED],4),
                         base+"_min_diff":min(diffs),base+"_max_diff":max(diffs),
                         base+"_min_saved_pct":round(min(savings),4),base+"_max_saved_pct":round(max(savings),4),
                         base+"_count_at_least_as_many_and_cheaper":sum(p>=0 and c>0 for p,c in zip(diffs,savings))})
@@ -138,7 +145,11 @@ def step_row(event):
         routing_finish=z.get("finish"))
     for group,prefix in (("main",""),("extra","router_")):
         ret.update({prefix+k:event[group][k] for k in BILL})
-    ret.update(usd=usd(event["main"]["nano"]+event["extra"]["nano"]))
+    known=usd(event["main"]["nano"]+event["extra"]["nano"])
+    unpriced=event["main"]["unpriced"]
+    if unpriced:
+        for k in BILL:ret[k]=None
+    ret.update(usd=None if unpriced else known,unpriced=unpriced,known_usd=known)
     return ret
 
 def summaries(groups,events,evidence,cases):
@@ -203,7 +214,7 @@ def behavior(arm,events):
     # Only warm follow-up tool turns are relevant to the switch comparison.
     # Cache hit rates are descriptive. Prompt length, role and task are not controlled here.
     for switch,key in ((0,"stay"),(1,"switch"),(2,"expired")):
-        xs=[e for e in raw if e["choice"]["evidence"]["kind"]=="tools"
+        xs=[e for e in raw if e["choice"]["evidence"]["kind"]=="tools" and e["status"]!="error"
             and (2 if e["expired_idle_s"] is not None else e["change"])==switch]
         hit=sum(e["main"]["hit"] for e in xs)
         p=sum(e["main"]["prompt"] for e in xs)
@@ -273,7 +284,8 @@ def publish(final):
         table(dest/"sensitivity.csv",robust)
         check(len(summary)==17 and len(pairs)==850 and len(seq)==50 and len(compare_rows)==45,"缺少实验组")
         check(len(steps)==sum(r["main_calls"] for r in summary[6:]),"请求数不匹配")
-        check(sum(s["nano"]+s["router_nano"] for s in steps)==sum(r["nano"] for r in summary[6:]),"账目不匹配")
+        check(sum(s["unpriced"] for s in steps)==sum(r["unpriced"] for r in summary[6:]) and
+              sum((s["nano"] or 0)+s["router_nano"] for s in steps)==sum(r["nano"] for r in summary[6:]),"账目不匹配")
         proofs=[]
         for n in WORKERS:
             rep=json.loads((audit.CACHE/f"replay-{n}.json").read_bytes())
@@ -292,6 +304,7 @@ def publish(final):
     details=dict(final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
                  lite_transport=lite,sensitivity=robust,turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
+                 unpriced=sum(r["unpriced"] for r in summary[len(HISTORY):]),
                  total_nano=sum(r["nano"] for r in summary[len(HISTORY):]),
                  task_count=sum(r["n"] for r in summary[len(HISTORY):]))
     (dest/"details.json").write_text(json.dumps(details,ensure_ascii=False,indent=2,sort_keys=True)+"\n",encoding="utf8")

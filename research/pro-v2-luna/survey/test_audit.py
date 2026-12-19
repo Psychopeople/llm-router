@@ -99,6 +99,29 @@ class ReceiptTest(unittest.TestCase):
             copy[where][events[n]["key"]][k]=x
             self.reject(copy)
 
+    def test_unknown_usage_is_neither_free_nor_a_second_decision(self):
+        from . import metrics
+        original=self.fixture("catalog",17)
+        cnt,events=audit.episode(*deepcopy(original))
+        self.assertEqual((cnt["unpriced"],cnt["nano"],cnt["main_calls"],cnt["router_calls"]),
+                         (1,33171985,30,30))
+        last=events[-1]
+        row=metrics.step_row(last)
+        self.assertTrue(all(row[k] is None for k in ["usd","nano","prompt","hit","output","reasoning"]))
+        self.assertEqual(row["known_usd"],metrics.usd(row["router_nano"]))
+        self.assertEqual((row["status"],row["finish"]),("error","http_error"))
+        for where,field,value in [(7,"status_code",200),(7,"estimated_cost_usd",0.0),
+                                  (6,"wire_effort","low"),(7,"completion_tokens",0)]:
+            copy=deepcopy(original)
+            copy[where][last["key"]][field]=value
+            self.reject(copy)
+        copy=deepcopy(original)
+        del copy[7][last["choice"]["catalog_receipt"]["id"]]
+        self.reject(copy)
+        copy=deepcopy(original)
+        copy[3]["row"]["unpriced"]=[]
+        self.reject(copy)
+
     def test_fees_changed_together(self):
         args=self.fixture("stage")
         row=args[3]["row"]

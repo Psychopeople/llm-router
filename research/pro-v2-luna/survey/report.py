@@ -56,6 +56,8 @@ def outcome(arm,row,b,vs,seq):
         s+=f' 有 {b["expired"]["calls"]} 次长时间中断后的请求保留了缓存键，网关会话已过期。费用计入本组，热会话统计单列。'
     if b["agent_status"].get("TimeExceeded"):
         s+=f' 有 {b["agent_status"]["TimeExceeded"]} 题执行超时，仍按官方测试对工作区补丁判分。'
+    if row["unpriced"]:
+        s+=f' 有 {row["unpriced"]} 次请求未返回用量，费用仅为可计量部分。'
     active=[lv for lv in LEVELS if row[lv]]
     if len(active)==1:
         s+=f'所有主请求均走 {active[0].title()}，本次没有产生档位差异。'
@@ -119,12 +121,19 @@ def sensitivity_note(details,groups):
               f'完整 50 题有 {len(original)} 个，移除第 19 题后有 {len(restricted)} 个。')
         note+=("变化涉及"+"、".join(NAMES[a] for a in changes)+"。" if changes else "符合条件的组没有变化。")
         notes.append(note)
+    clean={r["arm"]:dict(solved=r["exclude_both_solved"],nano=r["exclude_both_nano"]) for r in rows}
+    for base in ("medium","session"):
+        before=[a for a in ARMS if qualify(groups[a],groups[base])]
+        after=[a for a in ARMS if qualify(clean[a],clean[base])]
+        names_changed="、".join(NAMES[a] for a in ARMS if (a in before)!=(a in after))
+        notes.append(f"同时去掉第 18、19 题，余下 48 题中相对{NAMES[base]}达标的有 {len(after)} 组。"+
+                     (f"与完整结果的差异涉及{names_changed}。" if names_changed else "达标名单与完整结果一致。"))
     return "".join(notes)
 
 def markdown(dest,details,groups,vs,info,top,seq):
     summary=list(groups.values())
     new=[groups[k] for k in ARMS]
-    paid=sum(r["calls"] for r in new)
+    paid=sum(r["calls"]-r["unpriced"] for r in new)
     total=details["total_nano"]/1e9
     amount=sum(r["router_nano"] for r in new)/1e9
     with (HERE/"pilot.csv").open(encoding="utf8") as f:pilot=sum(float(z["cost_usd"]) for z in csv.DictReader(f))
@@ -135,13 +144,13 @@ def markdown(dest,details,groups,vs,info,top,seq):
            "## 本轮观察",f'**{top["title"]}。** '+top["text"],top["economy"],
            "每组只跑一轮。先看新增解出和漏解的题数，再看费用。别名组是复跑对照。只用一个档位的组相当于再次采样该档，数据差异不能直接归因于切换策略。",
            "## 同题结果",
-           "前六行为历史对照，后十一行为本次新跑。美元费用覆盖成功和未通过任务的全部可计量请求，含清单分类。每解决一题费用为整组总额除以解决数。",
+           "前六行为历史对照，后十一行为本次新跑。美元费用覆盖成功和未通过任务的全部可计量请求，含清单分类。每解决一题费用为整组可计量总额除以解决数。第 18 题清单组最后一个主请求返回 HTTP 500，用量及费用未知。该组和本轮总额按可核对部分统计。",
            note_table(["方法","通过","通过率","总费用","每题","每解决一题","主请求","独立分类 API","本地 Jev","题内换档数"],
             [[NAMES[r["arm"]],f'{r["solved"]}/{r["n"]}',f'{r["rate"]:.0f}%',cash(r),f'${float(r["per_case"]):.6f}',
               f'${float(r["per_solved"]):.6f}' if r["per_solved"] else "—",r["main_calls"],r["router_calls"],r["judge_calls"],
               r["up"]+r["down"]] for r in summary]),
            "## 费用和 Token",
-           f'正式新增 550 份判分，{paid:,} 次有用量的 API 请求，主模型 ${total-amount:.9f}，独立分类 ${amount:.9f}，合计 ${total:.9f}。[接入试跑](pilot.csv) 另有 4 份、55 次调用，共 ${pilot:.9f}，不计入对照。',
+           f'正式新增 550 份判分，{paid:,} 次 API 请求有用量，{details["unpriced"]} 次用量未知。按已知回执，主模型 ${total-amount:.9f}，独立分类 ${amount:.9f}，合计 ${total:.9f}。[接入试跑](pilot.csv) 另有 4 份、55 次调用，共 ${pilot:.9f}，不计入对照。',
            "推理 Token 已包含在输出中。缓存读写属于输入。每百万 Token 按普通输入 $0.10、缓存读 $0.01、短写 $0.125、长写 $0.25、输出 $0.50 复算。CPU 成本未折成 API 费用，Vela 开局信号复用上次结果。",
            note_table(["方法","输入","缓存读","缓存写","读占比","输出","其中推理","执行费用","分类费用"],
                [[NAMES[r["arm"]],f'{r["prompt"]:,}',f'{r["hit"]:,}',f'{r["write"]:,}',f'{r["hit_pct"]:.1f}%',
@@ -174,13 +183,18 @@ def markdown(dest,details,groups,vs,info,top,seq):
              v["different_steps"],v["different_cases"]] for a,v in details["turn_stats"].items()]),
         "另用 gh-aw 上游 Go 路由表只提供 Luna 三档，按每一条原始开局重新选档，仅比决策。历史固定 High 的 50 个首轮输入也单独核对。不同候选池的回放没有额外判分。",
         "[CodeWhale 逐题额外调用](turns.csv) · [gh-aw 两种候选池](offers.csv) · [vLLM 信号对照](VLLM.md) · [Switchyard 前缀](stage_native/prefix_check.md) · [结构化请求长度](direct_inputs.csv) · [CodeWhale 清单边界](cw_native/CATALOG.md) · [LiteLLM 传输](LITELLM.md) · [逐请求本机复核](lite_transport.csv)",
-        "## 第 19 题中断的影响",
+        "## 两道中断任务的影响",
+        "第 18 题的清单组第 30 次主请求返回 HTTP 500。保留这次中断及全部已知费用。工作区根据原写入命令恢复并核对 9 项证据，未重新请求模型。没有原始完整补丁可逐字节对照，单列去掉该题和第 19 题的结果。",
         "4 号机出现内存等待并长时间失联。两次判分在产生结果前超时，恢复后沿用原补丁判分。另有两组生成超时，保留原轨迹，其中直接分类组从完整工具输出恢复补丁并在两个干净容器中逐字节核对。恢复未重新请求模型。见[处置和证据](INCIDENT.md)。",
         sensitivity_note(details,groups),
         "以下 17 组同时移除同一题。末两列将 50 题逐一各去掉一题，统计有几次能在余下 49 题里至少达到对照的通过数且 API 总费用更低。这是对单题影响的检查，不能视作 50 轮独立实验。在线自适应组仍沿用实际反馈序列。",
         note_table(["方法","通过","费用","相对 Medium 节省","相对 Session 节省","逐一去题达标 · Medium","逐一去题达标 · Session"],
             [[NAMES[r["arm"]],f'{r["solved"]}/49',cash(r),f'{r["medium_saved_pct"]:+.1f}%',f'{r["session_saved_pct"]:+.1f}%',
               f'{r["medium_count_at_least_as_many_and_cheaper"]}/50',f'{r["session_count_at_least_as_many_and_cheaper"]}/50'] for r in details["sensitivity"]]),
+        "同时移除第 18、19 题后，各组在剩余 48 题的结果如下。",
+        note_table(["方法","通过","费用","相对 Medium 节省","相对 Session 节省"],
+            [[NAMES[r["arm"]],f'{r["exclude_both_solved"]}/48',f'${r["exclude_both_nano"]/1e9:.6f}',
+              f'{r["medium_exclude_both_saved_pct"]:+.1f}%',f'{r["session_exclude_both_saved_pct"]:+.1f}%'] for r in details["sensitivity"]]),
         "[下载单题影响和费用区间](sensitivity.csv)",
         "## 复现与限制",
         "使用同一份 SWE-bench Pro V2 非 Hard 50 题。沿用 mini-SWE-agent 2.4.6、P2、固定镜像摘要、官方提交和判分。主执行每题 2940 秒，cost_limit 3.0，step_limit 0，每次输出上限 16,384 Token，官方判分上限 3000 秒。隐藏测试只参加判分。不同组分别生成，不复用对方的补丁和 API 回答。",
@@ -235,9 +249,10 @@ def build(final=False):
     traces={}
     with (dest/"steps.csv").open(encoding="utf8",newline="") as f:
         for row in csv.DictReader(f):
+            def amount(k):return int(row[k]) if row[k] else None
             traces.setdefault(row["arm"],{}).setdefault(row["index"],[]).append(
-                [int(row["step"]),int(row["attempt"]),row["effort"],row["reason"],int(row["nano"])+int(row["router_nano"]),
-                 int(row["prompt"]),int(row["hit"]),int(row["output"]),int(row["reasoning"]),int(row["tools"]),int(row["latency_us"]),float(row["expired_idle_s"]) if row["expired_idle_s"] else None])
+                [int(row["step"]),int(row["attempt"]),row["effort"],row["reason"],None if int(row["unpriced"]) else int(row["nano"])+int(row["router_nano"]),
+                 amount("prompt"),amount("hit"),amount("output"),amount("reasoning"),int(row["tools"]),int(row["latency_us"]),float(row["expired_idle_s"]) if row["expired_idle_s"] else None,int(row["router_nano"])])
     case_names=json.loads((HERE.parent/"cases.json").read_bytes())
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
               impact=sensitivity_note(details,groups),
