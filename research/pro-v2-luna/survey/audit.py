@@ -10,7 +10,7 @@ import sys
 
 from audit_tests import check, required_counts, unique
 from dynamic.audit import bill, unique_id
-from . import allocation, gh_native, recovery
+from . import allocation, gh_native, recovery, vela_extra
 from .plan import ARMS, WORKERS, LEVELS, JEV, RUN
 from .replay import digest
 
@@ -29,12 +29,33 @@ def load():
     return [json.loads(gzip.decompress((CACHE/f"{i}.json.gz").read_bytes()),object_pairs_hook=unique)
             for i in range(5)]
 
+def verify_preflight(data,final):
+    """An input-cache miss ended before the first request, with no new agent action."""
+    x=vela_extra
+    check(not any("preflight39" in d for d in data[1:]),"39 号输入记录不在控制节点")
+    if "preflight39" not in data[0]:
+        check(not final or 39 not in data[0]["queue"],"缺失 39 号迁移前置记录")
+        return
+    doc=data[0]["preflight39"]
+    attempt=dict(calibration_id=x.ID,session=x.SESSION,step=1,attempt=1,outcome="error",error_class="ValueError",
+                 http_status=None,elapsed_s=0.0009)
+    check(39 in data[0]["queue"] and data[0]["hashes"].get("vela_extra.py")==
+          "7ca567379935c43c3a98cb682b8c351b4165359f67c86553bea0f108e82788a2" and
+          doc==dict(files=x.FILES,log=x.LOG,attempt=attempt,opening=x.AFTER,feature=x.ROW),
+          "39 号输入补充凭据不符")
+    x.feature()
+    check(x.ID not in data[3]["scores"] and all(v[k]!=x.ID for name,k in
+          (("wire","id"),("routing","calibration_id"),("redeliveries","id")) for v in data[0][name]),
+          "39 号未发送尝试出现上游回执")
+
+
 def verify_deployment(data,final):
     files=PINS["files"]
     check(PINS["run"]==RUN and len(data)==5 and data[3]["pins"]==PINS["jev"],"部署或 Open-Jev 版本")
     for f in (PRO/"cases.json",PRO/"pins.json",VELA):
         check(sha256(f.read_bytes()).hexdigest()==files[f.name],f"{f.name} 已变化")
     queues=allocation.placement(data,final)
+    verify_preflight(data,final)
     for node,s in enumerate(data):
         check(not node or not s["routing"] and not s["wire"] and not s["redeliveries"],f"{node} 意外网关")
         check(set(s["exported"])<=set(ARMS),f"{node} 策略变化")
@@ -253,6 +274,10 @@ def audit(data,final=False):
                                      for k,c in zip(v["row"]["ids"],v["choices"])):
                     # Snapshots query different hosts a few seconds apart.
                     continue
+                if "preflight39" in data[0]:
+                    check(bool(v["choices"]) and
+                          (v["choices"][0]["opening_sha256"]==vela_extra.AFTER)==(i==39),
+                          ctx+" 迁移后的开局不符")
                 counts,steps=episode(arm,i,task,v,required[task],pins[task],wires,receipts,scores)
                 recovery.verify(arm,i,v)
                 if final:

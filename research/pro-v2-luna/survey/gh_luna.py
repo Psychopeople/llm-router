@@ -156,9 +156,17 @@ def batch(items) -> list[dict]:
 
 
 def from_hashes(hashes) -> list[dict]:
-    """Resolve exact opening SHA-256 values from experiment 003. Never guess by task."""
+    """Resolve only exact openings, including the separately authenticated case 39 addendum."""
     with (native.HERE.parent / "vsr" / "signals.csv").open(encoding="utf8") as f:
         signals = {r["sha256"]: r for r in csv.DictReader(f)}
     texts = {r["opening"] for r in json.loads((VSR / "boundaries.json").read_bytes())}
     prompts = {sha256(m.encode()).hexdigest(): m for m in texts}
+    hashes = list(hashes)
+    if set(hashes) - set(prompts) and __package__:
+        from . import vela_extra, vela_opening
+        if set(hashes) - set(prompts) == {vela_extra.AFTER}:
+            actual = (vela_opening.FOLDER / "vela-39.opening").read_bytes().decode()
+            vela_opening.confirm(prompts[vela_opening.BEFORE], actual)
+            prompts[vela_extra.AFTER] = actual
+            signals[vela_extra.AFTER] = vela_extra.feature()
     return batch((prompts[h], signals[h]) for h in hashes)

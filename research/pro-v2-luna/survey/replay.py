@@ -12,6 +12,10 @@ def digest(obj):
 def run_remote():
     os.environ.update(LITELLM_LOCAL_MODEL_COST_MAP="True")
     import routing as rt
+    if Path("review-39").exists():
+        import vela_extra
+        vela_extra.inspect_archive(Path("review-39/not-sent"),Path("review-39/not-sent.log"))
+        vela_extra.install(rt)
     from plan import ARMS
     import importlib.metadata
     if importlib.metadata.version("litellm")!="1.113.2":

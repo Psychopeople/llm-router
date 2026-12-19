@@ -42,6 +42,10 @@ def export():
         if len(prefix)!=move["bytes"] or sha256(prefix).hexdigest()!=move["sha256"]:
             raise ValueError("scheduler log changed after queue handoff")
         meta["handoff"]=move
+    if Path("review-39").exists():
+        import vela_extra
+        vela_extra.feature()
+        meta["preflight39"]=vela_extra.inspect_archive(Path("review-39/not-sent"),Path("review-39/not-sent.log"))
     if Path("judge-pins.json").exists():
         meta["pins"]=json.loads(Path("judge-pins.json").read_bytes())
         meta["scores"]={f.stem:json.loads(f.read_bytes()) for f in Path("scores").glob("*.json")}

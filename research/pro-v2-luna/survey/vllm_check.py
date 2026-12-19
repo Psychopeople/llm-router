@@ -105,7 +105,11 @@ def signals():
     pins = json.loads((HERE / "versions.json").read_bytes())["files"]
     assert sha256(csvpath.read_bytes()).hexdigest() == pins["signals.csv"]
     with csvpath.open(encoding="utf8") as f:
-        for row in csv.DictReader(f):
+        from .vela_extra import feature
+        historical=list(csv.DictReader(f))
+        extra=feature()
+        assert len(historical)==63 and extra["sha256"] not in {r["sha256"] for r in historical}
+        for row in historical+[extra]:
             assert row["dsl"] == RECIPE
             for active, tokens in ((False,0), (True,0), (True,200000)):
                 yield query(row["task"], row["difficulty"], row["needs.tools"], row["tool_use"],
@@ -123,7 +127,7 @@ def call(exe, rows):
 
 def run():
     rows = list(signals())
-    assert len(rows) == 63*3
+    assert len(rows) == 64*3
     edges = []
     for name, value in (("use",.4),("tools",.5),("facts",.8),("difficulty",2),("correction",.6)):
         for v in (math.nextafter(value,0),value,math.nextafter(value,math.inf)):

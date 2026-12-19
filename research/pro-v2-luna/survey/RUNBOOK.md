@@ -10,7 +10,7 @@ PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命�
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_lite_trace survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_gh_clock
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_lite_trace survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_gh_clock survey.test_vela_extra
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -30,7 +30,7 @@ python -B -m survey.report --final
 
 | 范围 | 如何运行 | 经过的边界 |
 | --- | --- | --- |
-| [vLLM](VLLM.md) | `python -B -m survey.vllm_check` | 另行编译上游分类答案发布函数和数值谓词，核对 63 个首条输入、阈值和配方优先级。 |
+| [vLLM](VLLM.md) | `python -B -m survey.vllm_check` | 另行编译上游分类答案发布函数和数值谓词，核对 63 个历史开局、1 个新增开局、阈值和配方优先级。 |
 | [Switchyard](stage_native/prefix_check.md) | `python -B survey/stage_native/prefix_check.py --projection-only`，以及 Linux 上的完整前缀命令 | 分开检查模型分类输入与 Stage 原版记忆、保持、覆盖、回退。 |
 | [CodeWhale](cw_native/CATALOG.md) | `python -B -m unittest survey.cw_native.test_catalog_contract`，另见 [置信度检查](GATE.md) | 对照用户轮次、单候选、截断处理和 Rust 判别函数。汇总时输出 turns.csv，每题记录工具批次带来的额外分类开销。 |
 | [LiteLLM](LITELLM.md) | `python -B -m survey.lite_boundary 1` | 在已部署机器上限制网络为环回地址，验证原生 Router 请求、别名、四级分类和格式重试。 |
@@ -108,11 +108,13 @@ python -B -m survey.report --final
 
 ## 5 · 未开题的整组迁移
 
-4 号机的内存不足以同时运行多个 ProtonMail 容器，改用单槽后，它将成为最长的队列。按 [事先约定](PLAN.md)，尾部尚未开始的 39 号交给 0 号机，32 和 34 号交给 2 号机。此处及 CSV 中索引从 0 开始。每题全部 11 组一起移动。预计最终 0、1、2、4 号机依次处理 13、20、11、6 道题。3 号机继续服务冻结的 Open-Jev。
+4 号机的内存不足以同时运行多个 ProtonMail 容器，改用单槽后，它将成为最长的队列。按 [事先约定](PLAN.md)，尾部尚未开始的 39 号交给 0 号机，32 和 34 号交给 2 号机。此处及 CSV 中索引从 0 开始。每题全部 11 组一起移动。迁移后 0、1、2、4 号机依次处理 13、20、11、6 道题。3 号机继续服务冻结的 Open-Jev。
 
 [allocation.py](allocation.py) 只处理本轮特定的三道题。4 号机先用 pause 排空已提交的工作，等生成、判分和反馈都完成后用 stop 退出原调度器，网关和 SSH 通道保持运行。在工作目录执行 `python -B -m survey.allocation --move 4` 取得排他锁并确认三道题没有工作目录、调用日志、工作流租约或反馈，随后仅更新队列，原始队列和调度日志前缀摘要另存。恢复 4 号机单槽调度。接收节点须先到达 COMPLETE，确认原队列每一组都已判分且历史反馈已确认，才能执行 `python -B -m survey.allocation --move 0` 或 `--move 2` 并恢复该机已有的 run05.py。接收回执引用同一份释放凭据。调度先后可能影响 adaptive 的到达顺序，实际历史见 workflow.csv。
 
 正式汇总会检查三个迁移回执、日志前缀、逐题归属和 50 题唯一覆盖，输出 allocation.csv。过程中只有已经接收的节点可出现对应轨迹。未使用迁移的独立新实验仍按原题单核验。上述动作不改冻结的 plan.py、run05.py、镜像、资源上限、判分或策略。
+
+39 号题第一次预检时发现内核信息改变。另将本题原版用户消息以原始 UTF-8 字节保存至本机非公开缓存 local/survey05n/vela-39.opening。只读复核可直接使用 [vela39.json](vela39.json)，若需重新计算，请在实验 003 的离线 Vela 环境中运行 `python -B -m survey.vela_opening`，结果另存至同一缓存目录，不覆盖已冻结的信号。本轮 0 号机使用 [vela_extra.py](vela_extra.py) 补齐三个取信号的入口。其余节点沿用原始 63 条记录。更多细节见[处置记录](INCIDENT.md)。
 
 ## 6 · 中断处理
 

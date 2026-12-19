@@ -1,0 +1,20 @@
+{
+  "index": 39,
+  "arms": "survey05n",
+  "sha256": "1d8a2faea8d57d5819db5c9fb6f53887e8117399347a9aafbe0008ef1785271b",
+  "model": "a778eb2ae2304cfa72fca7e53a19136dea5be012",
+  "dsl": "e69398838dada8502232d5041be07a1f5421089a9d98ebccf55f917392ad6386",
+  "seconds": 17.641,
+  "task": "code",
+  "difficulty": 2.2836274984818976,
+  "needs.tools": 0.8503164436229055,
+  "needs.deliberation": 0.03509246801105754,
+  "needs.verification": 0.0009061697129219212,
+  "precise_facts": 0.15555185297078622,
+  "correction": 0.4847732587293593,
+  "tool_use": 0.4801077667382077,
+  "brief": 0,
+  "lane": "agentic",
+  "first": "high",
+  "score": 0.697461
+}
