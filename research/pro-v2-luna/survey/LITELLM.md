@@ -50,3 +50,29 @@
 ## 工具返回后，分类器看到了什么
 
 [原生钩子复核](native_turns.py) 用每次请求当时的消息前缀调用原版 `async_pre_routing_hook`。保留实际模板和工具，只替代外部传输。在 Jev 客户端边界比较原生输入哈希，包括回合、次数和独立内容数。对比时正式实验的摘要通过同一版本的 `aclassify`，原始消息则通过预路由钩子。输入相同的请求共用新计算的开局分数。见 [逐题输入记录](native_inputs.csv) 的 complexity 行和 [复核流程](RUNBOOK.md)。
+
+## 与正式安装版本一致的原版测试
+
+这次对齐 [LiteLLM v1.113.2](https://github.com/BerriAI/litellm/tree/ef776b97d4c4ceca1b03216800cffe9f94bb18a3/tests/unit)，核对四个运行文件与判别器接口，再执行未经改写的测试、共享 conftest 和会话固定夹具。版本固定到提交 `ef776b97d4c4ceca1b03216800cffe9f94bb18a3`。2026-12-20 在 4 号机测了两套依赖组合，每套各通过以下 **1,842 项**。两轮是同一套测试，不能加倍累计。
+
+| 测试文件 | HTTPX 0.29.0，实验安装版 | HTTPX 0.28.1，上游锁定版 |
+| --- | ---: | ---: |
+| [复杂度路由、会话与日志](https://github.com/BerriAI/litellm/blob/ef776b97d4c4ceca1b03216800cffe9f94bb18a3/tests/unit/router_strategy/test_complexity_router.py) | 1,472 | 1,472 |
+| [Jev 分类器](https://github.com/BerriAI/litellm/blob/ef776b97d4c4ceca1b03216800cffe9f94bb18a3/tests/unit/router_strategy/complexity_router/test_jev_classifier.py) | 161 | 161 |
+| [上下文压缩](https://github.com/BerriAI/litellm/blob/ef776b97d4c4ceca1b03216800cffe9f94bb18a3/tests/unit/router_strategy/complexity_router/test_context_compaction.py) | 102 | 102 |
+| [推理强度能力检查](https://github.com/BerriAI/litellm/blob/ef776b97d4c4ceca1b03216800cffe9f94bb18a3/tests/unit/router_utils/test_reasoning_effort_capability.py) | 107 | 107 |
+| 失败、跳过 | 0、0 | 0、0 |
+
+每轮有 785 条警告，其中 651 条为 DeprecationWarning、13 条为 PydanticDeprecatedSince20、121 条为 UserWarning。未逐条处理第三方警告。首轮检查曾因缺少 Langfuse、FastAPI、orjson、websockets 等测试依赖而失败。补齐锁文件内的依赖后通过。未因此给正式执行器安装代理服务，也没有在正式运行中开启 LiteLLM 上下文压缩。
+
+[复核入口](lite_upstream.py) 在控制机校验源码、测试和 [uv.lock](https://github.com/BerriAI/litellm/blob/ef776b97d4c4ceca1b03216800cffe9f94bb18a3/uv.lock)。首次使用 `--fetch` 才会下载固定版本的上游依赖。执行端在单独的 Linux 网络命名空间中运行，只有环回网络，使用 Python 3.12、安装版 LiteLLM 和一次性依赖目录。临时覆盖 66 份测试及附加依赖，另一套再覆盖 HTTPX。它没有重建锁文件中的每一个包。未运行完整 LiteLLM 项目或访问真实模型。
+
+~~~sh
+# 从 research/pro-v2-luna 运行，需要空闲的 Linux x86-64 执行机
+python -B -m survey.lite_upstream 4 --fetch --locked-http
+python -B -m survey.lite_upstream 4
+python -B -m survey.lite_upstream 4 --locked-http
+python -B -m unittest survey.test_lite_upstream
+~~~
+
+`--probe` 只检查可选代理依赖能否导入，不计为测试通过。目录 `local/survey05n/` 的 `lite-upstream-4.log` 和 `lite-upstream-4-locked.log` 保存最近一次原始结果。脚本在数量不符、有跳过项或执行文件摘要变化时退出失败。

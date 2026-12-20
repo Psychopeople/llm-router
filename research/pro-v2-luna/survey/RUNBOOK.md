@@ -17,7 +17,7 @@ PowerShell 使用 Python 3.12、NumPy、[Node 22.16.0](gh_native.md#冻结工作
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
 python -B -m survey.gh_pipeline_build
-python -B -m unittest survey.test_audit survey.test_submissions survey.test_verifier_timeout survey.test_metrics survey.test_paired_outcomes survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.test_gh_controller survey.test_gh_upstream survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_stage_session survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_verify_export survey.test_continuation survey.test_openings survey.test_cache_turns survey.test_native_stream survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
+python -B -m unittest survey.test_audit survey.test_submissions survey.test_verifier_timeout survey.test_metrics survey.test_paired_outcomes survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.test_gh_controller survey.test_gh_upstream survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_upstream survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_stage_session survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_verify_export survey.test_continuation survey.test_openings survey.test_cache_turns survey.test_native_stream survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -49,6 +49,8 @@ python -B -m survey.report --final
 | [gh-aw](gh_native.md) | `python -B -m unittest survey.test_gh_matrix` | 用原表遍历 240 个标签组合和候选子集，检查 JS 历史反馈。offers.csv 单列只提供 Luna 三档的查表结果。另用 `survey.test_gh_defaults` 验证原生无分类输入及同模型三档的探索限制。[串联控制器](gh_controller.md)再执行 6 种配置各 50 次，核对查表、候选准入和回复回执。没有新增解题成绩。 |
 
 [上游 Go 测试](go_upstream.md)从锁定源码核对 vLLM 与 gh-aw 配方。gh-aw 另有[原版 Node 测试](gh_upstream.md)，覆盖控制器和历史反馈。CodeWhale 的[原版 Rust 测试](cw_native/upstream_tests.md)与自己的适配测试分开计数。
+
+[LiteLLM 原版单元测试](LITELLM.md) 可用 `python -B -m survey.lite_upstream 4` 在部署的工作机复核。增加 `--locked-http` 切换到上游锁定的 HTTPX。首次准备测试依赖需要 `--fetch`。
 
 离线用例被跳过时不计为通过。网页复核需配置好 Node 的 Playwright 和 Chrome，运行 `node survey/web_test.cjs --final`。组件测试可在全量完成前去掉报告和网页测试两处的 `--final`，此时产物仅写入本机预览目录。
 
