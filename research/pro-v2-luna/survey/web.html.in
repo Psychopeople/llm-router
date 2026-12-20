@@ -43,7 +43,7 @@
   <div class="bar"><h2>官方实现怎样接入</h2><label>查看策略 <select id="method"></select></label></div>
   <article id="article"></article>
   <details id="work"><summary>查看 gh-aw 的逐题选择和反馈顺序</summary>
-    <p>每列代表本组一次完整任务。按判分先后，下一次决策只读取已经完成的反馈。点按可跳转到对应请求。</p>
+    <p>每列代表一次按题选档。按实际开局顺序排列，每次决策只读取先前已完成的反馈。点按可跳转到对应请求。</p>
     <div class="scroll"><div id="timeline"></div></div>
     <p id="tip"></p>
     <h3>任务顺序会影响选择吗？</h3>

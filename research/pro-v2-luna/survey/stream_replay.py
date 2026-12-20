@@ -43,7 +43,7 @@ def remote_run(payload,mode):
         history=Path("adaptive.json")
         before=history.read_bytes()
         events=json.loads(before)
-        require(len(events)==50 and "feedback" in events[-1],"feedback not complete")
+        require(len(events)==50,"decision sequence not complete")
         with transport.installed(gh,pins,history=True) as wrapper:
             times=clock.measure(events,gh.adaptive)
             require(len(wrapper.pipes)==1 and wrapper.frames==150,"workflow stream coverage")

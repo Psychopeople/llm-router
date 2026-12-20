@@ -41,3 +41,23 @@ class TimingTest(unittest.TestCase):
         self.seq[3]["feedback"]["usd"] = 12
         with self.assertRaisesRegex(ValueError, "prefix"):
             g.measure(self.seq, lambda h: {"n":len(h)})
+
+    def test_last_feedback_is_never_a_prerequisite_for_its_own_selection(self):
+        from .metrics import workflow
+        choose=lambda past: {"n":len(past)}
+        ticks=iter(range(1000))
+        regular=g.measure(self.seq,choose,lambda:next(ticks))
+        del self.seq[-1]["feedback"]
+        pending=g.measure(self.seq,choose,lambda:next(ticks))
+        self.assertEqual(regular,pending)
+        self.assertEqual(len(g.validate(pending,self.seq,True)),50)
+        entry=dict(index=20,sequence=49,prior_hash=self.seq[-1]["prior_hash"],started=1,
+                   decision=dict(effort="low",role="serve",reason="no_challenger",
+                                 incumbent_before="low",incumbent="low",tests_used=1))
+        row,=workflow([entry])
+        self.assertEqual((row["sequence"],row["index"],row["feedback_received"]),(50,20,0))
+        self.assertTrue(all(row[k] is None for k in ("solved","usd","usd_basis","patch","finished")))
+        del self.seq[-2]["feedback"]
+        with self.assertRaisesRegex(ValueError,"intermediate feedback"):g.measure(self.seq,choose)
+        with self.assertRaisesRegex(ValueError,"timing evidence"):g.validate(pending,self.seq,True)
+        with self.assertRaisesRegex(ValueError,"中间步骤"):workflow([entry,dict(entry)])

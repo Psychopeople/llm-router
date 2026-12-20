@@ -84,11 +84,11 @@ function selectMethod(id,nav){
 }
 function historyLine(){
  $("timeline").innerHTML=seq.map(u=>{
-  const msg="第 "+u.sequence+" 次，题 "+nr(u.index)+"，"+level[u.effort]+"，"+(u.role==="test"?"探索":"常用")+"，"+(u.solved?"通过":"未通过");
-  return '<button type="button" class="'+u.effort+'" data-method="adaptive" data-case="'+u.index+'" title="'+msg+'" aria-label="'+msg+'">'+u.sequence+'<br>'+(u.solved?"✓":"×")+'</button>';
+  const msg="第 "+u.sequence+" 次，题 "+nr(u.index)+"，"+level[u.effort]+"，"+(u.role==="test"?"探索":"常用")+"，"+(!u.feedback_received?"无判分反馈":u.solved?"通过":"未通过");
+  return '<button type="button" class="'+u.effort+'" data-method="adaptive" data-case="'+u.index+'" title="'+msg+'" aria-label="'+msg+'">'+u.sequence+'<br>'+(!u.feedback_received?"—":u.solved?"✓":"×")+'</button>';
  }).join("");
  const trials=seq.filter(x=>x.role==="test").length;
- $("tip").textContent="已完成 "+seq.length+" 次反馈，其中探索 "+trials+" 次。绿色为 Low，蓝色为 Medium，紫色为 High。勾表示通过，叉表示未通过。";
+ $("tip").textContent="已选档 "+seq.length+" 次，其中探索 "+trials+" 次，收到 "+seq.filter(x=>x.feedback_received).length+" 次判分反馈。绿色为 Low，蓝色为 Medium，紫色为 High。勾表示通过，叉表示未通过，横线表示无判分反馈。";
 }
 function inspect(){
  const v=pairs[method][chosenCase], entries=traces[method]?.[chosenCase]||[];

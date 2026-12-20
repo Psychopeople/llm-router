@@ -98,3 +98,26 @@ class PublicTest(unittest.TestCase):
                 table[0][key]+=1
                 with self.subTest(column=key),self.assertRaises(ValueError):run()
                 table[0][key]-=1
+
+    def test_workflow_rebuilds_prefix_before_feedback_and_never_invents_last_grade(self):
+        import json
+        from hashlib import sha256
+        def h(seq):
+            return sha256(json.dumps(seq,sort_keys=True).encode()).hexdigest()
+        a,b=("adaptive",1),("adaptive",0)
+        history=[dict(effort="low",solved=1,usd=.001)]
+        groups={a:[dict(effort="low")],b:[dict(effort="high")]}
+        pairs={a:dict(usd="0.001000000",cost_basis="complete",solved="1",patch="a"*64),
+               b:dict(verification="verifier_timeout",solved="0")}
+        first=dict(sequence="1",index="1",started="10",finished="15",prior_hash=h([]),
+                   effort="low",feedback_received="1",solved="1",usd="0.001000000",
+                   usd_basis="complete",patch="a"*64)
+        last=dict(sequence="2",index="0",started="16",finished="",prior_hash=h(history),
+                  effort="high",feedback_received="0",solved="",usd="",usd_basis="",patch="")
+        public.check_workflow([first,last],groups,pairs)
+        for bad in (dict(solved="0"),dict(usd="0.00"),dict(finished="20"),dict(feedback_received="1"),
+                    dict(usd_basis="complete"),dict(patch="b"*64),dict(prior_hash=h([])),dict(started="12")):
+            with self.subTest(change=bad),self.assertRaisesRegex(ValueError,"decision 2"):
+                public.check_workflow([first,dict(last,**bad)],groups,pairs)
+        groups[a].append(dict(effort="medium"))
+        with self.assertRaisesRegex(ValueError,"decision 1"):public.check_workflow([first,last],groups,pairs)

@@ -160,6 +160,27 @@ def comparisons(folder, pairs, count):
               abs(float(r["pp"])-100*(votes[1]-votes[-1])/count)<=0.000051, ctx+" deltas")
 
 
+def check_workflow(timeline,groups,pairs):
+    prior=[]
+    finish=0
+    for pos,r in enumerate(timeline,1):
+        key="adaptive",int(r["index"])
+        pair=pairs[key]
+        ctx=f"adaptive[{key[1]}] decision {pos}"
+        expected=sha256(json.dumps(prior,sort_keys=True).encode()).hexdigest()
+        check(int(r["sequence"])==pos and float(r["started"])>=finish and r["prior_hash"]==expected
+              and {x["effort"] for x in groups[key]}=={r["effort"]},ctx+" history")
+        if pair.get("verification")=="verifier_timeout":
+            check(pos==len(timeline) and r["feedback_received"]=="0" and
+                  all(not r[k] for k in ("solved","usd","usd_basis","patch","finished")),ctx+" unconfirmed")
+            continue
+        check(r["feedback_received"]=="1" and r["usd"]==pair["usd"] and r["usd_basis"]==pair["cost_basis"]
+              and r["solved"]==pair["solved"] and r["patch"]==pair["patch"]
+              and float(r["finished"])>=float(r["started"]),ctx+" feedback")
+        prior.append(dict(effort=r["effort"],solved=int(r["solved"]),usd=float(r["usd"])))
+        finish=float(r["finished"])
+
+
 def evidence(folder, groups, pairs):
     """Bind the published cross-checks for all five projects back to their requests."""
     openings = unique(rows(folder,"vllm_routes"), lambda r:int(r["index"]), "vllm_routes")
@@ -171,12 +192,7 @@ def evidence(folder, groups, pairs):
                   f"{arm}[{i}] Vela opening")
     timeline = list(rows(folder,"workflow"))
     check(len(timeline)==50 and {int(r["index"]) for r in timeline}==set(range(50)), "workflow coverage")
-    for pos, r in enumerate(timeline,1):
-        key = "adaptive", int(r["index"])
-        pair = pairs[key]
-        check(int(r["sequence"])==pos and r["effort"]==groups[key][0]["effort"] and
-              r["usd"]==pair["usd"] and r["usd_basis"]==pair["cost_basis"] and
-              r["solved"]==pair["solved"] and r["patch"]==pair["patch"], f"adaptive[{key[1]}] feedback")
+    check_workflow(timeline,groups,pairs)
     awf=unique(rows(folder,"awf_models"),lambda r:int(r["sequence"]),"awf_models")
     offers=unique((r for r in rows(folder,"offers") if r["origin"]=="table"),lambda r:int(r["index"]),"offers")
     plain=unique(rows(folder,"awf_labels"),lambda r:(int(r["index"]),r["input"],r["pool"]),"awf_labels")

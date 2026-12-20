@@ -67,3 +67,13 @@ class ImpactTests(unittest.TestCase):
         self.assertEqual(check["prior_low_lower_median"]["extra_nano"],267655)
         self.assertEqual(check["plus_100"]["first_change"],44)
         self.assertTrue(all(r["index"]==sequence[r["sequence"]-1]["index"] for r in rows))
+
+    def test_cost_replay_only_requires_feedback_before_the_last_choice(self):
+        seq,events=make()
+        choose=lambda histories: [seq[0]["decision"] for _ in histories]
+        original=g.replay(seq,events,choose=choose,final=True)
+        del seq[-1]["feedback"]
+        self.assertEqual(g.replay(seq,events,choose=choose,final=True),original)
+        del seq[-2]["feedback"]
+        with self.assertRaisesRegex(ValueError,"intermediate verdict"):
+            g.replay(seq,events,choose=choose,final=True)

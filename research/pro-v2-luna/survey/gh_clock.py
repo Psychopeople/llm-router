@@ -29,7 +29,12 @@ def measure(sequence, choose, clock=time.perf_counter_ns):
             times.append(clock() - start)
             require(observed == e["decision"], "decision changed")
         rows.append(dict(**evidence(e), elapsed_ns=times))
-        history.append(e["feedback"])
+        # Measure a selector from past evidence only. Its own future feedback is
+        # not an input. Only the very last decision may still be unconfirmed.
+        if "feedback" in e:
+            history.append(e["feedback"])
+        else:
+            require(i+1==len(sequence), "missing intermediate feedback")
     return rows
 
 
@@ -38,7 +43,7 @@ def validate(rows, sequence, final):
     times = []
     for row, event in zip(rows, sequence):
         ns = row["elapsed_ns"]
-        require("feedback" in event and row == dict(**evidence(event), elapsed_ns=ns)
+        require(("feedback" in event or event is sequence[-1]) and row == dict(**evidence(event), elapsed_ns=ns)
                 and len(ns) == 3 and all(type(n) is int and n > 0 for n in ns), "timing evidence")
         times.append(sorted(ns)[1]/1e6)
     return times
@@ -79,7 +84,7 @@ if __name__ == "__main__":
         before = path.read_bytes()
         seq = json.loads(before)
         sample = sys.argv[1] == "sample"
-        require(sample or len(seq) == 50 and "feedback" in seq[-1], "workflow still running")
+        require(sample or len(seq) == 50, "missing decisions")
         data = measure(seq[:3] if sample else seq, gh_native.adaptive)
         require(path.read_bytes() == before, "workflow changed while measuring")
         print(json.dumps(data))

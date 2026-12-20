@@ -43,7 +43,8 @@ def replay(sequence, events, *, final=False, choose=gh_runtime.decisions):
     for i, e in enumerate(sequence):
         require(e["sequence"] == i and fingerprint(prior) == e["prior_hash"], "prefix")
         if "feedback" not in e:
-            require(not final and i == len(sequence)-1, "missing verdict")
+            # No selection after the terminal request consumes its feedback.
+            require(i == len(sequence)-1, "missing intermediate verdict")
         else:
             prior.append(e["feedback"])
     active = scenarios(sequence, events)

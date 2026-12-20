@@ -275,13 +275,15 @@ def behavior(arm,events):
 def workflow(seq):
     rows=[]
     for e in seq:
-        if "feedback" not in e:continue
+        feedback=e.get("feedback")
+        check(feedback is not None or e is seq[-1],"中间步骤缺少反馈")
         d=e["decision"]
         rows.append(dict(sequence=e["sequence"]+1,index=e["index"],effort=d["effort"],reason=d["reason"],
             role=d["role"],incumbent_before=d["incumbent_before"],incumbent_after=d["incumbent"],
-            tests_used_before=d["tests_used"],prior_hash=e["prior_hash"],solved=e["feedback"]["solved"],
-            usd=f'{e["feedback"]["usd"]:.9f}',usd_basis="known_subtotal" if e["index"]==ADAPTIVE_TIMEOUT else "complete",
-            patch=e["patch"],started=e["started"],finished=e["finished"]))
+            tests_used_before=d["tests_used"],prior_hash=e["prior_hash"],feedback_received=int(feedback is not None),
+            solved=feedback["solved"] if feedback else None,usd=f'{feedback["usd"]:.9f}' if feedback else None,
+            usd_basis=("known_subtotal" if e["index"]==ADAPTIVE_TIMEOUT else "complete") if feedback else None,
+            patch=e.get("patch"),started=e["started"],finished=e.get("finished")))
     return rows
 
 def publish(final):
@@ -421,7 +423,8 @@ def publish(final):
                  total_nano=sum(r["nano"] for r in summary[len(HISTORY):]),
                  task_count=sum(r["n"] for r in summary[len(HISTORY):]))
     (dest/"details.json").write_text(json.dumps(details,ensure_ascii=False,indent=2,sort_keys=True)+"\n",encoding="utf8")
-    print("final" if final else "preview",details["task_count"],"graded,",len(steps),"requests,",len(seq),"feedback events")
+    print("final" if final else "preview",details["task_count"],"episodes,",len(steps),"requests,",
+          len(seq),"selections,",sum(e["feedback_received"] for e in seq),"feedback events")
     return dest,details,summary,pairs,compare_rows,seq
 
 if __name__=="__main__":publish("--final" in sys.argv)
