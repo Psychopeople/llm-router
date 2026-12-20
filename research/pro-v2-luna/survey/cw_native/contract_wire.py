@@ -132,7 +132,13 @@ def recover_openings(rows, archive, call):
             require(judge.fingerprint(summary) == c["state_sha256"], "summary hash")
             inputs.append(dict(op="request", **routing.cw._inputs(summary)))
             events.append(c["judge"])
-    results = call(dict(mode="openings"), inputs)
+    require(len(events) == 100, "missing opening")
+    return build_requests(events, inputs, call)
+
+
+def build_requests(events, inputs, call):
+    """Rebuild the real native and /decide bodies without sending either."""
+    results = call(dict(mode="requests"), inputs)
     local = {}
     original = results[0]["body"]["questions"]
     with patch.object(routing.cw, "_questions", return_value=original):
@@ -151,7 +157,7 @@ def recover_openings(rows, archive, call):
 
         with patch.object(routing, "post", new=capture):
             routing.consult(j["arm"], j["id"], body["state"], questions)
-    require(len(local) == 100, "missing opening")
+    require(len(local) == len(events), "incomplete request set")
     return questions, local
 
 
