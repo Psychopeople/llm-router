@@ -1,0 +1,62 @@
+# 实验 006 · C 和 E 的同题对照
+
+研究问题是简单的单批错误升档能否复现原 Session Policy 的表现，以及更细的错误识别能否减少无效升档。比较双方在同一题的独立生成与官方首判。每组每题一次，配对单位是题，主指标为 50 题通过数和已计价的模型总费用。
+
+## 预设策略
+
+| 项目 | C | E |
+|---|---|---|
+| 首次请求 | Low | Low |
+| 工具观察 | [004 原始识别器](../dynamic/evidence.py) | 先运行同一识别器，再运行 [refine.py](refine.py) |
+| 升档 | 上一批至少一个 `error`，升一级，最高 High | 原 [Session Policy](../dynamic/router.go) 在原有相邻候选中计算效用 |
+| 降档 | 无 | 原逻辑在可信测试通过、整批无失败时开放降档候选 |
+| 重试 | 格式重试沿用档位，不重复消费旧批次 | 同左 |
+| 外部调用 | 无额外模型 | 每题独立 Go 进程，无额外模型 |
+
+C 的“错误”沿用 004 的定义，不等于所有非零退出。缺失的工具、无法确认的结果、明确的简单空搜索沿用原来的独立标签。E 仅对原识别器给出 error 的非独立测试命令二次分类。识别未完成的 cd 加 && 和对应 shell 语法诊断、有限的只读查询命令或组合中的查找失败、搜索无匹配或搜索错误。会记录原标签。允许的命令、退出码及输出匹配见源码。普通搜索返回 1 只在规则范围内视作无匹配，复合命令仍有误归因风险。没有普遍忽略非零结果，也没有新增测试通过信号。只改变决策输入，不修改模型看到的命令、观察或历史。
+
+E 使用实验 004 同一 Go 可执行文件和独立 100 题画像。Low/Medium/High 先验分别是 63%、68%、73%，保持解题价值 $0.005、边际阈值 $0.0001 和 3 请求预测长度。复用范围和依赖见[原记录](../dynamic/README.md)。C 和 E 同时存在决策与输入两方面差异。历史 D 是解释策略差异的参考，本轮没有额外采样 D。
+
+## 保持一致的执行条件
+
+- [原 50 题](../cases.json)和[原镜像摘要](../pins.json)，SWE-bench Pro V2 非 Hard，不换题、不依据结果重抽。C、E 每对同机同镜像，独立会话、生成工作区、补丁与判分容器。
+- GPT-6 Luna、mini-SWE-agent 2.4.6、P2 原模板。最大输出 16,384 Token，step_limit 0、cost_limit 3.0，单题 2,940 秒。生成容器断网，官方 `/tests/test.sh` 的时限 3,000 秒。每个生成和判分容器均为 1 CPU、4 GiB。
+- 关闭自动改档、遮蔽和交接。每题每组缓存键独立且稳定，Low 基准和 `configuration_update` 重放沿用 004。两组没有主动共享缓存键。缓存实际计费以回执为准。
+- [fleet.py](fleet.py) 对 004 worker 和调度器做最小替换，改组名与离线断言，转发器由调度器在在途请求结束后回收。正式网关、工具解析、原有费用公式和官方判分沿用原文件。五节点的正式队列以 QUEUES 为准，文件下标从 0 开始。
+- 有用量回执的请求按 004 单价重算。每百万 Token 普通输入 $0.10、缓存读 $0.01、短写 $0.125、12h 长写 $0.25、输出 $0.50。读写包含在输入内，推理包含在输出内。统计不含机器、存储与网络，也不是供应商的最终账单。
+
+## 离线检查
+
+在 `research/pro-v2-luna` 目录执行。公开表检查使用标准库，直接核算每条和逐题费用，不请求模型。历史检查额外核对 C 的规则能否重现 004 Session 和 005 alias 的动作。历史回放不能代替策略独立生成。
+
+```powershell
+python -B -m unittest policy06.test_simple policy06.test_refine policy06.test_audit policy06.test_metrics dynamic.test_evidence dynamic.test_dynamic dynamic.test_audit
+python -B -m policy06.metrics
+```
+
+## 在空目录复现真实实验
+
+使用 004 的 Linux 运行环境与构建产物。核验的 SHA-256 位于 [survey/plan.py](../survey/plan.py)。新运行须另取 RUN 名称，避免覆盖历史。网关从 deepswe 现有环境读取凭据。SSH 隧道命令在独立终端保持运行，停止时在本地 `local/<RUN>` 放置 `stop`。任何运行中的会话都不能直接重启网关。目录已开始生成时禁止重放已有模型请求。仅需补判时在原节点使用 worker04.py 的 verify-only 入口和既有补丁。
+
+```powershell
+python -B -m policy06.fleet prefetch
+python -B -m policy06.fleet check-gateway 0
+python -B -m policy06.fleet deploy
+python -Bu -m policy06.fleet tunnel
+```
+
+第二终端启动网关并确认可用。start 会实际调用付费模型。
+
+```powershell
+python -B -m policy06.fleet gateway 0
+python -B -m policy06.fleet link
+python -B -m policy06.fleet start
+python -B -m policy06.fleet snapshot
+python -B -m policy06.audit
+```
+
+全部判完后再同步一次，执行 `python -B -m policy06.audit --replay --final`。脚本在原节点读取已完成的公开轨迹部分，重建每步决策，交叉核验官方测试计数、补丁摘要、逐请求回执、档位、缓存与计费，导出 pairs.csv 和 steps.csv。只计算模型用量一次。
+
+- `original_current` 复现该题 E 的此前状态，仅将当前批次替换为原始识别结果。与实际档位比较可看出某次修正是否立刻改变了选档。
+- `original_effort` 从第一步起按旧 Session Policy 重算，固定实际轨迹上的观察和用量。可能包含此前不同选档的累积影响。
+- 两种离线比较都没有生成替代补丁，不能据此估算替代轨迹的通过率或把相关费用宣称为节省。判断省钱要比较真实的分组账本。
