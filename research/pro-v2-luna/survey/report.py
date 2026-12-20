@@ -229,6 +229,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
               f'{r["common_solved"]}/46',f'${r["common_nano"]/1e9:.6f}'] for r in details["sensitivity"]]),
         "[下载单题影响和费用区间](sensitivity.csv)",
         "## 复现与限制",
+        "从 `research/pro-v2-luna` 运行 `python -I -B survey/verify_export.py`，可用仓库内的公开表复核 Token 计费、请求顺序、原版选档对照与配对结果。仅需 Python 标准库。原始回执与官方判分的审计另见[运行手册](RUNBOOK.md)。",
         "使用同一份 SWE-bench Pro V2 非 Hard 50 题。沿用 mini-SWE-agent 2.4.6、P2、固定镜像摘要、官方提交和判分。主执行每题 2940 秒，cost_limit 3.0，step_limit 0，每次输出上限 16,384 Token，官方判分上限 3000 秒。隐藏测试只参加判分。不同组分别生成，不复用对方的补丁和 API 回答。",
         "同题同组保持一个 prompt_cache_key，换档使用 configuration_update。不同会话使用不同键。实际缓存读 Token 不能证明物理 KV 缓存完全共享，也不能单独归因于换档。每次请求单独核验发送档位和缓存更新链。",
         "本轮只对比适配到单个执行模型的路由机制，不代表这些项目原生多模型部署下的性能。开源分类器给出的选择概率并非修复成功率。判别后端、输入压缩及档位合并均可能改变结果。",
