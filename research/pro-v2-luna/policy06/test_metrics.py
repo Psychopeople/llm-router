@@ -1,6 +1,6 @@
 from collections import Counter
 import unittest
-from .metrics import paired, historical_check, interventions, bill
+from .metrics import paired, historical_check, interventions, bill, cost_interval
 
 
 class MetricsTests(unittest.TestCase):
@@ -20,6 +20,9 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(paired(base, base)["p"], 1)
         diff = paired(left, base)
         self.assertEqual((diff["pp"], diff["percent"], diff["p"]), (10,-25,0.0625))
+        weights = {i:dict(solved=0, nano=4*(i+1)) for i in range(50)}
+        other = {i:dict(solved=0, nano=3*(i+1)) for i in range(50)}
+        self.assertEqual(cost_interval(other, weights, samples=200), (-25.,-25.))
 
     def test_effects(self):
         row = dict(arm="E", filtered="search_miss|lookup_error", original_current="medium",

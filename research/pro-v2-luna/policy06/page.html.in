@@ -69,6 +69,7 @@ footer{padding:4px 0 40px}
 <h2>每道题谁通过了，谁更省钱？</h2>
 <p>独过表示仅左侧通过，独失表示仅右侧通过。费用变化使用总费用，负数表示左侧更省。双侧 p 值来自精确 McNemar 检验，未做多重比较校正。每组每题只有一次采样。</p>
 @PAIRS@
+<p class="note">@INTERVAL@</p>
 </section>
 <section id="tasks">
 <h2>逐题结果和请求档位</h2>

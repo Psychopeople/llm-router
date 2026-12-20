@@ -5,6 +5,8 @@ from decimal import Decimal
 import json
 from math import comb
 from pathlib import Path
+from random import Random
+from statistics import quantiles
 
 from .simple import next_level
 
@@ -58,6 +60,19 @@ def paired(a, b):
     right = sum(r["nano"] for r in b.values())
     return dict(wins=win, losses=loss, pp=2*(len(win)-len(loss)), p=p, delta_nano=left-right,
                 percent=100*(left/right-1), cheaper=sum(a[i]["nano"] < b[i]["nano"] for i in a))
+
+
+def cost_interval(a, b, samples=20000, seed=606):
+    """Percentile bootstrap of the ratio of totals, sampling whole task pairs."""
+    assert sorted(a) == sorted(b) == list(range(50))
+    rng = Random(seed)
+    x,y = [[g[i]["nano"] for i in range(50)] for g in (a,b)]
+    values = []
+    for _ in range(samples):
+        draw = rng.choices(range(50), k=50)
+        values.append(100*(sum(x[i] for i in draw)/sum(y[i] for i in draw)-1))
+    cuts = quantiles(values, n=40, method="inclusive")
+    return cuts[0], cuts[-1]
 
 
 def load():

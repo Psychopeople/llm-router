@@ -3,7 +3,7 @@ from collections import Counter
 import csv
 from html import escape
 
-from .metrics import HERE, NEW, NAMES, load, paired, interventions, read
+from .metrics import HERE, NEW, NAMES, load, paired, interventions, read, cost_interval
 
 
 def money(value):
@@ -87,6 +87,7 @@ def main():
     p = comparisons[0]
     diff = sorted(int(x["index"]) for x in read(HERE/"pairs.csv")
                   if x["arm"]=="C" and groups["C"][int(x["index"])]["solved"] != groups["E"][int(x["index"])]["solved"])
+    lower, upper = cost_interval(groups["E"],groups["C"])
     headline = f'通过率{"相同" if not p["pp"] else "相差 "+str(abs(p["pp"]))+" 个百分点"}，'
     headline += f'E 的总费用比 C {"低" if p["delta_nano"]<0 else "高"} {abs(float(p["cost_percent"])):.2f}%'
     replace = dict(
@@ -94,6 +95,7 @@ def main():
         GRADES=f'C 通过 {totals["C"]["solved"]} 题，费用 {money(totals["C"]["nano"])}。'
                f'E 通过 {totals["E"]["solved"]} 题，费用 {money(totals["E"]["nano"])}。'
                f'仅 C 通过 {p["losses"]} 题，仅 E 通过 {p["wins"]} 题。',
+        INTERVAL=f'以题为单位对 50 对费用做 20,000 次配对重采样，E 相对 C 的总费用变化 95% 百分位区间为 {lower:+.2f}% 至 {upper:+.2f}%。区间反映题目构成变化，不包含同一道题多次运行的波动。',
         MAIN=table("策略 来源 通过率 请求 总Token 总费用 每题 每通过一题", score_rows),
         USAGE=table("组 输入 缓存读 缓存写 输出 其中推理 低/中/高 升/降 格式重试", token_rows),
         PAIRS=table("左侧对右侧 独过/独失 通过率差（百分点） 费用变化 左侧更便宜 双侧p", pair_rows),
