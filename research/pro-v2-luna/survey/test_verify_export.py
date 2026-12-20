@@ -25,6 +25,21 @@ def example():
 
 
 class PublicTest(unittest.TestCase):
+    def test_recompute_native_effort_and_reject_malformed_choices(self):
+        direct={"route":{"low":.2,"medium":.3,"high":.5}}
+        self.assertEqual(public.native_choice("classifier",direct,"x")["native"],"high")
+        simple={"tier":{"SIMPLE":.4,"MEDIUM":.3,"COMPLEX":.2,"REASONING":.1}}
+        self.assertEqual(public.native_choice("complexity",simple,"x")["native"],"low")
+        cw=dict(tier={"fast":.3,"strong":.7},thinking={"off":.1,"high":.1,"max":.8})
+        self.assertEqual(public.native_choice("dual",cw,"x")["native"],"high")
+        self.assertEqual(public.native_choice("saving",cw,"x"),
+                         dict(native="low",native_tier="strong",accepted="0",gate="0"))
+        cw["tier"]={"fast":.8,"strong":.2}
+        self.assertEqual(public.native_choice("saving",cw,"x")["native"],"medium")
+        for p in ({"low":1.0}, {"low":-1,"medium":1,"high":1}, {"low":.3,"medium":.2,"high":.1}):
+            with self.assertRaisesRegex(ValueError,"probabilities"):
+                public.native_choice("classifier",{"route":p},"x")
+
     def test_linked_requests_and_repricing(self):
         pair,seq=example()
         public.sequence(pair,seq,set())

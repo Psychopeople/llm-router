@@ -288,6 +288,93 @@ def evidence(folder, groups, pairs, details):
                       other["summary_hash"]==r["judge_input"], f"{name} {key} native input")
 
 
+def native_choice(arm, scores, key):
+    """Reconstruct selected levels from exported probabilities without inference."""
+    def best(name, labels):
+        p = scores[name]
+        check(set(p)==set(labels) and all(type(x) in (int,float) and 0<=x<=1 for x in p.values())
+              and abs(sum(p.values())-1)<1e-5, key+" probabilities")
+        choice = max(p, key=p.get)
+        # Model confidences are normalized top-one margins over the uniform distribution.
+        uniform = 1/len(labels)
+        confidence = (p[choice]/sum(p.values())-uniform)/(1-uniform)
+        return choice, int(confidence*10000+.5)>=5000
+    if arm=="classifier":
+        check(set(scores)=={"route"},key+" Switchyard options")
+        return {"native":best("route",LEVELS)[0]}
+    if arm=="complexity":
+        mapping = dict(SIMPLE="low", MEDIUM="medium", COMPLEX="high", REASONING="high")
+        check(set(scores)=={"tier"},key+" LiteLLM options")
+        tier,_ = best("tier",mapping)
+        return dict(native=mapping[tier], native_tier=tier, accepted="", gate="")
+    check(arm in ("dual","saving") and set(scores)=={"tier","thinking"},key+" CodeWhale options")
+    tier,accepted = best("tier",("fast","strong"))
+    thought,used = best("thinking",("off","high","max"))
+    gated = accepted and arm=="saving" and tier=="strong" and int(scores["tier"]["strong"]*10000+.5)<7500
+    chosen = ("fast" if gated else tier) if accepted else ("fast" if arm=="saving" else "strong")
+    thinking = thought if accepted and used else "high"
+    new = ("medium" if thinking=="max" else "low") if chosen=="fast" else ("medium" if thinking=="off" else "high")
+    return dict(native=new, native_tier=tier, accepted=str(int(accepted)),gate=str(int(gated)))
+
+
+def native_scores(folder, groups, details):
+    direct = list(rows(folder,"direct_contrast"))
+    users = unique(rows(folder,"native_inputs"),episode,"native turns")
+    prior = {s["request_id"]:s for (a,_),g in groups.items() if a in JEV for s in g}
+    headers = unique((r for r in rows(folder,"openings") if r["arm"] in JEV),episode,"native headers")
+    controls = defaultdict(list)
+    for r in direct+list(users.values()):
+        key = r["request_id"]
+        step = prior[key]
+        arm = step["arm"]
+        heading = headers[episode(step)]
+        if arm=="classifier":
+            if int(r["replicated_summary"]):
+                check(r["kind"]=="opening",key+" summary control")
+                controls[arm].append(heading["node"])
+            check(r["step"]==step["step"] and r["kind"]==step["kind"],key+" DirectClassifier prefix")
+            if r["eligible"]=="0":
+                check(not any(r[x] for x in ("native","delta","different","native_compute_ms","native_processed",
+                    "low_p","medium_p","high_p")),key+" overlength selection")
+                continue
+            scores = {"route":{k:float(r[k+"_p"]) for k in LEVELS}}
+        else:
+            src = users["dual" if arm=="saving" else arm,int(step["index"])]
+            if int(r["control"]):
+                controls[arm].append(heading["node"])
+            check(r["source_id"]==src["request_id"] and r["trace"]==heading["trace_sha256"] and
+                  r["opening"]==step["opening_sha256"] and r["question_hash"]==step["judge_question"] and
+                  all(r[x]==src[x] for x in ("native_hash","native_scores","max_tokens","summary_hash","opening"))
+                  and (not r["compute_ms"] if arm=="saving" else float(r["compute_ms"])>0),
+                  key+" original user input binding")
+            scores = json.loads(r["native_scores"])
+        choice = native_choice(arm,scores,key)
+        delta = LEVELS.index(choice["native"])-LEVELS.index(step["effort"])
+        check(all(r[k]==v for k,v in choice.items()) and int(r["delta"])==delta and
+              int(r["different"])==int(bool(delta)),key+" native level")
+    check(set(controls)=={"classifier","dual","complexity"} and all(
+          sorted(v)==["0","1","2","4"] for v in controls.values()), "native replay controls")
+    for label, values in details["direct_stats"]["comparison"].items():
+        subset = [r for r in direct if label=="all" or r["kind"]==label]
+        valid = [r for r in subset if int(r["eligible"])]
+        check(values==dict(n=len(subset),scored=len(valid),over=len(subset)-len(valid),
+              changed=sum(int(r["different"]) for r in valid),higher=sum(int(r["delta"])>0 for r in valid),
+              lower=sum(int(r["delta"])<0 for r in valid),over_http=sum(not int(r["http_fits"]) for r in valid),
+              over_model_only=sum(not int(r["eligible"]) and int(r["http_fits"]) for r in subset),
+              controls=sum(int(r["replicated_summary"]) for r in subset),
+              summary=dict(Counter(r["summary"] for r in valid)),native=dict(Counter(r["native"] for r in valid))),
+              "DirectClassifier summary "+label)
+    for arm in ("dual","saving","complexity"):
+        subset = [r for (a,_),r in users.items() if arm==a]
+        check(details["native_inputs"][arm]==dict(n=len(subset),scored=len(subset),
+              changed=sum(int(r["different"]) for r in subset),higher=sum(int(r["delta"])>0 for r in subset),
+              matched_multi=sum(int(r["matched_levels"] or 0)>1 for r in subset),
+              levels=dict(Counter(r["native"] for r in subset)),
+              **{k:sum(int(r[k] or 0) for r in subset) for k in ("calls","same_as_opening","outer_changes",
+                 "retry","skipped","matched","matched_changes","accepted","gate","control","cutoff")}),
+              arm+" native summary")
+
+
 def check_dispatch(folder, groups, details):
     src = {r["request_id"]:r for (a,_),group in groups.items() if a in ("dual","saving")
            for r in group if r["kind"]!="retry"}
@@ -561,6 +648,13 @@ def systemone(folder,groups,details):
               f["output_tokens"]=="0",ctx+" HTTP contract")
         a=json.loads(r["judge_answers"])
         b=json.loads(f["native_answers"])
+        for response, field in ((a,"actual"),(b,"native")):
+            scores={k:v["probabilities"] for k,v in response.items()}
+            choice=native_choice(r["arm"],scores,key)
+            check(choice["native"]==f[field] and all(
+                  v["choice"]==max(scores[k],key=scores[k].get) and
+                  abs(v["confidence"]-(max(scores[k].values())/sum(scores[k].values())*len(scores[k])-1)
+                      /(len(scores[k])-1))<1e-6 for k,v in response.items()), ctx+" recalculated decision")
         check(a.keys()==b.keys() and all(v["probabilities"].keys()==b[k]["probabilities"].keys()
                                          for k,v in a.items()),ctx+" options")
         dp=max(abs(p-b[k]["probabilities"][label]) for k,v in a.items() for label,p in v["probabilities"].items())
@@ -989,6 +1083,7 @@ def verify(folder=ROOT):
     component_totals(folder,pairs,details)
     judge_clock(folder,groups,details,summary)
     check_dispatch(folder,groups,details)
+    native_scores(folder,groups,details)
     verdicts(folder,groups,pairs,summary,details)
     compare_headers(folder,groups,pairs,details)
     omissions(folder,pairs,details)
