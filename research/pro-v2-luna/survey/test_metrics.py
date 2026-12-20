@@ -36,6 +36,21 @@ class ComparisonTests(unittest.TestCase):
         g["session"][50]=g["session"].pop(48)
         with self.assertRaises(ValueError):m.sensitivity(g)
 
+    def test_unknown_amount_stays_in_leave_one_out_until_dropped(self):
+        from .report import sensitivity_count
+        g={a:{i:Counter(solved=1,nano=1000,output=1,hit=1,prompt=1,calls=1)
+              for i in range(50)} for a in m.ORDER}
+        for x in g["saving"].values():x["nano"]=500
+        g["saving"][32]["unpriced"]=1
+        v=next(t for t in m.sensitivity(g) if t["arm"]=="saving")
+        self.assertEqual((v["unpriced"],v["exclude_both_unpriced"],v["leave_one_unpriced"]),(1,1,49))
+        self.assertEqual((v["cost_basis"],v["exclude_both_cost_basis"]),("known_subtotal","known_subtotal"))
+        self.assertEqual((v["medium_count_at_least_as_many_and_cheaper"],v["medium_possible_count"]),(1,50))
+        self.assertEqual(sensitivity_count(v,"session"),"1–50/50")
+        g["saving"][32]["nano"]=999999
+        v=next(t for t in m.sensitivity(g) if t["arm"]=="saving")
+        self.assertEqual(sensitivity_count(v,"session"),"1/50")
+
     def test_bootstrap_is_paired_and_reproducible(self):
         first={i:Counter(solved=i%2,nano=i+10) for i in range(50)}
         same={i:Counter(solved=i%2,nano=2*(i+10)) for i in reversed(range(50))}

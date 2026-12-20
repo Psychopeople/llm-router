@@ -293,10 +293,28 @@ def omissions(folder,pairs,details):
            "clean_":{17,18,27,32},"common_":{17,18,27,32,39}}
     for a,v in table.items():
         check({k:str(t) for k,t in published[a].items()}==v,a+" reported sensitivity")
+        for base in ("medium","session"):
+            definite=possible=uncertain=0
+            for omitted in range(50):
+                ix=set(range(50))-{omitted}
+                def total(arm,key):
+                    return sum(int(pairs[arm,i][key]) for i in ix)
+                missing=total(a,"unpriced")
+                uncertain+=int(missing>0)
+                passes=total(a,"solved")>=total(base,"solved") and total(a,"nano")<total(base,"nano")
+                possible+=passes
+                definite+=passes and not missing
+            check(int(v[base+"_count_at_least_as_many_and_cheaper"])==definite and
+                  int(v[base+"_possible_count"])==possible and int(v["leave_one_unpriced"])==uncertain,
+                  a+" leave-one-out bounds")
         for prefix,skip in masks.items():
             ids=sorted(set(range(50))-skip)
             ctx=a+" "+prefix
             check(int(v[prefix+"n"])==len(ids),ctx+" count")
+            missing=sum(int(pairs[a,i]["unpriced"]) for i in ids)
+            check(int(v[prefix+"unpriced"])==missing,ctx+" excluded charges")
+            if len(skip)<=2:
+                check(v[prefix+"cost_basis"]==("known_subtotal" if missing else "complete"),ctx+" basis")
             if len(skip)>2:
                 check(v[prefix+"exclude"]=="|".join(map(str,sorted(skip))) and int(v[prefix+"unpriced"])==0 and
                       not any(int(pairs[a,i]["unpriced"]) for i in ids),ctx+" exclusions")

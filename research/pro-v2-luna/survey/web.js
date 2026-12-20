@@ -191,9 +191,13 @@ $("matches").innerHTML=stats.matched.filter(r=>r.scope==="primary").map(r=>{
   cell(plus(r.medium_saved_pct)+"%")+cell(plus(r.session_saved_pct)+"%")+cell(all.solved+"/"+all.n)+cell(cost(all)));
 }).join("");
 $("impact").textContent=impact;
+function leaveOne(r,b){
+ const lo=r[b+"_count_at_least_as_many_and_cheaper"],hi=r[b+"_possible_count"];
+ return (lo===hi?lo:lo+"–"+hi)+"/50";
+}
 $("omit").innerHTML=stats.sensitivity.map(r=>row('<th scope="row">'+names[r.arm]+'</th>'+
  cell(r.clean_solved+"/"+r.clean_n)+cell(currency(r.clean_nano))+cell(r.common_solved+"/"+r.common_n)+cell(currency(r.common_nano))+cell(plus(r.medium_clean_saved_pct)+"%")+cell(plus(r.session_clean_saved_pct)+"%")+
- cell(r.medium_count_at_least_as_many_and_cheaper+"/50")+cell(r.session_count_at_least_as_many_and_cheaper+"/50"))).join("");
+ cell(leaveOne(r,"medium"))+cell(leaveOne(r,"session")))).join("");
 $("total").textContent="新增正式判分 "+stats.task_count+" 份，已知 API 费用 "+currency(stats.total_nano,9)+"，另有 "+stats.unpriced+" 次请求用量未知。另有 4 份接入试跑，合计 $0.028161555，已排除。";
 $("print-ledger").innerHTML=Object.keys(tables).map(k=>"<table class='account'>"+ledger(k)+"</table><p class='hint'>"+tables[k].note+"</p>").join("");
 grid();article();historyLine();sequence();reprice();

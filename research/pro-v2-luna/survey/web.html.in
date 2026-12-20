@@ -114,7 +114,7 @@
   <details id="robust">
    <summary>去掉受中断影响的题目，结论会变吗？</summary>
    <p id="impact"></p>
-   <p>46 题同时去掉第 18、19、28、33 题，45 题再去掉第 40 题。节省列用 46 题计算。后两列把 50 题逐一各去掉一题，统计还能达到参照组通过数且费用更低的次数。这些样本高度重叠。历史自适应组沿用实际反馈顺序。</p>
+   <p>46 题同时去掉第 18、19、28、33 题，45 题再去掉第 40 题。节省列用 46 题计算。后两列把 50 题逐一各去掉一题，统计还能达到参照组通过数且费用更低的次数。有未计价请求时，下限为确定达标次数，上限包括仍有可能达标的次数。这些样本高度重叠。历史自适应组沿用实际反馈顺序。</p>
    <div class="scroll" tabindex="0" role="region" aria-label="逐一排除单个任务">
     <table class="account"><thead><tr><th scope="col">方法</th><th scope="col">通过 / 46</th><th scope="col">费用 · 46 题</th><th scope="col">通过 / 45</th><th scope="col">费用 · 45 题</th><th scope="col">比 Medium 节省</th><th scope="col">比 Session 节省</th><th scope="col">达标 · Medium</th><th scope="col">达标 · Session</th></tr></thead><tbody id="omit"></tbody></table>
    </div>

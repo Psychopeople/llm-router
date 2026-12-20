@@ -117,11 +117,16 @@ def note_table(headers,rows):
 def pp(v):
     return f'{v:+.1f}' if v else '0.0'
 
+def sensitivity_count(r,base):
+    lower,upper=r[base+"_count_at_least_as_many_and_cheaper"],r[base+"_possible_count"]
+    return f"{lower}/50" if lower==upper else f"{lower}–{upper}/50"
+
+
 def sensitivity_note(details,groups):
     rows=details["sensitivity"]
     if not rows:return "待全部同题判分完成后复算。"
     def qualify(r,c):
-        return r["solved"]>=c["solved"] and r["nano"]<c["nano"]
+        return not r.get("unpriced",0) and r["solved"]>=c["solved"] and r["nano"]<c["nano"]
     retained={r["arm"]:r for r in rows}
     notes=[]
     for base in ("medium","session"):
@@ -143,7 +148,7 @@ def sensitivity_note(details,groups):
             parts.append(f'相对{NAMES[base]}达标的有 {len(after)} 组'+
                          (f"（与完整结果相比有变化的为{changed}）" if changed else "（名单不变）"))
         notes.append(desc+"，"+"，".join(parts)+"。")
-    return "以下先按可核对金额计算，缺失费用可能改变达标名单。"+"".join(notes)
+    return "以下达标名单只包含能确认完整费用的组。"+"".join(notes)
 
 def matching_note(details):
     if not details["openings"]:
@@ -252,10 +257,10 @@ def markdown(dest,details,groups,vs,info,top,seq):
         note_table(["假设额外费用","核对的后续选择","首次选档分歧（序列位置）"],
             [[f'${r["extra_nano"]/1e9:.9f}',r["checked"],r["first_change"] or "无"] for r in details["feedback_cost"].values()]),
         sensitivity_note(details,groups),
-        "以下 17 组同时移除第 19 题。末两列将 50 题逐一各去掉一题，统计有几次能在余下 49 题里至少达到对照的通过数且 API 总费用更低。这是对单题影响的检查，不能视作 50 轮独立实验。在线自适应组仍沿用实际反馈序列。",
+        "以下 17 组同时移除第 19 题。带 † 的费用仍是小计，节省率为上限。末两列将 50 题逐一各去掉一题，统计有几次能在余下 49 题里至少达到对照的通过数且 API 总费用更低。若有未计价请求，范围下限只计已确认的次数，上限包括金额仍可能达标的次数。这是对单题影响的检查，不能视作 50 轮独立实验。在线自适应组仍沿用实际反馈序列。",
         note_table(["方法","通过","费用","相对 Medium 节省","相对 Session 节省","逐一去题达标 · Medium","逐一去题达标 · Session"],
-            [[NAMES[r["arm"]],f'{r["solved"]}/49',cash(r),f'{r["medium_saved_pct"]:+.1f}%',f'{r["session_saved_pct"]:+.1f}%',
-              f'{r["medium_count_at_least_as_many_and_cheaper"]}/50',f'{r["session_count_at_least_as_many_and_cheaper"]}/50'] for r in details["sensitivity"]]),
+            [[NAMES[r["arm"]],f'{r["solved"]}/49',cash(r),*[f'{r[b+"_saved_pct"]:+.1f}%'+("†" if r["unpriced"] else "") for b in ("medium","session")],
+              sensitivity_count(r,"medium"),sensitivity_count(r,"session")] for r in details["sensitivity"]]),
         "同时移除第 18、19、28、33 题后，剩余 46 题没有这些中断且都有完整费用。再去掉迁移后重算开局的第 40 题得到 45 题。另见下文逐题比对实际历史消息的结果。节省比例基于相同的 46 题。48 题和 47 题的中间结果保留在 CSV 中。排除只改变汇总范围，不重置既有反馈。",
         note_table(["方法","通过 / 46","费用 · 46 题","相对 Medium 节省","相对 Session 节省","通过 / 45","费用 · 45 题"],
             [[NAMES[r["arm"]],f'{r["clean_solved"]}/46',f'${r["clean_nano"]/1e9:.6f}',

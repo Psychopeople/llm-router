@@ -118,6 +118,12 @@ def sensitivity(groups):
                  excluded_solved=omit["solved"],excluded_nano=omit["nano"],
                  **{k:int(value-omit[k]) for k,value in totals[arm].items()})
         omitted=g[SERVER_ERROR]
+        missing=sum(v["unpriced"] for v in g.values())
+        incomplete=[missing-g[i]["unpriced"] for i in range(50)]
+        row.update(unpriced=incomplete[INTERRUPTED],exclude_both_unpriced=incomplete[INTERRUPTED]-omitted["unpriced"],
+                   leave_one_unpriced=sum(n>0 for n in incomplete))
+        for prefix in ("","exclude_both_"):
+            row[prefix+"cost_basis"]="known_subtotal" if row[prefix+"unpriced"] else "complete"
         row.update(usd=usd(row["nano"]),rate=round(100*row["solved"]/49,4),
                    exclude_both_n=48,exclude_both_solved=row["solved"]-omitted["solved"],
                    exclude_both_nano=row["nano"]-omitted["nano"],
@@ -135,17 +141,21 @@ def sensitivity(groups):
                 row[base+"_"+label+"_saved_pct"]=round(100*(1-row[label+"_nano"]/base_nano),4)
         for base in ("medium","session"):
             b=groups[base]
+            check(not any(x["unpriced"] for x in b.values()),"敏感性对照有未知费用")
             diffs=[]
             savings=[]
             for i in range(50):
                 diffs.append(totals[arm]["solved"]-g[i]["solved"]-totals[base]["solved"]+b[i]["solved"])
                 savings.append(100*(1-(totals[arm]["nano"]-g[i]["nano"])/(totals[base]["nano"]-b[i]["nano"])))
+            candidates=[i for i in range(50) if diffs[i]>=0 and savings[i]>0]
+            confirmed=sum(not incomplete[i] for i in candidates)
             reduced=totals[base]["nano"]-b[INTERRUPTED]["nano"]-b[SERVER_ERROR]["nano"]
             row.update({base+"_exclude_both_saved_pct":round(100*(1-row["exclude_both_nano"]/reduced),4),
                         base+"_diff":diffs[INTERRUPTED],base+"_saved_pct":round(savings[INTERRUPTED],4),
                         base+"_min_diff":min(diffs),base+"_max_diff":max(diffs),
                         base+"_min_saved_pct":round(min(savings),4),base+"_max_saved_pct":round(max(savings),4),
-                        base+"_count_at_least_as_many_and_cheaper":sum(p>=0 and c>0 for p,c in zip(diffs,savings))})
+                        base+"_count_at_least_as_many_and_cheaper":confirmed,
+                        base+"_possible_count":len(candidates)})
         rows.append(row)
     return rows
 
