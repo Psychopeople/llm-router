@@ -62,6 +62,29 @@ class SessionPins(unittest.TestCase):
         with self.assertRaises(ValueError):
             hooks.build("my_own_rule", object())
 
+    def test_combines_real_http_client_with_mode_and_bound_endpoint(self):
+        from unittest.mock import patch
+        from .jev_systemone import SystemOne
+        lite = SystemOne(9191,"custom-jev",timeout=12.125).litellm()
+        with self.assertRaisesRegex(ValueError,"closed"):
+            hooks.from_service("user_turn", lite)
+        lite.client = object()
+        with patch.object(hooks, "build") as mocked:
+            self.assertIs(hooks.from_service("user_turn", lite), mocked.return_value)
+            mocked.assert_called_once_with("user_turn", lite.client, model="custom-jev", timeout_ms=12125)
+        for opts in (dict(model=""),dict(timeout_ms=True),dict(timeout_ms=-1)):
+            with self.subTest(opts=opts),self.assertRaises(ValueError):
+                hooks.build("user_turn", lite.client, **opts)
+
+    def test_refuse_silent_classifier_fallback(self):
+        from unittest.mock import AsyncMock
+        router = SimpleNamespace(async_pre_routing_hook=AsyncMock())
+        for reason in (None, "jev_unavailable", "default", ""):
+            router.async_pre_routing_hook.return_value=SimpleNamespace(
+                model="luna-high",routing_decision={"cause":reason})
+            with self.subTest(reason=reason),self.assertRaises(ValueError):
+                asyncio.run(hooks.route(router,[],{},"session-1"))
+
     def test_counts_exclude_retry(self):
         rows, op, wire = fixtures()
         actual = s.validate(list(reversed(rows)), op, wire)

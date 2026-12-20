@@ -10,13 +10,27 @@ MODES = ("every_request", "user_turn", "session_affinity")
 TIERS = dict(SIMPLE="luna-low", MEDIUM="luna-medium", COMPLEX="luna-high", REASONING="luna-high")
 
 
-def build(mode, jev_client):
+def from_service(mode, lite):
+    """Reuse an open SystemOne.litellm() HTTP client for one isolated router."""
+    if lite.client is None:
+        raise ValueError("closed LiteLLM client")
+    return build(mode, lite.client, model=lite.endpoint.model, timeout_ms=int(lite.endpoint.timeout*1000))
+
+
+def build(mode, jev_client, *, model=None, timeout_ms=180000):
     if mode not in MODES or jev_client is None:
         raise ValueError("expected a LiteLLM mode and a Jev client")
+    if type(timeout_ms) is not int or timeout_ms<=0:
+        raise ValueError("positive timeout_ms is required")
+    judge = {"timeout_ms": timeout_ms}
+    if model is not None:
+        if not isinstance(model,str) or not model.strip():
+            raise ValueError("Jev model name is empty")
+        judge["model"] = model
     import litellm
     from litellm.router_api import RoutingContext
     from litellm.router_strategy.complexity_router.complexity_router import ComplexityRouter
-    config = dict(classifier_type="jev", jev_classifier_config={"timeout_ms": 180000},
+    config = dict(classifier_type="jev", jev_classifier_config=judge,
                   tiers=TIERS.copy(), classification_mode="user_turn" if mode=="user_turn" else "every_request",
                   session_affinity=mode=="session_affinity")
     return ComplexityRouter("complexity", RoutingContext(litellm.Router(model_list=[], num_retries=0)),
@@ -38,6 +52,8 @@ async def route(router, prepared_messages, request_kwargs, session_id):
         fields.setdefault("metadata", {})["session_id"] = session_id
     result = await router.async_pre_routing_hook(
         "complexity", fields, messages=deepcopy(prepared_messages), call_type="acompletion")
-    if not result or result.model not in TIERS.values() or not result.routing_decision:
+    if (not result or result.model not in TIERS.values() or not result.routing_decision
+            or result.routing_decision.get("cause") not in {
+                "jev_classifier", "session_affinity_pin", "user_turn_continuation"}):
         raise ValueError("unexpected LiteLLM choice")
     return result.model.removeprefix("luna-"), result.routing_decision["cause"]

@@ -32,14 +32,18 @@ service = SystemOne(port=8765)  # 示例端口，默认请求模型名 open-jev
 effort, receipt = service.codewhale_user(cw_native, latest_request, recent_context="", saving=True)
 result = native_adapters.libsy(messages, "classifier", service.switchyard)
 
-async def classify(text):
+from survey import lite_session_router as hooks
+
+async def classify_turns(prefixes, session_id):
     async with service.litellm() as client:
-        return await client.classify(text)
+        router = hooks.from_service("user_turn", client)
+        for prepared_messages, kwargs in prefixes:
+            yield await hooks.route(router, prepared_messages, kwargs, session_id)
 ~~~
 
 - CodeWhale 由 [Rust 适配](cw_native/__init__.py) 构造状态、双问并解析实际回执。`codewhale_user` 直接传真实用户消息，包含换行或以 `Coding task: ` 开头的原文均由 Rust 处理。历史摘要才用 `service.codewhale(cw_native, summary, saving=True)`，它会按约定将任务与近况分开。二者每次分别触发一次请求，使用时选其一。双问的六种组合仍投影到同一 Luna 的三档。
 - Switchyard 从可见前缀中选题面和近期消息。回调传递原版选出的窗口，调用方须先确认各候选输入长度适合模型。离线历史协议复核保留正式的有界摘要。没有自动截断、自动调低或隐藏重试。
-- LiteLLM 在独立进程内使用 1.113.2 自带的 `HttpJevClassifierClient`、`AsyncHTTPHandler` 和 `ComplexityRouter.aclassify`。只接受 `jev_classifier` 的结果。原生预路由钩子的输入检查另见 [LiteLLM](LITELLM.md)。
+- LiteLLM 在独立进程内使用 1.113.2 自带的 `HttpJevClassifierClient`、`AsyncHTTPHandler`。直接分类使用 `await client.classify(text)`，只接受 `jev_classifier`。上例将同一个客户端接到原生预路由钩子，另接受同一用户轮的续接及会话固定。重试由执行器处理，不交给钩子。传入独立会话 ID，kwargs 中排除 `model`、`messages`、档位与已有会话 ID。须在异步上下文内使用，详见 [LiteLLM](LITELLM.md)。
 - `decide(state, questions)` 限定为 choice 类型。拒绝不完整的回执、错误的选项和非法用量。异常交给调用方处理，不会默默选定某一档。
 
 ## 不调用模型的复核方法

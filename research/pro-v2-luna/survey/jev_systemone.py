@@ -109,6 +109,7 @@ class LiteTier:
         self.endpoint=endpoint
         self.handler=None
         self.router=None
+        self.client=None
 
     async def __aenter__(self):
         import httpx
@@ -128,6 +129,7 @@ class LiteTier:
                 "model":service.model,"timeout_ms":int(service.timeout*1000)})
             context=RoutingContext(litellm.Router(model_list=[],num_retries=0))
             self.router=ComplexityRouter("complexity",context,cfg,jev_client=client,derive_savings_baseline=False)
+            self.client=client
             return self
         except BaseException:
             await self.__aexit__(None,None,None)
@@ -143,6 +145,7 @@ class LiteTier:
         return alias.removeprefix("luna-"),tier.value
 
     async def __aexit__(self,*args):
+        self.client=None
         self.router=None
         if self.handler is not None:
             await self.handler.client.aclose()
