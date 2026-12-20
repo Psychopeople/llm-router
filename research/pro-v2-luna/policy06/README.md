@@ -55,7 +55,9 @@ python -B -m policy06.fleet snapshot
 python -B -m policy06.audit
 ```
 
-全部判完后再同步一次，执行 `python -B -m policy06.audit --replay --final`。脚本在原节点读取已完成的公开轨迹部分，重建每步决策，交叉核验官方测试计数、补丁摘要、逐请求回执、档位、缓存与计费，导出 pairs.csv 和 steps.csv。只计算模型用量一次。
+全部判完后再同步一次，执行 `python -B -m policy06.audit --replay --final`。脚本在原节点读取已完成的公开轨迹部分，重建每步决策，交叉核验官方测试计数、补丁摘要、逐请求回执、档位、缓存与计费，导出 pairs.csv 和 steps.csv。只计算模型用量一次。再执行 `python -B -m policy06.report`，根据这两份表和历史公开数据生成对照页、summary.csv 和 paired.csv。
+
+本次 1 号机因下标 31 的镜像层下载较慢，运行了 `advance.py 1 31 35`。该脚本仅在前面各题均结束、本题未能取得镜像、下一对镜像可用且双方都未生成时工作。临时暂停新题进入，使用同一个调度器与已部署的两组 worker 先完成下标 35，再恢复下标 31。两题仍各自从 Low 开局，没有跨题学习状态。
 
 - `original_current` 复现该题 E 的此前状态，仅将当前批次替换为原始识别结果。与实际档位比较可看出某次修正是否立刻改变了选档。
 - `original_effort` 从第一步起按旧 Session Policy 重算，固定实际轨迹上的观察和用量。可能包含此前不同选档的累积影响。
