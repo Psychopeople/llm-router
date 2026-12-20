@@ -184,6 +184,19 @@ def deadline_note(details,groups):
             '配对胜负、通过率差和区间也按限时统计。若对照通过该题，超时格计入本组漏解。')
 
 
+def stage_session_note(details):
+    x=details["stage_session"]
+    if not x:return ""
+    cut=lambda name:100*(1-x["delta_"+name]/x["full_"+name])
+    return (f'把 Switchyard 原版 Stage 的状态保留到本题结束，{x["cases"]} 题的 {x["requests"]} 次请求'
+            f'均与原记录相符，包含 {x["multiple"]} 批多工具和 {x["retries"]} 次格式重试。'
+            f'两侧都使用常驻进程。只发送新增消息后，原版 drive 调用从 {x["full_drives"]:,} 次降到 '
+            f'{x["delta_drives"]:,} 次，减少 {cut("drives"):.1f}%。送入 Rust 的 JSON 数据从 '
+            f'{x["full_bytes"]:,} 降到 {x["delta_bytes"]:,} 字节，减少 {cut("bytes"):.1f}%。'
+            f'{x["tools"]} 个工具批次的本地耗时中位数由 {x["full_tool_ms"]:.3f} 毫秒变为 '
+            f'{x["delta_tool_ms"]:.3f} 毫秒。这是同一轨迹的离线测量，主模型上下文、用量和账单不变。')
+
+
 def markdown(dest,details,groups,vs,info,top,seq):
     summary=list(groups.values())
     new=[groups[k] for k in ARMS]
@@ -239,6 +252,8 @@ def markdown(dest,details,groups,vs,info,top,seq):
                [[NAMES[r["arm"]],r["n"],r["invoked"],*[f'{r[k]:.3f}' for k in
                  ("fresh_p50_ms","reused_p50_ms","fresh_p95_ms","reused_p95_ms")],r["faster"]] for r in details["streams"]]),
            "复用的仅是 Go、Rust、Node 进程。LiteLLM 两组的调用方式没有变化，用于观察两次测量之间的波动。历史自适应单独在控制机运行原版 JS，原模式与复用模式都取三次中位数。模拟分类传输复用正式记录，不含神经网络前向、API 或排队。三档、历史和主实验费用均保持不变。[分项用时](streams.csv) · [调用说明](STREAMS.md)",
+           "### Switchyard 每个工具批次只处理一次",
+           stage_session_note(details)+" [逐步对照](stage_session.csv) · [源码接入](stage_native/README.md)",
            "## 逐项解释"]
 
     for arm in ARMS:
@@ -461,6 +476,7 @@ def build(final=False):
                  row["cache_turn"],amount("previous_prompt"),amount("cache_gap")])
     case_names=json.loads((HERE.parent/"cases.json").read_bytes())
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
+              stage_note=stage_session_note(details),
               cache_note=cache_turns.describe(details["cache"]),match_note=matching_note(details),impact=sensitivity_note(details,groups),
               deadline_note=deadline_note(details,groups),stats=details,comparisons=comparisons,seq=seq,traces=traces,cases=[x["id"] for x in case_names],
               pairs={a:{p["index"]:{k:p[k] for k in ("solved","calls","nano","unpriced","prompt","output","reasoning","hit","write",

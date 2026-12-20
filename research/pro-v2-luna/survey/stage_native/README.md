@@ -43,3 +43,39 @@ python3 -B check.py target/debug/examples/stage05
 3. 在已保存分类结果的重放中，也可以同时传入 messages 和 target。此时省去在标准输出发送问题的步骤，候选识别和实际选档仍经相同的原版调用。调用方须检查 error 并拒绝把失败算成有效路由。
 
 类别表示同一个 GPT-6 Luna 的三个推理档位。判别模型的推理、输入长度限制与网关调用均由实验宿主负责。此前的 [Python 参考实现](../stage.py) 仅用于解释和离线对照。
+
+## 逐题保留原版 Stage 状态
+
+正式运行使用前文的全量回放。这里验证未来可以怎样消除重复计算。先在上游锁定版本的独立源码副本中运行库测试，再编译一个额外的 example。以已准备离线依赖的 Linux x86-64、Rust 1.96.1、musl 为例。工作区路径应指向上述新副本，不能在共享仓库里直接改源码。
+
+~~~sh
+# 从 pro-v2-luna 目录运行，SY 为解包后的 Switchyard 根目录
+python3 -B survey/stage_native/session_build.py "$SY"
+(
+    cd "$SY" || exit 1
+    export CARGO_BUILD_TARGET=x86_64-unknown-linux-musl
+    export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0
+    cargo test --frozen -p switchyard-libsy --lib -j 2 -- --test-threads=2 &&
+    cargo build --frozen -p switchyard-libsy --example stage_session -j 2 &&
+    strip target/x86_64-unknown-linux-musl/debug/examples/stage_session
+)
+python3 -B survey/stage_native/check_session.py "$FROZEN_STAGE05" "$SY/target/x86_64-unknown-linux-musl/debug/examples/stage_session"
+~~~
+
+本次 `switchyard-libsy --lib` 全部 503 项通过，0 失败、0 跳过。包含 200 项直接位于 stage、llm_class、util::stage、util::tool_signals 和 util::target_pool 模块。原始测试日志 SHA-256 为 `26c62e9fdd8c6b789347fefe30d6838d060b83a3b83be259a0d7d797e363df2e`。范围限于该 Rust 库的单元测试。
+
+[构建脚本](session_build.py) 先校验锁文件和原有 [stage05.rs](stage05.rs)，把原文件逐字嵌入单独的 example，再加入 [会话传输层](session.rs)。生成源码的 SHA-256 为 `f94d24475f65e7c0fe9f2a6553f6dc8c36c9f1a6e958e99a3f61732f166be7dc`。本次去除符号的文件摘要为 `b9b0f9759b34e49aba6d47a72290f8902920a332d5989a236530521289193e5e`。其他构建目录或工具链产生的二进制可能有不同摘要，不能据此覆盖已归档的结果。
+
+~~~python
+from survey.stage_session import StageHost
+from survey.native_adapters import visible
+
+host = StageHost(binary, expected_sha256, visible)
+with host.episode(session_id) as episode:
+    for prefix in official_request_prefixes:
+        decision = episode.decide(prefix)
+~~~
+
+每题用独立进程。传入 32 位小写十六进制会话 ID 和每次请求前的完整可见消息列表。开局只接受 system 和 user，后续一次接收一个完整工具批次。工具结果必须在同一批内按调用 ID 一一对应。Python 检查已见前缀未回写，Rust 检查序号、会话和批次。新增消息只转换一次，仍将当前完整上下文交给原版 `drive` 和 `StageRouter`。格式重试沿用已有决定，下一次将格式修复消息一起发给 Rust。传输失败后关闭会话，无自动重发。不用于 Direct Classifier。
+
+[原生对照](check_session.py) 逐项比对 4 条合成轨迹共 21 次原版决定及诊断，另检查 11 个非法输入。后续 [历史回放](../stage_session_replay.py) 在原执行机上比对真实请求。两侧在同一题内均常驻，用题号与请求位置交替决定先测哪条路径。导出只含摘要与计数，见 [stage_session.csv](../stage_session.csv)。

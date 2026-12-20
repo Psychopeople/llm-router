@@ -525,6 +525,46 @@ def check_cache(folder,groups,details):
             check({k:str(t) for k,t in summary[key[1]].items()}==v,str(key)+" cache summary")
 
 
+def stage_transport(folder,groups,pairs,details):
+    """Reconstruct each real libsy boundary independently from published requests."""
+    import statistics
+    table=unique(rows(folder,"stage_session"),lambda v:v["request_id"],"stage_session")
+    traces=unique((r for r in rows(folder,"replay") if r["arm"]=="stage"),episode,"Stage traces")
+    stages={k:batch for k,batch in groups.items() if k[0]=="stage"}
+    check(stages.keys()==traces.keys() and table.keys()=={s["request_id"] for b in stages.values() for s in b},
+          "Stage transport coverage")
+    counts=Counter(cases=len(stages),requests=len(table),tools=0,retries=0,multiple=0)
+    times={"full":[],"delta":[]}
+    for k,batch in stages.items():
+        total=length=0
+        trace=traces[k]
+        check(trace["node"]==pairs[k]["node"] and trace["session"]==pairs[k]["session"]
+              and int(trace["calls"])==len(batch),f"Stage trace {k[1]}")
+        for j,v in enumerate(batch):
+            r=table[v["request_id"]]
+            ctx=f"Stage transport {v['request_id']}"
+            tools=int(v["tools"])
+            active=int(v["kind"]!="retry")
+            total+=active
+            length=(length+tools+1 if j else 2)
+            check(all(v[f]==r[f] for f in ("effort","reason","index","step","attempt","kind")) and
+                  all(r[f]==trace[f] for f in ("session","trace_sha256","node")) and r["session"]==v["session"] and
+                  re.fullmatch("[0-9a-f]{64}",r["decision_sha256"]) and int(r["tool_calls"])==tools and
+                  r["first"]==("delta" if (k[1]+j)%2 else "full") and int(r["prefix_messages"])==length and
+                  int(r["delta_drives"])==active and int(r["full_drives"])==active*total,ctx+" boundary")
+            counts.update(tools=int(bool(tools)),retries=1-active,multiple=int(tools>1))
+            for mode,observations in times.items():
+                size=int(r[mode+"_bytes"])
+                ns=int(r[mode+"_ns"])
+                check(ns>0 and (size>0 if active else size==0),ctx+" timing")
+                counts.update({mode+"_bytes":size,mode+"_drives":int(r[mode+"_drives"])})
+                if tools:observations.append(ns)
+    expected=dict(counts)
+    for name,measurements in times.items():
+        expected[name+"_tool_ms"]=round(statistics.median(measurements)/1e6,5)
+    check(expected==details["stage_session"],"Stage transport totals")
+
+
 def timings(folder,groups,details):
     table=unique(rows(folder,"streams"),lambda r:r["arm"],"streams")
     stats=unique(details["streams"],lambda r:r["arm"],"stream JSON")
@@ -629,6 +669,7 @@ def verify(folder=ROOT):
     continued(folder,groups,pairs)
     check_reads(summary,totals,groups)
     check_cache(folder,groups,details)
+    stage_transport(folder,groups,pairs,details)
     timings(folder,groups,details)
     print(f"17 x 50 tasks, {len(groups)} new episodes, {len(seen)} API requests, "
           f"{total['judge_calls']} local decisions, known USD {money(total['nano'])}, {total['unpriced']} unpriced")

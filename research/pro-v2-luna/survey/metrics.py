@@ -13,7 +13,7 @@ from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
 from . import stream_replay, cache_turns, gh_defaults, openings, direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
-from . import gh_controller
+from . import gh_controller, stage_session_replay
 
 from .recovery import INDEX as INTERRUPTED
 from .restore_edits import INDEX as SERVER_ERROR
@@ -416,6 +416,8 @@ def publish(final):
         if path.exists():forms.extend(json.loads(path.read_bytes()))
     paired_stage=stage_replay.validate(stage,order,traces,final)
     if paired_stage:table(dest/"stage_observations.csv",paired_stage)
+    incremental=stage_session_replay.published(audit.CACHE,order,traces,queues) if final else []
+    if incremental:table(dest/"stage_session.csv",incremental)
     native=lite_trace.validate(forms,order,traces,final)
     if native:table(dest/"lite_transport.csv",native)
     overrides=lite_precedence.load(audit.CACHE,WORKERS,final)
@@ -424,6 +426,7 @@ def publish(final):
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
     details=dict(streams=streams,cache=cache,task_lookups=task_lookups,
+                 stage_session=stage_session_replay.stats(incremental) if incremental else {},
                  awf_controller=gh_controller.stats(pipeline) if pipeline else {},
                  awf_defaults=gh_defaults.pool_summary(defaults),awf_identity=gh_defaults.identity_summary(identity),
                  openings=headers,matched=exact,controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,

@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const {top:result,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
+const {top:result,stage_note,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
 const fx=(n,d=1)=>n==null?"—":Number(n).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const currency=(n,d=6)=>n==null?"—":"$"+fx(n/1e9,d);
 const mark=r=>r?.unpriced?"†":"";
@@ -187,6 +187,7 @@ $("prices").innerHTML=Object.entries(stats.price_levels).map(([k,s])=>row('<th s
 $("stream-rows").innerHTML=stats.streams.map(r=>row('<th scope="row">'+names[r.arm]+'</th>'+
  cell(ln(r.n))+cell(r.invoked?ln(r.invoked):"原样复测")+cell(fx(r.fresh_p50_ms,3))+cell(fx(r.reused_p50_ms,3))+
  cell(fx(r.fresh_p95_ms,3))+cell(fx(r.reused_p95_ms,3))+cell(ln(r.faster)))).join("");
+$("stage-session").textContent=stage_note;
 $("streams").hidden=!stats.streams.length;
 $("cache-note").textContent=cache_note;
 $("cache-rows").innerHTML=stats.cache.directions.map(r=>row('<th scope="row">'+directions[r.turn]+'</th>'+

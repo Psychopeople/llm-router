@@ -116,6 +116,8 @@ async function run(){
     }));
     await page.locator("#streams summary").click();
     assert.equal(await page.locator("#stream-rows tr").count(),11);
+    assert((await page.locator("#stage-session").innerText()).includes("515 次请求"));
+    assert((await page.locator("#stage-session").innerText()).includes("510 次"));
     assert.equal(await page.locator("#stream-rows tr").filter({hasText:"原样复测"}).count(),2);
     await checkWidth();
     await page.locator("#exact summary").click();

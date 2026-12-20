@@ -90,6 +90,8 @@
     <table class="account"><thead><tr><th scope="col">方法</th><th scope="col">决策数</th><th scope="col">调用次数</th><th scope="col">原 P50</th><th scope="col">复用 P50</th><th scope="col">原 P95</th><th scope="col">复用 P95</th><th scope="col">复用更快</th></tr></thead><tbody id="stream-rows"></tbody></table>
    </div>
    <p>历史自适应单独计时，其他组只测本地决策和传输适配。复用已记录的分类答复，不含模型推理、分类 API 和排队。<a href="STREAMS.md">如何接入与复核</a> · <a href="streams.csv">下载结果</a></p>
+   <h3>Switchyard 每个工具批次只处理一次</h3>
+   <p><span id="stage-session"></span> <a href="stage_session.csv">逐步对照</a> · <a href="stage_native/README.md">源码接入</a></p>
   </details>
   <details id="cache">
    <summary>换档后还读到了多少缓存？</summary>
