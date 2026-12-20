@@ -18,7 +18,7 @@
 | [LiteLLM 1.113.2](LITELLM.md) | ComplexityRouter.aclassify、get_model_for_tier 及基于原版 Router 校验的别名配置 | 正式分类使用当前摘要。四种标签映射到三档。静态别名接上次 Session Policy，别名本身不选档 | [原生预路由输入](native_inputs.csv) · [用户轮次与会话](lite_sessions.csv) · [两条出站协议](lite_transport.csv) · [显式覆盖](lite_precedence.csv) |
 | [gh-aw 48701bc5 与 gh-aw-firewall 3381f70d](gh_native.md) | InferLabels、Table.Route、原始 cost-balanced 表，原 JS 的 buildSummary、selectAdaptive、applyRun | 查表组补 Vela 难度，继承可映射 OpenAI 候选的档位。自适应组设三个逻辑名，按实际到达顺序逐题反馈。正式组分开运行 | [原生标签](awf_labels.csv) · [仅 Luna 的候选池](offers.csv) · [排序与自适应串联](gh_controller.md) |
 
-共同判别器 [Open-Jev](SYSTEMONE.md) 的本地权重、温度和量化版本在 [versions.json](versions.json)。正式使用本机服务，协议复核改用原版服务与归档分数。原始输入对照另在 CPU 上用原模型重新判别。两种检查不重复计入正式费用。
+共同判别器 [Open-Jev](SYSTEMONE.md) 的本地权重、温度和量化版本在 [versions.json](versions.json)。正式使用本机服务，协议复核改用原版服务与归档分数。原始输入对照另在 CPU 上用原模型重新判别。随后把原始输入和各自的新分数一起接回 [原版 HTTP 服务](native_http.csv)。两种检查不重复计入正式费用。
 
 ## 使用入口
 
@@ -28,6 +28,8 @@
 - [verify_export.py](verify_export.py) 可从发布表离线复算。核验上游原始消息、分数、模型调用、判分和账本的命令另见 [RUNBOOK](RUNBOOK.md)。原始轨迹保留在五台工作机，仓库仅发布分析所需的摘要和数值。
 
 ## 上游测试覆盖
+
+实验 005 的 287 项本地自动化测试全部通过。覆盖固定输入与费用核验、工具和格式重试、各项目接口、长输入拒绝、请求去重、恢复和反馈时序。复现命令在 [运行手册](RUNBOOK.md)。以下上游测试另计。
 
 | 范围 | 通过项 | 边界 |
 |---|---:|---|
