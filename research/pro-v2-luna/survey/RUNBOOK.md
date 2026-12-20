@@ -16,7 +16,7 @@ PowerShell 使用 Python 3.12、NumPy、[Node 22.16.0](gh_native.md#冻结工作
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_verify_export survey.test_continuation survey.test_openings survey.test_cache_turns survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_verify_export survey.test_continuation survey.test_openings survey.test_cache_turns survey.test_native_stream survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -116,6 +116,7 @@ python -B -m survey.stage_replay
 python -B -m survey.order_replay
 python -B -m survey.gh_levels
 python -B -m survey.gh_clock
+python -B -m survey.stream_replay 0 1 2 4 workflow
 # 确认在线 550 份判分和判别核验均已完成，按下文说明关闭本批次的 judge.py
 python -B -m survey.direct_contrast --score
 python -B -m survey.native_turns --score
@@ -123,6 +124,10 @@ python -B -m survey.report --final
 ~~~
 
 原始快照保存在 `local/<RUN>`。不经 Git 传输题目全文、模型原文、凭据、容器输出或补丁。确认所有节点 COMPLETE、判分完整、审计和回放通过后，按 pid、工作目录和命令身份核实，仅关闭本批次专用进程与 SSH 转发，原始证据保留。
+
+### 复核原始与常驻程序的调用
+
+每台执行节点完成 `survey.replay` 后，可在本地分别运行 `python -B -m survey.stream_replay 0`，其余节点换用 1、2、4。所有工作流已确认后再运行 `python -B -m survey.stream_replay workflow`。两份回放都屏蔽外部请求，结果只存本地，原始轨迹不变。详见[进程复用与限制](STREAMS.md)。
 
 ### 核对 17 组的实际开局
 
