@@ -217,6 +217,11 @@ def worker(payload):
         check(importlib.metadata.version("litellm")=="1.113.2","LiteLLM")
         for name,pin in payload["lite"].items():
             check(sha256((Path(litellm.__file__).parent/name).read_bytes()).hexdigest()==pin,"LiteLLM "+name)
+        if "native" in payload:
+            for name in ("lite_session_router","native_http"):
+                (root/(name+".py")).write_text(payload[name],encoding="utf8")
+            import native_http
+            return asyncio.run(native_http.exercise(rt,payload,sys.modules[__name__]))
         return asyncio.run(execute(rt,payload["temperature"],payload["probe"]))
 
 
@@ -304,19 +309,26 @@ print(json.dumps({f:(root/f).read_bytes().decode() for f in %s}))
     return files
 
 
-def collect(node,sources,probe):
+def collect(node,sources,probe,*,native=None):
     from . import audit,lite_boundary,submissions
     from .fleet import remote,RUN,PY
     payload=dict(node=node,sources=sources,client=Path(__file__).with_name("jev_systemone.py").read_text(encoding="utf8"),
                  files=audit.PINS["files"],temperature=audit.PINS["jev"]["temperature"],
                  lite=lite_boundary.PINS,probe=probe)
+    if native is not None:
+        from .lite_sessions import PINS as session_pins
+        check(not probe and bool(native["judges"]),"native input set")
+        payload.update(native=native,lite=lite_boundary.PINS|session_pins)
+        for name in ("lite_session_router","native_http"):
+            payload[name]=Path(__file__).with_name(name+".py").read_text(encoding="utf8")
     program=base64.b64encode(gzip.compress(submissions.remote_source(__file__).encode())).decode()
     code='import base64,gzip;exec(compile(gzip.decompress(base64.b64decode("'+program+'")),"<systemone>","exec"))'
     cmd=(f"cd {RUN};test -f run.log;test ! -d /proc/$(cat run.pid); "
          f"env -i PATH=/usr/bin:/bin /usr/bin/unshare --net nice -n 14 timeout -k 20s 900s "
          f"{PY[node]} -BI -c '{code}'")
     data=json.loads(gzip.decompress(remote(node,cmd,gzip.compress(encode(payload)))))
-    check(set(r["arm"] for r in data)==set(ARMS),"missing arms")
+    expected=("classifier",) if native and native["direct_only"] else ARMS
+    check(set(r["arm"] for r in data)==set(expected),"missing arms")
     print(node,dict(Counter(v["arm"] for v in data)),flush=True)
     return [dict(node=node,**v) for v in data]
 

@@ -45,11 +45,12 @@ python -B -m survey.stream_replay 0 1 2 4 workflow
 if (-not (Test-Path local/survey05n/direct-contrast.json)) { python -B -m survey.direct_contrast --score }
 if (-not (Test-Path local/survey05n/native-turns.json)) { python -B -m survey.native_turns --score }
 python -B -m survey.lite_sessions
+python -B -m survey.native_http
 python -B -m survey.metrics --final
 python -B -m survey.report --final
 ~~~
 
-[Open-Jev 服务协议](SYSTEMONE.md)以原始 logits 验证 2,931 个判别请求，仅在隔离网络内启动原版服务。需要事先准备 [CodeWhale 的 Rust 依赖](cw_native/upstream_tests.md)。[CodeWhale 旧接口](cw_native/contract_wire.md)的核对单独保留。
+[Open-Jev 服务协议](SYSTEMONE.md)以原始 logits 验证 2,931 个判别请求，仅在隔离网络内启动原版服务。需要事先准备 [CodeWhale 的 Rust 依赖](cw_native/upstream_tests.md)。[CodeWhale 旧接口](cw_native/contract_wire.md)的核对单独保留。另用 `python -B -m survey.native_http --direct-only` 只检查原生 Switchyard 窗口。去掉参数会在原生输入打分、LiteLLM 会话复核结束后联测三种原版客户端，重建 [native_http.csv](native_http.csv)。两个命令都禁止调用新模型。
 
 各项目的额外源码对照均与求解主循环隔离。运行时不能用 Python 的优化选项关闭断言。
 
@@ -157,6 +158,7 @@ python -B -m survey.stream_replay 0 1 2 4 workflow
 python -B -m survey.direct_contrast --score
 python -B -m survey.native_turns --score
 python -B -m survey.lite_sessions
+python -B -m survey.native_http
 python -B -m survey.report --final
 ~~~
 

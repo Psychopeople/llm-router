@@ -176,3 +176,56 @@ class Binding(unittest.TestCase):
         with self.assertRaises(ValueError):validate([item,item])
         with self.assertRaisesRegex(ValueError,"missing"):validate([],True)
         with self.assertRaisesRegex(ValueError,"frozen"):validate([item],True)
+
+class NativeHTTP(unittest.TestCase):
+    def test_transport_control_keeps_original_billing_and_decision(self):
+        from . import native_http as combo
+        old = dict(state_hash="old",question_hash="q")
+        new = dict(old,state_hash="native")
+        event = dict(key="k",index=1,arm="classifier",effort="high",choice=dict(judge=old))
+        row = dict(index=1,request_id="k",eligible=1,native="low",summary="high",native_hash="native")
+        scores = {"k":{"native":new}}
+        controls,selected = combo.targets([row,{"eligible":0}],scores,[event])
+        self.assertEqual(selected,{"k":row})
+        self.assertEqual(event["effort"],"high")
+        self.assertIs(event["choice"]["judge"],old)
+        self.assertIs(controls[0]["choice"]["judge"],new)
+        self.assertEqual(controls[0]["effort"],"low")
+        for mod in (dict(index=4),dict(summary="medium"),dict(native_hash="old"),dict(arm="saving")):
+            with self.subTest(change=mod),self.assertRaises(ValueError):
+                combo.targets([row|mod],scores,[event])
+        with self.assertRaises(ValueError):
+            combo.targets([row,row],scores,[event])
+
+    def test_codewhale_credit_only_from_matching_dual_opening(self):
+        from . import native_http as combo
+        old = dict(question_hash="q")
+        scores = {"d":{"native":dict(old,state_hash="h")}}
+        first = dict(key="d",index=4,arm="dual",effort="high",choice=dict(judge=old))
+        second = dict(first,key="s",arm="saving",effort="low")
+        row = dict(source_id="d",request_id="s",arm="saving",index=4,eligible=1,
+                   native="medium",summary="low",native_hash="h")
+        combo.targets([row],scores,[first,second])
+        for change in (dict(index=2),dict(arm="saving")):
+            with self.assertRaises(ValueError):
+                combo.targets([row],scores,[first|change,second])
+
+    def test_input_change_stays_separate_from_transport_change(self):
+        from . import native_http as combo
+        src = dict(native="medium",summary="low",different=1,native_hash="h")
+        item = dict(request_id="k",state_sha256="h",arm="complexity",index=4,step=1,
+                    question_sha256="q",trace_sha256="t",request_sha256="z",actual="medium",native="medium",
+                    model="m",cw_valid=None,input_tokens=12,probability_gap=1e-8,confidence_gap=1e-7,
+                    different=0,answer_changes=0)
+        def validate(rows):
+            return combo.compare(rows,{"k":src},{"k":12})
+        csvrow = validate([item])[0]
+        self.assertEqual([csvrow[k] for k in ("formal","local","http","input_changed","http_changed","continuations")],
+                         ["low","medium","medium",1,0,12])
+        for rows in ([],[item,item]):
+            with self.assertRaises(ValueError):
+                validate(rows)
+        for mod in (dict(probability_gap=.1),dict(confidence_gap=float("nan")),dict(actual="low"),
+                    dict(native="low"),dict(state_sha256="n"),dict(answer_changes=1)):
+            with self.subTest(change=mod),self.assertRaises(ValueError):
+                validate([item|mod])
