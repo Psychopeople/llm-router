@@ -134,7 +134,7 @@ const tables={
   note:"模型输入含缓存读、写。输出含推理。清单组含独立分类用量。Open-Jev 单列为本地处理 Token，未重复计入 API。"},
  route:{cols:["Low","Medium","High","升档","降档","Jev 次数","P50 毫秒","P95 毫秒","Jev 计算 P50 毫秒"],
   fmt:r=>[ln(r.low),ln(r.medium),ln(r.high),ln(r.up),ln(r.down),ln(r.judge_calls),fx(r.p50_ms,2),fx(r.p95_ms,2),fx(r.jev_p50_ms,2)],
-  note:"档位按执行请求计。路由耗时含取证、通信与等待，不含整题固定后的保持和格式重试。Jev 计算时间单列。Vela 复用了历史开局信号。历史自适应在启动执行器前已选档，在线分位数留空。原版 JS 离线计时见该组详情。"}
+  note:"档位按执行请求计。路由耗时含取证、通信与等待，不含整题固定后的保持和格式重试。Jev 计算时间单列。Vela 复用开局信号。任务分流的耗时分位数包含通道结果的题内复用。历史自适应在启动执行器前已选档，在线分位数留空。原版 JS 离线计时见该组详情。"}
 };
 function ledger(view){
  const t=tables[view];

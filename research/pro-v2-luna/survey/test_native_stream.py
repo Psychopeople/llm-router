@@ -136,3 +136,19 @@ class PairedResults(unittest.TestCase):
         from . import stream_replay as sr
         rec=sr.summarize("task","worker",[(1,5,1),(2,1,0),(1,1,0)],lambda vals,q:sum(vals))
         self.assertEqual((rec["invoked"],rec["frames"],rec["n"],rec["faster"]),(1,1,3,1))
+
+    def test_task_key_is_recomputed_per_episode_and_checked_against_process_io(self):
+        from . import stream_replay as sr
+        def step(kind,prompt,n,session="s"):
+            return dict(arm="task",kind=kind,session=session,opening_sha256="hash",prompt=prompt,replay_frames=n,
+                        vela_lane="agentic",effort="high",latency_us=1200,reason="lane_agentic")
+        series=[step("opening",100,1),step("tools",199999,1),step("tools",200000,0),step("tools",500,1),
+                step("retry",550,0),step("tools",510,0),step("opening",510,1,"other")]
+        def checked():return sr.task_lookups(series,lambda vals,q:sum(vals),True)
+        totals=checked()
+        self.assertEqual([s["task_lookup"] for s in series],["first","first","repeat","first",None,"repeat","first"])
+        self.assertEqual((totals["first"]["n"],totals["repeat"]["n"]),(4,2))
+        series[5]["replay_frames"]=1
+        with self.assertRaisesRegex(ValueError,"wrong task invocation"):checked()
+        series[5].update(replay_frames=0,effort="medium")
+        with self.assertRaisesRegex(ValueError,"task projection drift"):checked()

@@ -161,6 +161,35 @@ def summarize(arm,scope,times,quantile):
                 faster=sum(x>y for x,y in zip(f,p,strict=True)))
 
 
+def task_lookups(steps,quantile,final=False):
+    """Separate elapsed decisions for distinct projection inputs and local cache hits.
+
+    The signal vector is fixed throughout each session. The deployed cache key
+    depends only on Active and the 200k threshold within that session.
+    """
+    prev={}
+    seen={}
+    times={"first":[],"repeat":[]}
+    for r in steps:
+        r["task_lookup"]=None
+        if r["arm"]!="task":continue
+        session=r["session"]
+        previous=prev.get(session)
+        prev[session]=r["prompt"]
+        if r["kind"]=="retry":continue
+        require((previous is None)==(r["kind"]=="opening"),"task predecessor")
+        key=(session,r["kind"]!="opening",(previous or 0)>=200000)
+        first=key not in seen
+        lane=(r["opening_sha256"],r["vela_lane"],r["effort"])
+        require(seen.setdefault(key,lane)==lane and r["reason"]=="lane_"+r["vela_lane"],"task projection drift")
+        if final:require(r["replay_frames"]==int(first),"wrong task invocation count")
+        label="first" if first else "repeat"
+        r["task_lookup"]=label
+        times[label].append(r["latency_us"]/1000)
+    return {k:dict(n=len(values),p50_ms=quantile(values,.5),p95_ms=quantile(values,.95))
+            for k,values in times.items()}
+
+
 def compare(cache,steps,workflow,events,quantile):
     from . import gh_clock,plan
     for n in plan.WORKERS:worker_times(cache,n,steps)

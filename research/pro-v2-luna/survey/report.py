@@ -48,7 +48,7 @@ def outcome(arm,row,b,vs,seq):
     elif arm=="catalog":
         s+=f'独立分类 {main} 次，费用 ${float(row["router_usd"]):.6f}，占本组 {100*row["router_nano"]/row["nano"]:.1f}%。无效清单回退 {flag.get("invalid_catalog",0)} 次。'
     elif arm=="complexity":
-        s+=f'复杂度判断分布为 {distribution(b["tiers"])}。后两类共同进入 High。'
+        s+=f'复杂度判断分布为 {distribution(b["tiers"])}。SIMPLE 走 Low，MEDIUM 走 Medium，COMPLEX 和 REASONING 走 High。'
     elif arm=="alias":
         s+=f'{row["main_calls"]} 次执行请求的别名、目标档及外发档一致。'
     elif arm=="table":
@@ -208,7 +208,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
                 f'${r["main_difference"]/1e9:+.6f}',f'${r["router_nano"]/1e9:.6f}',f'${r["total_difference"]/1e9:+.6f}'] for r in details["controls"]]),
            "[导出复跑分解](controls.csv)",
            "## 实际换档与时间",
-           "Low、Medium、High 按主执行请求计，换档按相邻请求的目标档计算。路由耗时包含取证、分类器排队和通信，剔除单纯保持与格式重试。Open-Jev 计算中位数取自原始服务回执。Vela 使用历史开局信号，不计首次推理时间。历史自适应由 0 号机在启动执行器之前选档。执行机仅记录读取选档结果的时间，故该组在线分位数留空，原版 JS 的单独复测见下文。",
+           "Low、Medium、High 按主执行请求计，换档按相邻请求的目标档计算。路由耗时包含取证、分类器排队和通信，剔除单纯保持与格式重试。Open-Jev 计算中位数取自原始服务回执。Vela 复用开局信号，不计信号推理时间。任务分流的分位数含题内已经算过的通道结果。历史自适应由 0 号机在启动执行器之前选档。执行机仅记录读取选档结果的时间，故该组在线分位数留空，原版 JS 的单独复测见下文。",
            note_table(["方法","Low","Medium","High","换档题数","升 / 降","路由 P50 毫秒","路由 P95 毫秒","Jev P50 毫秒"],
                [[NAMES[r["arm"]],r["low"],r["medium"],r["high"],r["changed"],f'{r["up"]} / {r["down"]}',
                 *(f'{r[key]:,.2f}' if r[key] is not None else "—" for key in ("p50_ms","p95_ms","jev_p50_ms"))]for r in new]),
@@ -286,6 +286,12 @@ def build(final=False):
     observed={a:outcome(a,groups[a],details["behavior"][a],vs,seq)
                 for a in ARMS if a in groups}
     info={a:{**item,**observed.get(a,dict(observed="等待完整判分",conclusion=""))} for a,item in METHODS.items()}
+    first,repeated=(details["task_lookups"][k] for k in ("first","repeat"))
+    if first["n"] and repeated["n"]:
+        info["task"]["observed"]+=(
+            f' 同题首次出现的通道输入 {first["n"]} 次，整次路由耗时中位 {first["p50_ms"]:.2f} 毫秒。'
+            f'已有结果可复用的 {repeated["n"]} 次，中位 {repeated["p50_ms"]:.2f} 毫秒。'
+            '这里复用的是路由选择结果，与主模型的提示词缓存分别统计。')
     for control in details["controls"]:
         a=control["arm"]
         base=NAMES[control["baseline"]]
@@ -363,7 +369,7 @@ def build(final=False):
         info[arm]["observed"]+=text
     for a,n in details["lite_transport"].items():
         if n:
-            info[a]["observed"]+=(f' 另在本机模拟接口复核 {n} 个请求前缀。实际部署名走 Responses，实验的逻辑档位名走 Chat Completions。核对消息、工具与推理设置，未调用外部模型。')
+            info[a]["observed"]+=(f' 另在本机复核 {n} 个请求前缀。在模拟中，真实模型名走 Responses，逻辑档位名走 Chat Completions。核对消息、工具与推理设置，未调用外部模型。')
     for a,m in details["native_inputs"].items():
         if not m["n"]:continue
         scope=f'原生输入有 {m["scored"]}/{m["n"]} 个开局可重新判别，{m["changed"]} 次选档与实验摘要不同。'

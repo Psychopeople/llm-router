@@ -327,6 +327,7 @@ def publish(final):
                        decision_hash=rec["decision_hash"])
     streams=stream_replay.compare(audit.CACHE,steps,seq,data[0]["adaptive"],qtile) if final else []
     if streams:table(dest/"streams.csv",streams)
+    task_lookups=stream_replay.task_lookups(steps,qtile,final)
     outcomes={a:behavior(a,order) for a in ARMS}
     for arm in ARMS:
         outcomes[arm]["agent_status"]=dict(Counter(v["row"]["status"] for v in evidence[arm].values()))
@@ -411,7 +412,8 @@ def publish(final):
     lite={a:sum(r["arm"]==a for r in native) for a in ("alias","complexity")}
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
-    details=dict(streams=streams,cache=cache,awf_defaults=gh_defaults.pool_summary(defaults),awf_identity=gh_defaults.identity_summary(identity),
+    details=dict(streams=streams,cache=cache,task_lookups=task_lookups,
+                 awf_defaults=gh_defaults.pool_summary(defaults),awf_identity=gh_defaults.identity_summary(identity),
                  openings=headers,matched=exact,controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
                  gh_selector=dict(n=len(elapsed),p50_ms=qtile(elapsed,.5),p95_ms=qtile(elapsed,.95)),
                  feedback_cost=gh_impact.summary(fee_rows),price_levels=prices,order_replay=order_replay.summarize(randomized,groups),

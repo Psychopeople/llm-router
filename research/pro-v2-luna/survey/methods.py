@@ -11,9 +11,9 @@ NAMES=dict(none="关闭思考",low="固定 Low",medium="固定 Medium",high="固
     classifier="直接分类",stage="阶段路由",dual="双维决策",catalog="清单分类",saving="节费门槛",
     complexity="复杂度分类",alias="模型别名",table="离线路由表",adaptive="历史自适应")
 
-def item(project,original,question,method,adapter,link):
+def item(project,original,question,method,adapter,link,url=None):
     return dict(project=project,original=original,question=question,method=method,
-                adapter=adapter,url=PROJECTS[project],link=link)
+                adapter=adapter,url=url or PROJECTS[project],link=link)
 
 METHODS={
  "mom":item("vLLM","MoM V1 Balance · Score",
@@ -22,7 +22,7 @@ METHODS={
     "单独测试评分分支，省去任务优先级覆盖。Off 归 Low，Max 归 High。评分耗时不含上次已完成的 Vela 推理。","VLLM.md"),
  "task":item("vLLM","MoM V1 Balance · Task",
     "加入任务优先级，能否让简单检索与复杂代码修改走不同档位？",
-    "把相同的语义信号、工具可用状态及工具循环标记送入官方 DSL 与 Go 决策引擎。每批工具结束后重新确定任务通道。",
+    "使用开局 Vela 信号、是否处在工具循环及上次输入是否达到 20 万 Token。每批工具后重新查通道，同题相同条件复用此前 Go 引擎的完整结果。",
     "实际执行模型固定。工具型及长上下文通道映射为 High，普通代码映射为 Medium，快速任务映射为 Low。长文本条件参考前一次输入量。","VLLM.md"),
  "classifier":item("Switchyard","LLM Classifier",
     "让决策模型直接在三个档位中选择，会比阶段规则更准或更省吗？",
@@ -46,12 +46,13 @@ METHODS={
     "Open-Jev 二选一时，Strong 概率约 75% 才能达到 50% 置信度，节费门槛只拦低于 75% 的建议。节费组默认回退 Fast，普通双维组回退 Strong。","cw_native/README.md"),
  "complexity":item("LiteLLM","Jev ComplexityRouter",
     "先分任务复杂度再查档位，是否比让判别器直接选档更有效？",
-    "运行 LiteLLM 原版 ComplexityRouter.aclassify 和 get_model_for_tier，把 Open-Jev 作为判别后端。工具结束后再次分类。",
+    "开局及每批工具后，把实验摘要交给原版 ComplexityRouter.aclassify，用 Open-Jev 分类并由 get_model_for_tier 映射。预路由钩子处理原始消息的效果另做离线对照。",
     "SIMPLE、MEDIUM、COMPLEX、REASONING 映射为 Low、Medium、High、High。后两类合并，执行网关与其余组一致。","LITELLM.md"),
  "alias":item("LiteLLM","Effort aliases",
     "同一模型注册为三个别名后，能否保持选档与网关实际发送一致？",
     "通过 LiteLLM Router 注册三个候选配置，复用此前 Session Policy 的 Go 程序与先验选择别名，取回配置中的 reasoning_effort 并验证外发档位。",
-    "别名承担配置映射。决策仍来自 Session Policy。与历史组的差异同时包含重新采样波动，不能据此认定别名提高了通过率。","LITELLM.md"),
+    "正式请求经统一网关直接发送选定档位，Router.acompletion 仅作本机模拟。决策仍来自 Session Policy，与历史组的差异含重新采样波动。","LITELLM.md",
+    "https://github.com/BerriAI/litellm/blob/v1.113.2/litellm/router.py"),
  "table":item("gh-aw","Routing Table",
     "复用离线任务排名，一次查表可否获得接近动态策略的成本和通过率？",
     "AWF 原版 Go 逻辑提取任务和范围标签，读取官方 cost-balanced 表，按原排序取首个提供商为 OpenAI 且档位可用的候选。整题保持该档。",

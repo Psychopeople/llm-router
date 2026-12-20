@@ -435,13 +435,33 @@ def timings(folder,groups,details):
     stats=unique(details["streams"],lambda r:r["arm"],"stream JSON")
     check(stats.keys()==table.keys()==set(NEW),"paired timing coverage")
     buckets=defaultdict(list)
+    task={"first":[],"repeat":[]}
     for (a,i),batch in groups.items():
-        for v in batch:
+        used={}
+        for pos,v in enumerate(batch):
             x,y,j=[int(v[k]) for k in ("replay_fresh_ns","replay_reused_ns","replay_frames")]
             active=v["reason"] not in ("task_hold","format_retry")
             check(min(x,y)>0 and j>=0 and (not j or active and a not in ("adaptive","alias","complexity")),
                   f"{a}[{i}] transport")
             if a!="adaptive" and active:buckets[a].append((x/1e6,y/1e6,j))
+            if a=="task" and v["kind"]!="retry":
+                key=(bool(pos),pos>0 and int(batch[pos-1]["prompt"])>=200000)
+                fresh=key not in used
+                source="first" if fresh else "repeat"
+                lane=(v["vela_lane"],v["effort"])
+                check(v["task_lookup"]==source and j==int(fresh) and used.setdefault(key,lane)==lane
+                      and v["reason"]=="lane_"+lane[0], f"task[{i}] cached Go result")
+                task[source].append(int(v["latency_us"])/1000)
+            else:check(not v["task_lookup"],f"{a}[{i}] unexpected lookup")
+    for source,times in task.items():
+        q=details["task_lookups"][source]
+        check(len(times)==q["n"]>0,"task input coverage")
+        times.sort()
+        for level in (50,95):
+            pos=(len(times)-1)*level/100
+            a=int(pos)
+            expected=times[a]+(times[min(a+1,len(times)-1)]-times[a])*(pos-a)
+            check(abs(expected-q[f"p{level}_ms"])<=0.000051,"task input timing")
     for r in rows(folder,"workflow"):
         values=[]
         for prefix in ("offline","reused"):
