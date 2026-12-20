@@ -42,6 +42,8 @@ def inspection(argv):
 def classify(command, runner):
     """Return a role and normalized identity. Ambiguous shell is a barrier."""
     text = command.strip()
+    if runner:
+        text = re.sub(r"\s+2>&1\s*$", "", text)
     if not text or re.search(r"[\n\r;|<>\x60$()\\#]", text):
         return "ambiguous", ""
     try:
