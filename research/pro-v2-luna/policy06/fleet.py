@@ -19,9 +19,9 @@ CACHE = ROOT / "local" / RUN
 FROZEN = ROOT / "local" / "dynamic04"
 # Final assignment. Two unstarted Ansible pairs stay on the historical kernel.
 QUEUES = [[4,13,29,41,45,1,16,24,37,46,5,42],
-          [3,6,14,23,26,31,35,44,15,49,8,9,22,36],
+          [3,6,14,23,26,31,35,44,15,49,8,9,22,36,27],
           [0,7,17,28,43,48,25,10,20,38],
-          [11,12,19,27,30,32,34],
+          [11,12,19,30,32,34],
           [2,18,21,33,40,47,39]]
 assert sorted(sum(QUEUES, [])) == list(range(50))
 ROOT_CMD = "cd " + RUN + ";"
