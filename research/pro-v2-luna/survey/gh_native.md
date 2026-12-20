@@ -83,3 +83,11 @@ second = gh_native.adaptive([{"effort": first["effort"], "solved": 1, "usd": 0.0
 | Linux x64 | `8142d37c6f2f372ef040419e7a111a6baf17df89f8078d02447d6c639ae20c1d` |
 
 固定运行时先校验文件摘要，再检查版本、V8 和代表性的衰减数值。原部署文件保持冻结。完整判分前的快照复核也会对每条已选档的历史执行原版 JS。
+
+同一台本机分别用 Node 24.22.3 和 22.16.0 执行 economy、balanced、robust。每档各 1,002 条完整历史，共 3,006 条。两版导出的顺序、选档、探索或常规身份、通过数和费用文件逐字节一致。三份原始离线 JSON 的摘要如下。它们只保存选择及汇总记录，不包含上文出现末位差异的中间权重。
+
+| 设置 | JSON 文件 SHA-256 |
+| --- | --- |
+| economy | `c6c71dddc30759e81199b4d5d0ebd6d0b589efcd9880c30cbee1de22b28e18f8` |
+| balanced | `aecb3689728197c828726bbc5b3837e11923f3302166541566444413ad2e7264` |
+| robust | `0a19d601b58ea2f4c8293c8414297ab5b927374faded0b3d9106b7a163a30b66` |
