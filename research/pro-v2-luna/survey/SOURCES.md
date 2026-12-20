@@ -32,6 +32,7 @@
 | 范围 | 通过项 | 边界 |
 |---|---:|---|
 | [vLLM Go](go_upstream.md) | 32 个顶层测试、40 个子测试 | 含 Balance 的 33 个场景。离线构建只编译相关源码，未使用的依赖以空类型或遇调用即失败的占位隔离 |
+| [vLLM 阶梯与会话](vllm_session_tests.md) | 70 个顶层测试、112 个子测试 | 历史两组和别名组所用的模式、效用与工具逻辑。另对照[原始参数与单模型设置](session_native/README.md) |
 | [Switchyard Rust](stage_native/README.md) | 503 | libsy 全部库单测，其中 200 项在本轮相关模块 |
 | [CodeWhale Rust](cw_native/upstream_tests.md) | 23 | 9 项不需要清单，14 项用固定清单，按原函数提取后运行 |
 | [LiteLLM Python](LITELLM.md) | 1,842 | 复杂度、Jev、上下文和推理强度四组。部署版和锁定版 HTTPX 均通过，同一用例计一次，每轮有 785 条第三方警告 |

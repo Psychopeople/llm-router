@@ -13,7 +13,7 @@ from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
 from . import stream_replay, cache_turns, gh_defaults, openings, direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
-from . import gh_controller, stage_session_replay, paired_outcomes, jev_systemone_replay, direct_windows
+from . import gh_controller, stage_session_replay, paired_outcomes, jev_systemone_replay, direct_windows, session_probe
 
 from .recovery import INDEX as INTERRUPTED
 from .restore_edits import INDEX as SERVER_ERROR
@@ -179,7 +179,7 @@ def step_row(event):
     ret={k:event[k] for k in ("arm","index","step","attempt","effort","previous","delta","change","expired_idle_s","committed","level0","updates","finish","status","elapsed_s")}
     ret.update(http_status=event["http_status"],session=c["session"],request_id=event["key"],opening_sha256=c["opening_sha256"],input_sha256=c["input_sha256"],
         state_sha256=c["state_sha256"],kind=c["evidence"]["kind"],reason=c["reason"],latency_us=c["latency_us"],
-        latency_scope=latency_scope(event["arm"]),
+        latency_scope=latency_scope(event["arm"]),session_source=c.get("source_hash") if event["arm"]=="alias" else None,
         tools=len(calls),issues="|".join(x["issue"] for x in calls),source_label=c.get("label"),model_pair=c.get("source_pair"),
         vela_score=c.get("vela_score"),vela_lane=c.get("vela_lane"),tier=c.get("tier"),thinking=c.get("thinking"),
         effective_tier=c.get("effective_tier"),effective_thinking=c.get("effective_thinking"),
@@ -390,6 +390,7 @@ def publish(final):
     traces={}
     headers={}
     exact=[]
+    probes=[]
     if final:
         check(not direct_stats["unmeasured"],"缺少结构化输入复核")
         table(dest/"sensitivity.csv",robust)
@@ -411,6 +412,9 @@ def publish(final):
         headers,exact=openings.cohorts(messages,groups,ARMS)
         table(dest/"openings.csv",messages)
         table(dest/"matched.csv",exact)
+        probes=session_probe.published(data,messages)
+        for name,rows in zip(("session_probe","session_signals"),session_probe.tables(probes),strict=True):
+            table(dest/(name+".csv"),rows)
     turn_file=audit.CACHE/"native-turns.json"
     raw_turns=json.loads(turn_file.read_bytes()) if turn_file.exists() else {}
     native_inputs=native_turns.validate(raw_turns,order,queues,traces,final)
@@ -439,6 +443,7 @@ def publish(final):
     details=dict(streams=streams,cache=cache,task_lookups=task_lookups,overlap=overlap,
                  stage_session=stage_session_replay.stats(incremental) if incremental else {},
                  systemone=jev_systemone_replay.stats(systemone),
+                 session_probe=session_probe.stats(probes) if probes else {},
                  awf_controller=gh_controller.stats(pipeline) if pipeline else {},
                  awf_defaults=gh_defaults.pool_summary(defaults),awf_identity=gh_defaults.identity_summary(identity),
                  openings=headers,matched=exact,controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,

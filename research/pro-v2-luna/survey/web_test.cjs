@@ -78,6 +78,14 @@ async function run(){
    assert(await page.locator("#next").isDisabled());
    await page.locator("#back").click();
    assert.equal(await page.inputValue("#task"),"48");
+   if(final){
+    await page.locator("#utility summary").click();
+    assert.equal(await page.locator("#utility-rows tr").count(),5);
+    assert((await page.locator("#utility-note").innerText()).includes("1,395 条工具返回"));
+    const totals=await page.locator("#utility-rows tr").first().locator("td").allTextContents();
+    assert.deepEqual(totals,["299","0","50","326","0","50"]);
+    await checkWidth();
+   }
    await page.locator("#work summary").click();
    await page.locator("#timeline button").first().click();
    assert.equal(await page.inputValue("#method"),"adaptive");

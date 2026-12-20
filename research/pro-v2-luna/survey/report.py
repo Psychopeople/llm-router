@@ -269,6 +269,12 @@ def markdown(dest,details,groups,vs,info,top,seq):
            note_table(["项目","策略","核对点","结果","数据"],[
                 [v["project"],v["name"],v["aspect"],v["finding"],f'[逐条]({v["file"]})']
                 for v in alignment.rows(details,groups)]),
+           "## 为什么 Session Policy 复跑组与原版设置会选不同的档",
+           alignment.session_note(details["session_probe"]),
+           "逐次保留实测历史和候选，临时替换参数并调用原版 Go。每列均与各自的正式选择比较，方向表示相对于该次实测档位的变化。各行可能命中同一个请求，不可相加。",
+           note_table(["替换项","Session 更高","更低","涉及题数","别名组更高","更低","涉及题数"],
+                      alignment.session_rows(details["session_probe"])),
+           "[参数和工具结果如何核验](session_native/README.md) · [逐步选择](session_probe.csv) · [逐工具证据](session_signals.csv)",
            "## 逐项解释"]
 
     for arm in ARMS:
@@ -500,6 +506,8 @@ def build(final=False):
     case_names=json.loads((HERE.parent/"cases.json").read_bytes())
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
               alignment=alignment.rows(details,groups),service_note=alignment.service_note(details),
+              utility_note=alignment.session_note(details["session_probe"]),
+              utility_rows=alignment.session_rows(details["session_probe"]),
               stage_note=stage_session_note(details),overlap_note=paired_outcomes.describe(details["overlap"],NAMES),
               cache_note=cache_turns.describe(details["cache"]),match_note=matching_note(details),impact=sensitivity_note(details,groups),
               deadline_note=deadline_note(details,groups),stats=details,comparisons=comparisons,seq=seq,traces=traces,cases=[x["id"] for x in case_names],

@@ -288,6 +288,58 @@ def evidence(folder, groups, pairs, details):
                       other["summary_hash"]==r["judge_input"], f"{name} {key} native input")
 
 
+def session_effects(folder,groups,details):
+    for name,pin in (("session_probe","23c006c440f41ab5e968d203efadeed9bb553319b911ae0a997b18b26625fb6b"),
+                     ("session_signals","67e80dd2ecb72632bd19c485395825d9a70d35050d7575f235885626163f68d9")):
+        data=(folder/(name+".csv")).read_bytes().replace(b"\r\n",b"\n")
+        check(sha256(data).hexdigest()==pin,name+" changed")
+    history=list(rows(folder.parent/"dynamic","steps"))
+    alias=[r for (a,_),rs in groups.items() if a=="alias" for r in rs]
+    index=unique(history+alias,lambda r:r["request_id"],"vLLM source")
+    obs=unique(rows(folder,"session_probe"),lambda r:r["request_id"],"session probe")
+    tools=unique(rows(folder,"session_signals"),lambda r:(r["request_id"],int(r["tool_index"])),"tool attribution")
+    headers=unique(rows(folder,"openings"),episode,"openings")
+    modes=("value_margin","prior","no_pace","tariff","joint")
+    check(obs.keys()==index.keys(),"session probe coverage")
+    for k,r in obs.items():
+        step=index[k]
+        head=headers[episode(r)]
+        name=r["arm"]
+        src="session_source" if name=="alias" else "input_sha256"
+        check(all(step[z]==r[z] for z in ("arm","index","step","attempt")) and
+              r["trace_sha256"]==head["trace_sha256"] and r["session"]==head["session"] and
+              r["source_hash"]==step[src] and r["tools"]==step["tools" if name=="alias" else "calls"] and
+              r["held"]==step["previous"] and r["actual"]==step["effort"],"session probe source "+k)
+        active=name!="ladder" and r["kind"]=="tools"
+        check(all((r[m] in LEVELS if active else r[m]=="") for m in modes) and
+              bool(r["utility_sha256"])==active and bool(int(r["candidates"]))==active,
+              "session alternate decision "+k)
+    for (k,i),t in tools.items():
+        check(episode(t)==episode(obs[k]) and 0<=i<int(obs[k]["tools"]) and
+              t["accepted"]==(t["parsed"] if t["why"]=="accepted" else ""),"session tool "+k)
+    check(set(details["session_probe"])=={"ladder","session","alias"},"session arms")
+    for name,g in details["session_probe"].items():
+        subset=[v for v in obs.values() if v["arm"]==name]
+        batch=[v for v in subset if v["kind"]=="tools"]
+        signals=[t for t in tools.values() if t["arm"]==name]
+        check(len(subset)==g["n"] and len(batch)==g["batches"] and
+              sum(int(v["valid_calls"])>0 for v in batch)==g["eligible"] and
+              dict(Counter(t["why"] for t in signals))==g["admission"] and
+              sum(int(t["code"])>=0 and bool(t["parsed"]) and (t["parsed"]=="pass")!=(t["code"]=="0")
+                  for t in signals if t["code"])==g["conflicts"],"tool summary "+name)
+        for key in ("tools","runners","parsed_pass","parsed_fail","accepted_pass","accepted_fail","candidates"):
+            check(sum(int(v[key]) for v in batch)==g[key],"wrong count "+name+" "+key)
+            if "_" in key:
+                fld,label=key.split("_")
+                check(sum(t[fld]==label for t in signals)==g[key],"wrong signals "+name+" "+key)
+        check(set(g["effects"])==(set() if name=="ladder" else set(modes)),"session modes")
+        for key,result in g["effects"].items():
+            changes=[v for v in batch if v[key]!=v["actual"]]
+            check(result==dict(changed=len(changes),tasks=len({v["index"] for v in changes}),
+                               higher=sum(LEVELS.index(v[key])>LEVELS.index(v["actual"]) for v in changes)),
+                  "policy sensitivity "+name+" "+key)
+
+
 def direct_windows(folder,groups,details):
     raw=(folder/"direct_inputs.csv").read_bytes().replace(b"\r\n",b"\n")
     check(sha256(raw).hexdigest()=="7449716cbf59348e231bdbe0be95b816bd0b8a9e69944879426d077fc624a0ca",
@@ -787,6 +839,7 @@ def verify(folder=ROOT):
           details["unpriced"]==total["unpriced"],"report totals")
     evidence(folder,groups,pairs,details)
     systemone(folder,groups,details)
+    session_effects(folder,groups,details)
     verdicts(folder,groups,pairs,summary,details)
     compare_headers(folder,groups,pairs,details)
     omissions(folder,pairs,details)

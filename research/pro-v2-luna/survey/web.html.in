@@ -59,6 +59,18 @@
      <tbody id="alignment-rows"></tbody></table>
    </div>
   </details>
+  <details id="utility">
+   <summary>Session Policy 的低成本有多依赖实验设置？</summary>
+   <p id="utility-note"></p>
+   <p>每次只比较眼前这一次选择，下一步回到当时的真实历史。下表记录相对实测选档的变化次数。一条请求可能受多个参数影响，各行不能相加。</p>
+   <div class="scroll" tabindex="0" role="region" aria-label="Session Policy 选档的参数敏感性">
+    <table class="account">
+     <thead><tr><th scope="col">替换项</th><th scope="col">Session 更高</th><th scope="col">更低</th><th scope="col">涉及题数</th><th scope="col">别名组更高</th><th scope="col">更低</th><th scope="col">涉及题数</th></tr></thead>
+     <tbody id="utility-rows"></tbody>
+    </table>
+   </div>
+   <p><a href="session_native/README.md">上游参数与工具信号</a> · <a href="session_probe.csv">逐步对照</a> · <a href="session_signals.csv">逐工具证据</a></p>
+  </details>
   <details id="work"><summary>查看 gh-aw 的逐题选择和反馈顺序</summary>
     <p>每列代表一次按题选档。按实际开局顺序排列，每次决策只读取先前已完成的反馈。点按可跳转到对应请求。</p>
     <div class="scroll"><div id="timeline"></div></div>

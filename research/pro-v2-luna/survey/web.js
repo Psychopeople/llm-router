@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const {top:result,alignment,service_note,overlap_note,stage_note,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
+const {top:result,alignment,service_note,utility_note,utility_rows,overlap_note,stage_note,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
 const fx=(n,d=1)=>n==null?"—":Number(n).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const currency=(n,d=6)=>n==null?"—":"$"+fx(n/1e9,d);
 const mark=r=>r?.unpriced?"†":"";
@@ -30,6 +30,9 @@ $("task").innerHTML=opts(cases.map((id,i)=>[i,nr(i)+"  "+tiny(id)]));
 $("title").textContent=result.title;
 $("conclusion").textContent=result.text;
 $("economy").textContent=result.economy;
+$("utility").hidden=!utility_rows.length;
+$("utility-note").textContent=utility_note;
+$("utility-rows").innerHTML=utility_rows.map(([label,...x])=>row('<th scope="row">'+label+'</th>'+x.map(n=>cell(n)).join(""))).join("");
 $("alignment").hidden=!alignment.length;
 $("service-note").textContent=service_note;
 $("service-note").hidden=!service_note;

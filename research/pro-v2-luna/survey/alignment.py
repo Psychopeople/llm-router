@@ -79,3 +79,31 @@ def rows(d,groups):
              f'候选严格限于 Luna 时选出 {distribution(p["strict"])}。',"offers.csv"),
         item("adaptive","原表排序后，同名模型能否探索不同档？",controller,"awf_controller.csv"),
     ]
+
+def session_note(probes):
+    if not probes:return ""
+    a,b=probes["session"],probes["alias"]
+    def total(key):return sum(s[key] for s in probes.values())
+    rejected=sum(s["admission"].get("unparsed_command",0) for s in probes.values())
+    return (f'在 Session Policy 的 {a["batches"]} 个工具批次和 LiteLLM 别名组的 {b["batches"]} 个批次中，'
+            f'只恢复上游的任务价值与换档门槛，分别有 {a["effects"]["value_margin"]["higher"]} 次和 '
+            f'{b["effects"]["value_margin"]["higher"]} 次会选更高档。同一 Luna 的 {total("candidates"):,} 个候选动作'
+            '在原效用函数中均未产生跨模型缓存重写费、换模型摩擦或回切惩罚。'
+            f'加上 Effort Ladder，三组共 {total("tools"):,} 条工具返回。原文解析器读到 '
+            f'{total("parsed_pass")} 条通过和 {total("parsed_fail")} 条失败摘要，'
+            f'其中 {rejected} 条未通过单条命令解析。最终只有 {total("accepted_fail")} 条失败、'
+            f'{total("accepted_pass")} 条通过被采纳。测试通过后的降档规则没有触发。')
+
+
+def session_rows(probes):
+    if not probes:return []
+    out=[]
+    for key,label in (("value_margin","任务价值与换档门槛"),("prior","三档成功率先验"),
+                      ("tariff","按 Token 单价与默认长度估算"),("no_pace","去掉测试通过后的提速信号"),
+                      ("joint","同时改变以上四项")):
+        row=[label]
+        for arm in ("session","alias"):
+            v=probes[arm]["effects"][key]
+            row.extend((v["higher"],v["changed"]-v["higher"],v["tasks"]))
+        out.append(row)
+    return out

@@ -17,7 +17,7 @@ PowerShell 使用 Python 3.12、NumPy、[Node 22.16.0](gh_native.md#冻结工作
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
 python -B -m survey.gh_pipeline_build
-python -B -m unittest survey.test_audit survey.test_submissions survey.test_verifier_timeout survey.test_metrics survey.test_paired_outcomes survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.test_gh_controller survey.test_gh_upstream survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_upstream survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_stage_session survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_jev_systemone survey.test_verify_export survey.test_continuation survey.test_openings survey.test_cache_turns survey.test_native_stream survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
+python -B -m unittest survey.test_audit survey.test_submissions survey.test_verifier_timeout survey.test_metrics survey.test_paired_outcomes survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.test_gh_controller survey.test_gh_upstream survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_upstream survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_stage_session survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_session_probe survey.test_jev_systemone survey.test_verify_export survey.test_continuation survey.test_openings survey.test_cache_turns survey.test_native_stream survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -39,6 +39,7 @@ python -B -m survey.gh_clock
 python -B -m survey.gh_controller
 python -B -m survey.vllm_openings
 python -B -m survey.openings
+python -B -m survey.session_probe
 python -B -m survey.stream_replay 0 1 2 4 workflow
 python -B -m survey.metrics --final
 python -B -m survey.report --final
@@ -55,6 +56,8 @@ python -B -m survey.report --final
 | [CodeWhale](cw_native/CATALOG.md) | `python -B -m unittest survey.cw_native.test_catalog_contract`，另见 [置信度检查](GATE.md) | 对照用户轮次、单候选、截断处理和 Rust 判别函数。汇总时输出 turns.csv，每题记录工具批次带来的额外分类开销。 |
 | [LiteLLM](LITELLM.md) | `python -B -m survey.lite_boundary 1` | 在已部署机器上限制网络为环回地址，验证原生 Router 请求、别名、四级分类和格式重试。 |
 | [gh-aw](gh_native.md) | `python -B -m unittest survey.test_gh_matrix` | 用原表遍历 240 个标签组合和候选子集，检查 JS 历史反馈。offers.csv 单列只提供 Luna 三档的查表结果。另用 `survey.test_gh_defaults` 验证原生无分类输入及同模型三档的探索限制。[串联控制器](gh_controller.md)再执行 6 种配置各 50 次，核对查表、候选准入和回复回执。没有新增解题成绩。 |
+
+[历史两组的 Go 测试](vllm_session_tests.md)与[实测参数对照](session_native/README.md)分别核验上游默认行为和实测适配。`python -I -B survey/vllm_session_tests.py` 在本机执行原版单测，`python -B -m survey.session_probe` 复核 1,516 个历史步骤。
 
 [上游 Go 测试](go_upstream.md)从锁定源码核对 vLLM 与 gh-aw 配方。gh-aw 另有[原版 Node 测试](gh_upstream.md)，覆盖控制器和历史反馈。CodeWhale 的[原版 Rust 测试](cw_native/upstream_tests.md)与自己的适配测试分开计数。
 
@@ -129,6 +132,7 @@ python -B -m survey.fleet status
 python -B -m survey.fleet snapshot
 python -B -m survey.replay
 python -B -m survey.openings
+python -B -m survey.session_probe
 python -B -m survey.audit --final
 python -B -m survey.direct_input
 python -B -m survey.decision_check 1 --submissions
@@ -140,6 +144,7 @@ python -B -m survey.lite_precedence
 python -B -m survey.stage_replay
 python -B -m survey.stage_session_replay
 python -B -m survey.openings
+python -B -m survey.session_probe
 python -B -m survey.order_replay
 python -B -m survey.gh_levels
 python -B -m survey.gh_clock
