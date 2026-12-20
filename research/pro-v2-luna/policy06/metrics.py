@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 import csv
 from decimal import Decimal
+from hashlib import sha256
 import json
 from math import comb
 from pathlib import Path
@@ -76,7 +77,10 @@ def cost_interval(a, b, samples=20000, seed=606):
 
 
 def load():
+    from .fleet import RUN
     tasks = [c["id"] for c in json.loads((ROOT/"cases.json").read_bytes())]
+    pending = {("C", 20)} if RUN == "policy06" else set()
+    deadline_ids = {}
     groups = {arm:{} for arm in NEW + HIST}
     for source, arms in ((ROOT/"dynamic", set(HIST)-{"alias"}), (ROOT/"survey", {"alias"}), (HERE, set(NEW))):
         for row in read(source/"pairs.csv"):
@@ -89,11 +93,25 @@ def load():
             groups[arm][i] = Counter({k:int(row[k] or 0) for k in FIELDS})
             assert int(row["solved"]) in (0, 1)
             if arm in NEW:
-                assert row["verdict"] == ("PASSED" if int(row["solved"]) else "FAILED")
-                assert int(row["solved"]) == int(int(row["passed"]) == int(row["required"]))
+                session = sha256(f"{RUN}/{arm}/{tasks[i]}".encode()).hexdigest()[:32]
+                assert row["session"] == session
+                assert (row["verdict"] == "TIMEOUT") == ((arm, i) in pending)
+                if row["verdict"] == "TIMEOUT":
+                    from .deadline import proof
+                    rec = proof()
+                    assert (arm,i) == ("C",20) and row["solved"] == "0" and not row["passed"]
+                    assert row["patch"] == rec["ended"]["generated"]["sha256"]
+                    assert row["session"] == rec["ended"]["generated"]["session"]
+                    assert int(row["nano"]) == 2558840 and not row["verify_s"]
+                    deadline_ids[arm, i] = rec["request_ids"]
+                else:
+                    assert row["verdict"] == ("PASSED" if int(row["solved"]) else "FAILED")
+                    assert int(row["solved"]) == int(int(row["passed"]) == int(row["required"]))
     assert all(sorted(rows) == list(range(50)) for rows in groups.values())
     steps = list(read(HERE/"steps.csv"))
     assert len(set(x["request_id"] for x in steps)) == len(steps)
+    for (a, task), ids in deadline_ids.items():
+        assert [x["request_id"] for x in steps if x["arm"] == a and int(x["index"]) == task] == ids
     counts = {(arm,i):Counter() for arm in NEW for i in range(50)}
     last = defaultdict(lambda: "low")
     for row in steps:

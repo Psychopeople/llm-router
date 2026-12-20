@@ -30,9 +30,17 @@ E 使用实验 004 同一 Go 可执行文件和独立 100 题画像。Low/Medium
 在 `research/pro-v2-luna` 目录执行。公开表检查使用标准库，直接核算每条和逐题费用，不请求模型。历史检查额外核对 C 的规则能否重现 004 Session 和 005 alias 的动作。历史回放不能代替策略独立生成。
 
 ```powershell
-python -B -m unittest policy06.test_simple policy06.test_refine policy06.test_audit policy06.test_metrics dynamic.test_evidence dynamic.test_dynamic dynamic.test_audit
+python -B -m unittest policy06.test_simple policy06.test_refine policy06.test_audit policy06.test_metrics policy06.test_deadline dynamic.test_evidence dynamic.test_dynamic dynamic.test_audit
 python -B -m policy06.metrics
 ```
+
+### 官方判分超时的口径
+
+实验 006 共有 100 份独立提交、99 份正式判分。唯一例外为下标 20 的 C 组。官方脚本达到原定 3,000 秒上限，没有返回奖励。保留首判状态，不延长时限，不重跑。E 的同题为 6/7，官方未通过。
+
+- [超时记录](timeout20.json)包含判分运行中和结束时的文件摘要、时限、容器记录及 6 个请求 ID。[deadline.py](deadline.py) 核对文件、时间和提交信息，按原计价函数复算全部 6 次请求。未给官方结果填入分数。仅在 RUN 为 `policy06` 时检查这份归档，其他批次仍要求全部判分齐全。
+- [逐题表](pairs.csv)的 `solved` 表示在时限内确认通过。超时行标记为 `verdict=TIMEOUT`、`solved=0`，保留费用，`passed` 和 `verify_s` 留空。比较完整正式判分时，两组同时排除下标 20。
+- [回归测试](test_deadline.py)检查公开表和凭据，只有原始快照在本地时才执行完整的私有账本核验。使用原机的本地快照与回放文件可以离线执行 `python -B -m policy06.audit --final`。公开 CSV 的检查不需要这些快照。
 
 ## 在空目录复现真实实验
 

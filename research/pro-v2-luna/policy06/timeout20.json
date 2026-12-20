@@ -1,0 +1,62 @@
+{
+  "ended": {
+    "begin_s": 1797752888,
+    "container_sha256": "3049662e366f2a76cd387a52b018b424904402138a37d313840a7565b73750e5",
+    "end_ns": 1797755889426302041,
+    "files": {
+      "attempts.jsonl": "206257c4d96db47df92606e091de9176426badbe08f65b1e08485c1e1f80c07f",
+      "choices.jsonl": "840d3478d513dd8e0c8090820175c4be4847358c395af3f442dcaec19ae632a2",
+      "generated.json": "3039288acfb84239fc307b146eaa997c5f754e7c163410d03bae8d19bb3c28c5",
+      "model.patch": "64768664da439107df6d399fb0f6fb46a5946297df7b591d795a684b3598c811",
+      "traj.json": "ad008e6e7ee001e0660a41a67872a12dc56d4bd696699e6c95f6136b81f38af6"
+    },
+    "generated": {
+      "id": "instance_element-hq__element-web-b007ea81b2ccd001b00f332bee65070aa7fc00f9-vnan",
+      "image": "ghcr.1ms.run/scaleapi/swe-bench_pro-v2@sha256:8018b2b2c34ced1ef985ab2f35987ce09fcf091cb530c695c0596f9fbbcfc6e1",
+      "patch_bytes": 2833,
+      "seconds": 87.85,
+      "session": "c951a35db2cbb9644c1f690abd368a84",
+      "sha256": "64768664da439107df6d399fb0f6fb46a5946297df7b591d795a684b3598c811",
+      "status": "Submitted"
+    },
+    "limit_s": 3000,
+    "log_n": 179,
+    "log_sha256": "0e1f022df265da3d28870476353dd652db757011d36285b39096122f2cd97b63",
+    "verification_ns": 1797752892854531467,
+    "wait_s": "2999.9999877150403",
+    "worker_log_sha256": "c660a0c7e5ed5e630985526f4567aee922bd4d690c2b63528c16075a13a6ea54",
+    "worker_sha256": "97a732cf784afd9308a16ec03d0315348967d1f9ccab12988b07cb3b6588bdb0"
+  },
+  "observed": {
+    "active_at": 1797753611,
+    "container_sha256": "3049662e366f2a76cd387a52b018b424904402138a37d313840a7565b73750e5",
+    "files": {
+      "attempts.jsonl": "206257c4d96db47df92606e091de9176426badbe08f65b1e08485c1e1f80c07f",
+      "choices.jsonl": "840d3478d513dd8e0c8090820175c4be4847358c395af3f442dcaec19ae632a2",
+      "generated.json": "3039288acfb84239fc307b146eaa997c5f754e7c163410d03bae8d19bb3c28c5",
+      "model.patch": "64768664da439107df6d399fb0f6fb46a5946297df7b591d795a684b3598c811",
+      "traj.json": "ad008e6e7ee001e0660a41a67872a12dc56d4bd696699e6c95f6136b81f38af6"
+    },
+    "generated": {
+      "id": "instance_element-hq__element-web-b007ea81b2ccd001b00f332bee65070aa7fc00f9-vnan",
+      "image": "ghcr.1ms.run/scaleapi/swe-bench_pro-v2@sha256:8018b2b2c34ced1ef985ab2f35987ce09fcf091cb530c695c0596f9fbbcfc6e1",
+      "patch_bytes": 2833,
+      "seconds": 87.85,
+      "session": "c951a35db2cbb9644c1f690abd368a84",
+      "sha256": "64768664da439107df6d399fb0f6fb46a5946297df7b591d795a684b3598c811",
+      "status": "Submitted"
+    },
+    "log_n": 179,
+    "log_sha256": "0e1f022df265da3d28870476353dd652db757011d36285b39096122f2cd97b63",
+    "verification_ns": 1797752892854531467,
+    "worker_sha256": "97a732cf784afd9308a16ec03d0315348967d1f9ccab12988b07cb3b6588bdb0"
+  },
+  "request_ids": [
+    "ca364b4024d045608506f1ef7ccd0874",
+    "c3df99a9e31848db92ed2be396a46db5",
+    "c9cf1af732eb4cc99beb4216a386b35c",
+    "926a3862e55845a99576e2b78a06a830",
+    "c394dbfa54654d97bb5c0503d4340e95",
+    "7c1309f9dad54368a4fa88742230e4c8"
+  ]
+}

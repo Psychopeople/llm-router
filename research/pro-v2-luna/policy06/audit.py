@@ -57,23 +57,31 @@ def audit(data, final):
     for path, digest in ((FROZEN/"router", ROUTER_SHA), (FROZEN/"prior.json", PRIOR_SHA),
                          (ROOT/"cases.json", CASES_SHA), (ROOT/"pins.json", PINS_SHA)):
         check(sha256(path.read_bytes()).hexdigest() == digest, str(path))
+    # Only the archived run has this documented timeout. Other runs require all 100 verdicts.
+    deadline = final and RUN == "policy06"
+    if final:
+        check(len(data) == len(QUEUES), "unexpected node count")
     # Scope the old auditor's identifiers to this dataset. Its rates and all receipt checks stay intact.
     with patch.multiple(raw, RUN=RUN, QUEUES=QUEUES, ARMS=ARMS, CACHE=FROZEN):
-        groups, events = raw.audit(data, final)
+        groups, events = raw.audit(data, final and not deadline)
     if not final:
         return groups, events, {}
     extras = {}
+    if deadline:
+        from .deadline import supplement
+        extras['C',20] = supplement(data, groups, events)
     evidence = {}
     for node, doc in enumerate(data):
         ids = raw.unique_id(json.loads((CACHE/f"{node}.replay.json").read_bytes(),
                                        object_pairs_hook=audit_tests.unique), "request_id")
         for arm, cases in doc["exported"].items():
             for task, v in cases.items():
-                row = v["row"]
-                k = arm, row["index"]
-                extras[k] = dict(task=task, node=node, session=row["session"], verdict=v["result"],
-                                 passed=v["passed"], required=v["required"], patch=v["patch"],
-                                 status=row["status"], seconds=row["seconds"], verify_s=row["verify_s"])
+                if 'row' in v:
+                    row = v["row"]
+                    k = arm, row["index"]
+                    extras[k] = dict(task=task, node=node, session=row["session"], verdict=v["result"],
+                                     passed=v["passed"], required=v["required"], patch=v["patch"],
+                                     status=row["status"], seconds=row["seconds"], verify_s=row["verify_s"])
                 old = "low"
                 for choice in v["choices"]:
                     rid = choice["calibration_id"]
