@@ -21,6 +21,30 @@ class ReleaseSignals(unittest.TestCase):
                 call, = evidence([assistant(command), result(output="1 passed in 0.1s")])["calls"]
                 self.assertTrue(call["barrier"])
 
+    def test_only_directly_attributable_git_reviews(self):
+        stats = " 2 files changed, 3 insertions(+)"
+        hunk = "diff --git a/x b/x\nindex 1..2\n--- a/x\n+++ b/x\n@@ -2 +2 @@\n-b\n+a"
+        body = "git diff --check && git diff --stat"
+        for cmd, output, expected in [
+            (body, stats, "checked_patch"),
+            ("git diff --stat && git diff --check && git diff -- x | head -n 20", stats, "checked_patch"),
+            ("grep foo x; git diff -- x", hunk, "patch_read"),
+            ("cat foo | head; "+body, stats, "patch_read"),
+            ("pytest; "+body, stats, None),
+            ("git diff --check | head && git diff --stat", stats, None),
+            ("echo hi; "+body, stats, None), ("git diff --check || git diff --stat", stats, None),
+            ("sed -i 1d x; "+body, stats, None), ("git diff --check; git diff --stat | head", stats, None),
+            ("cat x; "+body, "cat: x: No such file or directory\n"+stats, None),
+        ]:
+            with self.subTest(command=cmd):
+                c, = evidence([assistant(cmd), result(output=output)])["calls"]
+                if expected is None:
+                    self.assertTrue(c["barrier"])
+                else:
+                    self.assertEqual(c["activity"], expected)
+                    self.assertFalse(c["barrier"])
+                self.assertFalse(c["test_runner"])
+
     def test_identifiers_are_batch_local(self):
         a = assistant("cd /repo && python -m pytest", "ls")
         a["extra"]["actions"].reverse()

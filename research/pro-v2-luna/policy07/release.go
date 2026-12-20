@@ -61,7 +61,8 @@ func (g *codingState) evidence(calls []Call, tests []string) (string, bool) {
 			} else if blocked == "" {
 				blocked = "unverified_test"
 			}
-		} else if call.Kind != "read" && call.Kind != "diff_check" && blocked == "" {
+		} else if call.Kind != "read" && call.Kind != "diff_check" &&
+			call.Kind != "checked_patch" && call.Kind != "patch_read" && blocked == "" {
 			blocked = "uncertain_command"
 		}
 		if blocked == "" && call.Barrier != "" {
@@ -99,9 +100,11 @@ func (g *codingState) evidence(calls []Call, tests []string) (string, bool) {
 	if g.commands == nil {
 		g.commands, g.results = make(map[string]bool), make(map[string]bool)
 	}
-	fresh := false
+	fresh, reviewed := false, false
 	for _, call := range calls {
-		fresh = fresh || (!g.commands[call.Key] && !g.results[call.Result])
+		newRead := !g.commands[call.Key] && !g.results[call.Result]
+		fresh = fresh || newRead
+		reviewed = reviewed || (newRead && call.Kind == "checked_patch")
 		g.commands[call.Key], g.results[call.Result] = true, true
 	}
 	if !fresh {
@@ -109,6 +112,9 @@ func (g *codingState) evidence(calls []Call, tests []string) (string, bool) {
 		return "repeated_read", false
 	}
 	g.reads++
+	if reviewed {
+		return "checked_patch", true
+	}
 	if g.reads >= 2 {
 		return "distinct_reads", true
 	}

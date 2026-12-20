@@ -107,6 +107,19 @@ class RoutingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             a.decide([dict(role="user")], {})
 
+    def test_patch_review_is_not_a_test(self):
+        self.high()
+        stats = " 1 file changed, 3 insertions(+), 1 deletion(-)"
+        cmd = "cd /repo && git diff --stat && git diff --check && git diff -- x | head -80"
+        d = self.check("medium", cmd, text=stats)
+        self.assertEqual(d["guard"]["signal"], "checked_patch")
+        self.assertEqual(d["tests"], [""])
+        self.check("medium", cmd, text=stats)
+        self.check("high", "pytest", 1, FAIL)
+        d = self.check("high", cmd, text=stats)
+        self.assertEqual(d["guard"]["pending_tests"], 1)
+        self.check("medium", "pytest", text=PASS)
+
     def test_old_E_does_not_release_on_reads(self):
         self.start("E")
         self.check("medium", "false", 1)

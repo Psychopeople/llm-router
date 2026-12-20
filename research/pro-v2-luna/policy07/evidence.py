@@ -39,12 +39,76 @@ def inspection(argv):
     return ""
 
 
-def classify(command, runner):
+_STAT = re.compile(r"(?m)^\s*[1-9]\d* files? changed(?:, [0-9]+ (?:insertion|deletion)s?\([+-]\))*\s*$")
+_HUNK = re.compile(r"(?m)^diff --git a/.+ b/.+\n(?:[^\n]*\n){0,8}^@@ -\d+")
+_DIAGNOSTIC = re.compile(r"(?im)^(?:fatal:|error:|[^:\n]+: .*?(?:not found|permission denied|"
+                         r"no such file|invalid option))")
+
+
+def review(text, output):
+    """Attribute only an independent final git review, never a test, to mixed reads.
+
+    A checked patch needs an unpiped --check and a nonempty unpiped --stat in
+    the same && chain. A final display pipe may only shorten a separate diff.
+    A semicolon makes the prefix's exit unknown: only credit the final display
+    as one weak observation, and only if the prefix is entirely read-only.
+    """
+    if "git diff" not in text or _DIAGNOSTIC.search(output) or "||" in text:
+        return ""
+    # Restrict to a simple, literal grammar. Quotes must not hide separators.
+    if any(ch in text for ch in "'\""):
+        return ""
+    groups = text.split(";")
+    parts = []
+    for group in groups:
+        parts.append([])
+        for segment in group.split("&&"):
+            if "&" in segment:
+                return ""
+            pipe = segment.strip().split("|")
+            if len(pipe) > 2 or (len(pipe) == 2 and not re.fullmatch(
+                    r"head(?:\s+-(?:n\s*)?\d+)?", pipe[-1].strip())):
+                return ""
+            args = pipe[0].split()
+            if not args:
+                return ""
+            if len(parts) == 1 and not parts[0] and args[0] == "cd" and len(args) == 2 and len(pipe) == 1:
+                parts[0].append(("cd", False))
+                continue
+            if not inspection(args):
+                return ""
+            op = "read"
+            if args[:2] == ["git", "diff"]:
+                if args[2:] == ["--check"]:
+                    if len(pipe) != 1:
+                        return ""
+                    op = "check"
+                elif args[2:] == ["--stat"]:
+                    op = "stat"
+                elif not args[2:] or args[2] == "--":
+                    op = "diff"
+            parts[-1].append((op, len(pipe) > 1))
+    last = parts[-1]
+    if len(groups) == 1 and ("check", False) in last and ("stat", False) in last:
+        if all(op in {"cd", "check", "stat", "diff"} and (not piped or op == "diff")
+               for op, piped in last) and _STAT.search(output):
+            return "checked_patch"
+    if len(groups) > 1 and (last[-1] == ("diff", False) and _HUNK.search(output)
+                           or last[-1] == ("stat", False) and _STAT.search(output)):
+        return "patch_read"
+    return ""
+
+
+def classify(command, runner, output):
     """Return a role and normalized identity. Ambiguous shell is a barrier."""
     text = command.strip()
     if runner:
         text = re.sub(r"\s+2>&1\s*$", "", text)
-    if not text or re.search(r"[\n\r;|<>\x60$()\\#]", text):
+    if not text or re.search(r"[\n\r<>\x60$()\\#]", text):
+        return "ambiguous", ""
+    if not runner and (role := review(text, output)):
+        return role, digest(" ".join(text.split()))
+    if ";" in text or "|" in text:
         return "ambiguous", ""
     try:
         lexer = shlex.shlex(text, posix=True, punctuation_chars="&")
@@ -88,7 +152,7 @@ def evidence(messages):
         cmd = commands.get(cid, "") if isinstance(cid, str) else ""
         if not cmd or digest(cmd) != call["command_hash"]:
             cmd = ""
-        role, key = classify(cmd, call["test_runner"])
+        role, key = classify(cmd, call["test_runner"], call["output"])
         visible = _object(message.get("content"))
         text = call["output"].strip()
         if not complete:
@@ -97,7 +161,7 @@ def evidence(messages):
             barrier = "truncated"
         elif call["issue"] != "normal" or call["returncode"] != 0:
             barrier = "not_clean"
-        elif role not in {"test", "read", "diff_check"}:
+        elif role not in {"test", "read", "diff_check", "patch_read", "checked_patch"}:
             barrier = role
         elif not text and role != "diff_check":
             barrier = "empty"
