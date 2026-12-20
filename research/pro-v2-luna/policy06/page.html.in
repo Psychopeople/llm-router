@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实验 006 · C 与 E 的 50 题配对结果</title>
+<style>
+:root{color-scheme:light;--ink:#182d4d;--sub:#516781;--blue:#214ac2;--green:#056959;--line:#d9e2ed;--tint:#eef4fe;--rust:#a13d22}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f5f7fb;font:15px/1.72 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main,nav{width:min(1170px,94vw);margin:auto}
+nav{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:17px 0;font-size:14px}
+nav strong{margin-right:auto}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+header{padding:32px 0 15px}
+small{font-weight:650;letter-spacing:.065em;color:var(--blue)}
+h1{font-size:clamp(23px,3.2vw,36px);line-height:1.32;letter-spacing:-.025em;margin:10px 0}
+h2{font-size:20px;margin:0 0 8px}
+h3{font-size:16px;margin:18px 0 8px}
+p{margin:6px 0 13px;max-width:92ch;color:var(--sub)}
+header p{font-size:17px;color:var(--ink)}
+section{border:1px solid var(--line);border-radius:13px;background:white;padding:22px 24px;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+.scroll{overflow:auto;margin:14px 0}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:14px;white-space:nowrap}
+th,td{padding:10px 12px;border-bottom:1px solid #e7ecf2}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--sub);font-size:13px;background:#f5f7fb}
+.fresh td{background:var(--tint);color:#163a91}
+tr:hover td{background:#eef7f6}
+.rate{height:4px;background:#d5e0ee;display:block;margin:5px auto 0;width:98px;margin-right:0;border-radius:2px}
+.rate i{display:block;height:100%;background:#728ca9;border-radius:2px}
+.fresh i{background:var(--blue)}
+.ok{color:var(--green)}.fail{color:var(--rust)}.diff{background:#fff7e9}
+.note,footer{font-size:13px;color:var(--sub)}
+label{margin-right:18px;cursor:pointer}input{accent-color:var(--blue)}
+#diff:checked~.scroll .same,#changed:checked~.scroll .untouched{display:none}
+code{font:13px/1.7 Consolas,monospace;letter-spacing:.04em}
+footer{padding:4px 0 40px}
+@media(max-width:680px){.grid{display:block}section{padding:16px 12px}nav{gap:11px}nav strong{width:100%}td,th{padding:8px}header{padding-top:18px}}
+@media print{main{width:100%}nav{display:none}section{padding:0;border:0}table{font-size:9pt}.scroll{overflow:visible}th,td{padding:4px}tr{break-inside:avoid}code{white-space:normal;overflow-wrap:anywhere}body{background:white}}
+</style>
+</head>
+<body>
+<nav><strong>Agent Router　/　实验 006</strong><a href="#scores">结果</a><a href="#methods">方法与换档</a><a href="#paired">配对比较</a><a href="#tasks">逐题</a><a href="../survey/experiments.html">上轮实验 ↗</a></nav>
+<main>
+<header>
+<small>SWE-BENCH PRO V2　 /　 非 HARD　 /　 GPT-6 LUNA</small>
+<h1>@TITLE@</h1>
+<p>@GRADES@</p>
+</header>
+<section id="scores">
+<h2>同一批 50 题的通过率与费用</h2>
+<p>只重新运行了 C、E 两组。每组每题独立生成补丁并运行官方判分。历史行用于比较，费用不重复计入本轮。</p>
+@MAIN@
+<p class="note">金额为按用量回执和冻结单价复算的美元费用，表格四舍五入到小数点后六位。每通过一题的费用包含失败题成本。历史 D 和 Effort Ladder 各有一次开局超时未取得用量，相关费用未知。</p>
+</section>
+<section id="methods">
+<h2>遇到一次工具错误，下一步要不要多想？</h2>
+<div class="grid">
+<div><h3>C　直接升一档</h3><p>检验简单规则能否达到原策略表现。沿用原错误识别器，一批工具结果中至少有一个明确错误，下一次请求就升一级。到 High 封顶，之后保持。</p></div>
+<div><h3>E　先判断错误来源</h3><p>检验剔除部分搜索、文件查找和命令语法异常能否减少误升档。仍由原 Session Policy 计算效用，保留原画像先验和可信测试通过后的降档机会。</p></div>
+</div>
+@USAGE@
+<p>@EDITS@</p>
+<p class="note">两种重算都沿用实际观察，不会生成另一条轨迹。只能说明哪些决策受识别器影响。C 与 E 的决策规则也不同，整组费用差不能全部归因于识别器。缓存读写属于输入，推理属于输出。</p>
+</section>
+<section id="paired">
+<h2>每道题谁通过了，谁更省钱？</h2>
+<p>独过表示仅左侧通过，独失表示仅右侧通过。费用变化使用总费用，负数表示左侧更省。双侧 p 值来自精确 McNemar 检验，未做多重比较校正。每组每题只有一次采样。</p>
+@PAIRS@
+</section>
+<section id="tasks">
+<h2>逐题结果和请求档位</h2>
+<p>下标与原题单一致，从 0 开始。费用差为 E 减 C。修正批次指 E 更改错误标签的批次数，改档指该批修正确实改变了下一次选择。L、M、H 分别对应低、中、高，每个字母是一条请求。</p>
+<input type="radio" id="all" name="view" checked><label for="all">全部 50</label>
+<input type="radio" id="diff" name="view"><label for="diff">通过情况不同 @DIFFERENT@</label>
+<input type="radio" id="changed" name="view"><label for="changed">有错误修正 @FILTERED@</label>
+@TASKS@
+</section>
+<footer>本轮使用 mini-SWE-agent 2.4.6 与 P2 官方模板。单题稳定缓存键，分组会话隔离。　
+<a href="EXPERIMENT.md">实验记录</a>　<a href="README.md">复现说明</a>　<a href="pairs.csv">逐题数据</a>　<a href="steps.csv">请求明细</a>　<a href="paired.csv">配对统计</a></footer>
+</main></body>
+</html>
