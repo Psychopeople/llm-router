@@ -99,6 +99,19 @@ async function run(){
       return p.clean_n===46&&p.common_n===45&&r.children[1].innerText===p.clean_solved+"/46"&&r.children[3].innerText===p.common_solved+"/45";
      });
     }));
+    await page.locator("#exact summary").click();
+    assert((await page.locator("#match-note").innerText()).includes("Linux"));
+    assert.equal(await page.locator("#matches tr").count(),13);
+    assert(await page.locator("#matches tr").evaluateAll(rows=>{
+     const {stats}=JSON.parse(document.getElementById("data").textContent);
+     const p=stats.matched.filter(v=>v.scope==="primary");
+     return rows.every((r,i)=>{
+      const a=stats.matched.find(v=>v.scope==="all"&&v.arm===p[i].arm);
+      return r.children[1].innerText===p[i].solved+"/"+stats.openings.primary.n&&
+             r.children[5].innerText===a.solved+"/"+stats.openings.all.n;
+     });
+    }));
+    await checkWidth();
     assert.equal(await page.locator("#timeline button").count(),50);
     assert.equal(await page.locator("#prices tr").count(),3);
     assert.equal(await page.locator("#grid .spot:disabled").count(),0);

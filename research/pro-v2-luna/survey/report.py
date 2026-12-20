@@ -132,7 +132,7 @@ def sensitivity_note(details,groups):
         note+=("变化涉及"+"、".join(NAMES[a] for a in changes)+"。" if changes else "符合条件的组没有变化。")
         notes.append(note)
     for label,desc in (("clean","去掉第 18、19、28、33 题后，余下 46 题"),
-                       ("common","再去掉开局版本不同的第 40 题，余下 45 题")):
+                       ("common","再去掉迁移后重算开局的第 40 题，余下 45 题")):
         subset={r["arm"]:dict(solved=r[label+"_solved"],nano=r[label+"_nano"]) for r in rows}
         parts=[]
         for base in ("medium","session"):
@@ -143,6 +143,26 @@ def sensitivity_note(details,groups):
                          (f"（与完整结果相比有变化的为{changed}）" if changed else "（名单不变）"))
         notes.append(desc+"，"+"，".join(parts)+"。")
     return "以下先按可核对金额计算，缺失费用可能改变达标名单。"+"".join(notes)
+
+def matching_note(details):
+    if not details["openings"]:
+        return "全部 17 组判分后再进行首轮消息的严格配对。"
+    m,s,p,a=(details["openings"][k] for k in ("medium","session","primary","all"))
+    numbers=lambda x:"、".join(str(i+1) for i in x["different"]) or "无"
+    return (f'核对 850 条轨迹，11 个新组每题的系统消息和首条用户消息均逐字节一致。'
+            f'历史固定 Medium 在第 {numbers(m)} 题、Session Policy 在第 {numbers(s)} 题与新组不同。'
+            f'差异均限于 Linux 版本行。17 组间共有 {len(a["different"])} 题存在这种差异。'
+            f'去掉四道中断题后，开局与两条主要基线都相同的有 {p["n"]} 题，'
+            f'与全部历史组都相同的有 {a["n"]} 题。只比较同一列内的结果，两个子集都保留原来的工作流反馈。')
+
+
+def matched_table(details):
+    data={(r["scope"],r["arm"]):r for r in details["matched"]}
+    return note_table(["方法","与两条基线一致","费用","比 Medium 节省","比 Session 节省","17 组一致","费用"],
+        [[NAMES[a],f'{p["solved"]}/{p["n"]}',cash(p),f'{p["medium_saved_pct"]:+.1f}%',
+          f'{p["session_saved_pct"]:+.1f}%',f'{g["solved"]}/{g["n"]}',cash(g)]
+         for a in ("medium","session",*ARMS) for p,g in [(data["primary",a],data["all",a])]])
+
 
 def markdown(dest,details,groups,vs,info,top,seq):
     summary=list(groups.values())
@@ -223,12 +243,14 @@ def markdown(dest,details,groups,vs,info,top,seq):
         note_table(["方法","通过","费用","相对 Medium 节省","相对 Session 节省","逐一去题达标 · Medium","逐一去题达标 · Session"],
             [[NAMES[r["arm"]],f'{r["solved"]}/49',cash(r),f'{r["medium_saved_pct"]:+.1f}%',f'{r["session_saved_pct"]:+.1f}%',
               f'{r["medium_count_at_least_as_many_and_cheaper"]}/50',f'{r["session_count_at_least_as_many_and_cheaper"]}/50'] for r in details["sensitivity"]]),
-        "同时移除第 18、19、28、33 题后，剩余 46 题没有这些中断且都有完整费用。再去掉首轮系统版本行不同的第 40 题得到 45 题。节省比例基于相同的 46 题。48 题和 47 题的中间结果保留在 CSV 中。排除只改变汇总范围，不重置既有反馈。",
+        "同时移除第 18、19、28、33 题后，剩余 46 题没有这些中断且都有完整费用。再去掉迁移后重算开局的第 40 题得到 45 题。另见下文逐题比对实际历史消息的结果。节省比例基于相同的 46 题。48 题和 47 题的中间结果保留在 CSV 中。排除只改变汇总范围，不重置既有反馈。",
         note_table(["方法","通过 / 46","费用 · 46 题","相对 Medium 节省","相对 Session 节省","通过 / 45","费用 · 45 题"],
             [[NAMES[r["arm"]],f'{r["clean_solved"]}/46',f'${r["clean_nano"]/1e9:.6f}',
               f'{r["medium_clean_saved_pct"]:+.1f}%',f'{r["session_clean_saved_pct"]:+.1f}%',
               f'{r["common_solved"]}/45',f'${r["common_nano"]/1e9:.6f}'] for r in details["sensitivity"]]),
         "[下载单题影响和费用区间](sensitivity.csv)",
+        "## 首轮消息完全一致时的结果",matching_note(details),matched_table(details),
+        "节省率对应两条主要基线都一致的题。另附[逐题开局哈希](openings.csv)及[四种匹配范围和逐组胜负](matched.csv)。",
         "## 复现与限制",
         "从 `research/pro-v2-luna` 运行 `python -I -B survey/verify_export.py`，可用仓库内的公开表复核 Token 计费、请求顺序、原版选档对照与配对结果。仅需 Python 标准库。原始回执与官方判分的审计另见[运行手册](RUNBOOK.md)。",
         "使用同一份 SWE-bench Pro V2 非 Hard 50 题。沿用 mini-SWE-agent 2.4.6、P2、固定镜像摘要、官方提交和判分。主执行每题 2940 秒，cost_limit 3.0，step_limit 0，每次输出上限 16,384 Token，官方判分上限 3000 秒。隐藏测试只参加判分。不同组分别生成，不复用对方的补丁和 API 回答。",
@@ -372,7 +394,7 @@ def build(final=False):
                  amount("prompt"),amount("hit"),amount("output"),amount("reasoning"),int(row["tools"]),int(row["latency_us"]),float(row["expired_idle_s"]) if row["expired_idle_s"] else None,int(row["router_nano"]),int(row["http_status"])])
     case_names=json.loads((HERE.parent/"cases.json").read_bytes())
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
-              impact=sensitivity_note(details,groups),
+              match_note=matching_note(details),impact=sensitivity_note(details,groups),
               stats=details,comparisons=comparisons,seq=seq,traces=traces,cases=[x["id"] for x in case_names],
               pairs={a:{p["index"]:{k:p[k] for k in ("solved","calls","nano","unpriced","prompt","output","reasoning","hit","write",
                    "main_calls","router_calls","judge_calls","efforts","required","passed","status")}

@@ -16,7 +16,7 @@ PowerShell 使用 Python 3.12、NumPy、[Node 22.16.0](gh_native.md#冻结工作
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_verify_export survey.test_continuation survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_verify_export survey.test_continuation survey.test_openings survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -106,6 +106,7 @@ python -B -m survey.fleet status
 python -B -m survey.fleet status
 python -B -m survey.fleet snapshot
 python -B -m survey.replay
+python -B -m survey.openings
 python -B -m survey.audit --final
 python -B -m survey.direct_input
 python -B -m survey.decision_check 1
@@ -122,6 +123,14 @@ python -B -m survey.report --final
 ~~~
 
 原始快照保存在 `local/<RUN>`。不经 Git 传输题目全文、模型原文、凭据、容器输出或补丁。确认所有节点 COMPLETE、判分完整、审计和回放通过后，按 pid、工作目录和命令身份核实，仅关闭本批次专用进程与 SSH 转发，原始证据保留。
+
+### 核对 17 组的实际开局
+
+在全部判分后执行一次 `python -B -m survey.openings`。该程序以只读方式检查五台机器上三批正式运行的原始轨迹，生成本机私有的 `opening-contract.json`。最终汇总会将记录绑定到同一题、首个主请求、镜像和实际版本。新组还会核对会话与原生回放的整条轨迹摘要。审核 P2 系统与任务模板、格式错误和观察模板、最大连续格式错误数、DefaultAgent 类与版本、步数、费用、时限、输出上限、Docker 类型、CPU、内存等。固定 High 允许显式 High，其余执行器禁止遗留的默认档位。只导出非敏感摘要与标识。
+
+[逐题开局](openings.csv) 中 opening_sha256 直接取实际首条用户消息。normalized_sha256 仅用于诊断，严格限于替换题面外一条精确匹配的内核版本行，任何其他差异都会阻止报告发布。全部 11 个新组对同题的开局必须逐字节相同。历史组的运行主机不同，不能仅凭相同模板就假定字节相同。
+
+[严格配对](matched.csv) 保留费用完整且未中断的题，另按实际开局哈希对齐。medium 和 session 分别要求新组与单个历史基线相同，primary 同时要求两条主要基线都相同，all 则要求 17 组都相同。各范围内只比较同一批题，indices 给出从 0 开始的实际题号。题目筛选不读成绩或费用。历史自适应的反馈顺序不回滚。sensitivity.csv 中 common 只剔除了第 40 题临时更换 Vela 开局的影响，不能代表所有历史组间版本一致。
 
 ### 核对缺少用量的请求
 

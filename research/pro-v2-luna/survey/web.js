@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const {top:result,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
+const {top:result,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
 const fx=(n,d=1)=>n==null?"—":Number(n).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const currency=(n,d=6)=>n==null?"—":"$"+fx(n/1e9,d);
 const mark=r=>r?.unpriced?"†":"";
@@ -174,6 +174,12 @@ $("prices").innerHTML=Object.entries(stats.price_levels).map(([k,s])=>row('<th s
  cell("$"+fx(s.price_usd,3))+cell(s.solved.median+"/50")+cell(s.solved.p05+"–"+s.solved.p95)+
  cell(currency(s.nano.median))+cell(ln(s.all_after_first_low)+" / "+ln(s.samples))+
  cell(ln(s.medium_meets)+" / "+ln(s.samples)),k==="balanced"?"current":"")).join("");
+$("match-note").textContent=match_note;
+$("matches").innerHTML=stats.matched.filter(r=>r.scope==="primary").map(r=>{
+ const all=stats.matched.find(v=>v.scope==="all"&&v.arm===r.arm);
+ return row('<th scope="row">'+names[r.arm]+'</th>'+cell(r.solved+"/"+r.n)+cell(cost(r))+
+  cell(plus(r.medium_saved_pct)+"%")+cell(plus(r.session_saved_pct)+"%")+cell(all.solved+"/"+all.n)+cell(cost(all)));
+}).join("");
 $("impact").textContent=impact;
 $("omit").innerHTML=stats.sensitivity.map(r=>row('<th scope="row">'+names[r.arm]+'</th>'+
  cell(r.clean_solved+"/"+r.clean_n)+cell(currency(r.clean_nano))+cell(r.common_solved+"/"+r.common_n)+cell(currency(r.common_nano))+cell(plus(r.medium_clean_saved_pct)+"%")+cell(plus(r.session_clean_saved_pct)+"%")+

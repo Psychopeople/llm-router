@@ -11,7 +11,7 @@ from audit_tests import check
 import compare
 from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
-from . import direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
+from . import openings, direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
@@ -106,8 +106,8 @@ def sensitivity(groups):
     check(all(set(groups[a])==ids for a in ORDER),"敏感性分析必须有 17 组相同的 50 题")
     rows=[]
     keys=("solved","nano","prompt","hit","output","reasoning","calls")
-    # Drop incidents symmetrically. Test kernel drift separately because the
-    # seven additional arms on the migrated host received the same opening.
+    # Drop incidents symmetrically. Isolate the preflight replacement of case 39
+    # here. Compare actual historical headers separately in openings.cohorts.
     priced={INTERRUPTED,SERVER_ERROR,ADAPTIVE_TIMEOUT}
     omit_sets={"priced":priced,"clean":priced|{27},"common":priced|{27,39}}
     totals={a:{k:sum(v[k] for v in groups[a].values()) for k in keys} for a in ORDER}
@@ -346,6 +346,8 @@ def publish(final):
     if cross:table(dest/"same_state.csv",cross)
     robust=sensitivity(groups) if final else []
     traces={}
+    headers={}
+    exact=[]
     if final:
         check(not direct_stats["unmeasured"],"缺少结构化输入复核")
         table(dest/"sensitivity.csv",robust)
@@ -359,6 +361,10 @@ def publish(final):
             for sess,v in rep.items():proofs.append(dict(node=n,session=sess,**v))
         table(dest/"replay.csv",sorted(proofs,key=lambda r:(r["arm"],r["index"])))
         traces={r["session"]:r["trace_sha256"] for r in proofs}
+        messages=openings.checked(audit.CACHE,cases,ARMS,steps,traces)
+        headers,exact=openings.cohorts(messages,groups,ARMS)
+        table(dest/"openings.csv",messages)
+        table(dest/"matched.csv",exact)
     turn_file=audit.CACHE/"native-turns.json"
     raw_turns=json.loads(turn_file.read_bytes()) if turn_file.exists() else {}
     native_inputs=native_turns.validate(raw_turns,order,queues,traces,final)
@@ -379,7 +385,7 @@ def publish(final):
     lite={a:sum(r["arm"]==a for r in native) for a in ("alias","complexity")}
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
-    details=dict(controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
+    details=dict(openings=headers,matched=exact,controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
                  gh_selector=dict(n=len(elapsed),p50_ms=qtile(elapsed,.5),p95_ms=qtile(elapsed,.95)),
                  feedback_cost=gh_impact.summary(fee_rows),price_levels=prices,order_replay=order_replay.summarize(randomized,groups),
                  precedence=dict(n=len(overrides),overridden=sum(o["override"] for o in overrides)),
