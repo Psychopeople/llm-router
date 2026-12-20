@@ -6,6 +6,7 @@ import json
 
 from policy06.metrics import load as history
 from .decision import uniform
+from .forecast import summarize
 from .metrics import contrast, exposure, load
 from .plan import ARMS, CASES, HERE, INDICES
 
@@ -106,6 +107,13 @@ def report(groups, requests, findings):
       "缓存读比例受路径和长度影响，不能据此单独推断换档损失。决策耗时从提取可见工具证据到产生选档记录，不含模型和判分。")
     p("每百万 Token 费用按普通输入 0.10、缓存读 0.01、短写 0.125、12 小时写 0.25、输出 0.50 美元计算。"
       "费用表展示六位小数，原始 CSV 保留九位。不含服务器和网络开销。")
+    p("以下单独检查费用预测。表中为平均绝对误差，单位为微美元，越低越好。所有估计均按同一条轨迹实际选择的档位计算。")
+    rows = [[LABELS.get(a, "合并"), n, f"{old:.2f}", f"{raw:.2f}", f"{smooth:.2f}"]
+            for a,(n,old,raw,smooth) in summarize(requests).items()]
+    table("实际轨迹 预测点 三倍历史均价 原分段公式 插值公式",rows)
+    p("从第 2 步开始，在非重试决策点预测当前及后续最多两次请求的费用，提前提交则截断，窗口内重试计费。"
+      "历史均价来自另 100 题画像。预测点可能重叠，只用于衡量误差，不能相加作为实际总费用。"
+      "这个检查无法知道同一步换成其他档位后会花多少钱。")
     section("逐题判分与费用")
     table("题目 "+" ".join(LABELS.values()), [[title(i)]+[
         ("通过 " if groups[a][i]["solved"] else "未过 ")+price(groups[a][i]["nano"]) for a in ARMS] for i in INDICES])

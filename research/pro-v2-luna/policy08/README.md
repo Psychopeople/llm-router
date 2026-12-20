@@ -40,11 +40,14 @@ q(a) ∝ exp((min J - J(a)) / 45.5)
 
 ```powershell
 python -B -m policy08.plan
-python -B -m unittest policy08.test_decision policy08.test_audit policy08.test_metrics
+python -B -m unittest policy08.test_decision policy08.test_audit policy08.test_metrics policy08.test_forecast
 python -B -m policy08.metrics
+python -B -m policy08.forecast
+python -B -m policy08.report
 ```
 
 - [metrics.py](metrics.py)从公开表逐步复算三种直接选档、步次、重试、切换、每次请求的价格和逐题总价，核对首个请求、P2、镜像和独立会话。每百万 Token 单价依次为普通输入 $0.10、缓存读 $0.01、短写 $0.125、12 小时写 $0.25、输出 $0.50。缓存读写已包含在输入内，推理已包含在输出内。费用为回执按实验单价折算，不含机器和网络开销。
+- [forecast.py](forecast.py)沿原先的三请求预测口径离线比较误差。不重新执行模型。报告生成器读取三份 CSV、[解释文字](findings.json)和同题历史，重新生成 Markdown 和 HTML。
 - [audit.py](audit.py)复用 004 的完整校验逻辑，只为三个直接策略开放跨两档、将完整性要求改为选定的 10 个下标。额外检查推荐、决策、实际出站档位、历史重放、原始回执、镜像、官方首判及每条可见历史回放。读本地私有快照使用 `python -B -m policy08.audit --final`，通过后会重新生成三份 CSV。
 - [replay.py](replay.py)只在原节点读取本轮记录，依次重建决策前可见的工具批次和上次用量。用生成时同一解释器精确验证浮点轨迹，再导出哈希与档位。不导出提示词、代码、原始工具输出或密钥。
 
