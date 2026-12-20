@@ -125,12 +125,21 @@ class ContrastTest(unittest.TestCase):
                   questions=q,control="summary",state="raw")
         ledger=([event],queues,{"s":"trace"})
         ids={1:[key]}
-        dc.check_work([item],ids,ledger)
+        proof=dict(item["row"],session="s",trace_sha256="trace",node=1,opening_sha256="x")
+        dc.check_work([item],ids,ledger,windows=[proof])
+        with self.assertRaisesRegex(ValueError,"missing independent windows"):
+            dc.check_work([item],ids,ledger)
+        # A changed native state with its *own* valid hash still cannot replace the witness.
+        altered=dict(item,state="not from the trajectory",row=dict(item["row"],native_hash=h("not from the trajectory")))
+        for test,window in ((altered,proof),(item,dict(proof,trace_sha256="stale")),
+                            (item,dict(proof,session="other")),(item,dict(proof,node=3))):
+            with self.assertRaisesRegex(ValueError,"native window drift"):
+                dc.check_work([test],ids,ledger,windows=[window])
         for items,owners in (([],ids),([item],{3:[key]}),([item,item],ids),([item],{1:[key,key]}),
                              ([dict(item,state="replaced")],ids),([dict(item,control=None)],ids),
                              ([dict(item,row=dict(item["row"],attempt=2))],ids)):
             with self.subTest(owners=owners),self.assertRaises(ValueError):
-                dc.check_work(items,owners,ledger)
+                dc.check_work(items,owners,ledger,windows=[proof])
         items=[]
         by_arm=[]
         for a,k in (("dual","2"*32),("complexity","3"*32)):

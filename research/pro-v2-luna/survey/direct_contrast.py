@@ -262,7 +262,7 @@ def closed_ledger():
     return events,queues,traces
 
 
-def check_work(items,by_node,ledger,turns=False):
+def check_work(items,by_node,ledger,turns=False,*,windows=None):
     """Reject dropped workers, replaced inputs, grade contamination and duplicate rows before inference."""
     events,queues,traces=ledger
     arms=("dual","complexity") if turns else ("classifier",)
@@ -274,6 +274,10 @@ def check_work(items,by_node,ledger,turns=False):
     require(len(expected)==len(items)==sum(map(len,by_node.values()))==len(owners) and
             owners.keys()==expected.keys()=={item["row"]["request_id"] for item in items},
             "incomplete input ledger")
+    bound={r["request_id"]:r for r in windows or ()}
+    if not turns:
+        require(len(windows or ())==len(bound) and bound.keys()==expected.keys(),
+                "missing independent windows")
     controls=Counter()
     for item in items:
         row=item["row"]
@@ -291,6 +295,10 @@ def check_work(items,by_node,ledger,turns=False):
             require(row["trace"]==traces[c["session"]] and row["opening"]==c["opening_sha256"],
                     "trajectory drift "+key)
         else:
+            proof=bound[key]
+            require(proof["trace_sha256"]==traces[c["session"]] and proof["session"]==c["session"]
+                    and proof["node"]==owner and proof["opening_sha256"]==c["opening_sha256"]
+                    and all(proof.get(k)==v for k,v in row.items()),"native window drift "+key)
             require((row["step"],row["attempt"],row["kind"])==(e["step"],e["attempt"],c["evidence"]["kind"]),
                     "attempt drift "+key)
         if item["control"] is not None:
@@ -314,7 +322,9 @@ def run(execute, nodes):
         items.extend(data)
         print(n, len(data), "native prefixes", flush=True)
     if execute:
-        check_work(items,by_node,ledger)
+        from . import direct_windows
+        windows=direct_windows.witnesses(ledger)
+        check_work(items,by_node,ledger,windows=windows)
     response = request(3, "infer" if execute else "measure",
         dict(pins=audit.PINS["jev"], judge_sha=audit.PINS["files"]["judge.py"],items=items,
              assets=json.loads((audit.HERE/"jev_assets.json").read_bytes()) if execute else None))
@@ -332,6 +342,7 @@ def run(execute, nodes):
               "scored", sum(d["native"] is not None for d in results), flush=True)
     if execute:
         compare(response,[v["row"] for v in items],ledger[0],ledger[1],True)
+        direct_windows.save(windows)
         name = audit.CACHE / "direct-contrast.json"
         partial = name.with_suffix(".partial")
         partial.write_text(json.dumps(response, allow_nan=False))

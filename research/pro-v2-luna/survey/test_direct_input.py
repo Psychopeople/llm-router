@@ -38,3 +38,33 @@ class InputTest(unittest.TestCase):
         self.assertEqual((out["over"],out["omitted_batches"],out["omitted_calls"]),(1,1,2))
         for rows in ([],[row,row],[dict(row,question_hash="y")]):
             with self.assertRaises(ValueError):stats(rows,[ev])
+
+class WindowTest(unittest.TestCase):
+    def test_expand_only_to_the_boundary_call(self):
+        from .direct_windows import describe,stats
+        history=[dict(role="system"),dict(role="user",content="issue")]
+        native=[dict(role="user",content=[dict(type="text",text="issue")])]
+        def batch(keys):
+            history.append(dict(role="assistant",tool_calls=[{"id":k} for k in keys]))
+            native.append(dict(role="assistant",content=[{"id":k} for k in keys]))
+            for k in keys:
+                history.append(dict(role="tool",tool_call_id=k))
+                native.append(dict(role="user",content=[{"tool_call_id":k}]))
+        opening=describe(history,native)
+        self.assertEqual((opening["available"],opening["retained"]),(1,1))
+        batch(["old"])
+        batch(["a","b"])
+        for i in range(4):batch([str(i)])
+        # Counting ten would discard the assistant that issued both a and b.
+        window=native[:1]+native[3:]
+        observed=describe(history,window)
+        self.assertEqual(observed,dict(available=14,retained=12,extended=1,dropped=2,
+                                       retained_tools=6,available_tools=7))
+        self.assertEqual(stats([dict(index=0,**r) for r in (opening,observed)]),
+                         dict(n=2,dropped=1,affected=1,extended=1,overlap=1,max_extra=1,
+                              max_window=12,max_available=14))
+        with self.assertRaisesRegex(ValueError,"boundary"):describe(history,native)
+        window[2]["content"][0]["tool_call_id"]="old"
+        with self.assertRaisesRegex(ValueError,"unpaired"):describe(history,window)
+        window[0]["content"][0]["text"]="other task"
+        with self.assertRaisesRegex(ValueError,"different task"):describe(history,window)

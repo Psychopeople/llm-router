@@ -262,6 +262,7 @@ def evidence(folder, groups, pairs, details):
               x["native_pair"].endswith(":"+x["native"]) and
               x["prior"]==original["strict" if pool=="luna" else "actual"] and
               int(x["changed"])==int(x["prior"]!=x["native"]),f"gh-aw #{i} default offers")
+    direct_windows(folder,groups,details)
     checks = [
         ("stage_observations", ("stage",), "request_id", "effort"),
         ("lite_transport", ("alias","complexity"), "request_id", "effort"),
@@ -285,6 +286,40 @@ def evidence(folder, groups, pairs, details):
                 limit = int(other["native_longest" if name=="direct_contrast" else "max_tokens"])
                 check((limit<=4096)==bool(other["native"])==bool(int(other["eligible"])) and
                       other["summary_hash"]==r["judge_input"], f"{name} {key} native input")
+
+
+def direct_windows(folder,groups,details):
+    raw=(folder/"direct_inputs.csv").read_bytes().replace(b"\r\n",b"\n")
+    check(sha256(raw).hexdigest()=="7449716cbf59348e231bdbe0be95b816bd0b8a9e69944879426d077fc624a0ca",
+          "changed DirectClassifier windows")
+    records=unique(rows(folder,"direct_inputs"),lambda r:r["request_id"],"direct_inputs")
+    scores=unique(rows(folder,"direct_contrast"),lambda r:r["request_id"],"direct_contrast")
+    traces=unique(rows(folder,"replay"),lambda r:r["session"],"replay")
+    targets={s["request_id"]:s for (a,_),steps in groups.items() if a=="classifier"
+             for s in steps if s["kind"]!="retry"}
+    check(records.keys()==scores.keys()==targets.keys(),"direct window coverage")
+    totals=Counter(n=len(records))
+    tasks=set()
+    for key,w in records.items():
+        s=targets[key]
+        c=scores[key]
+        t=traces[s["session"]]
+        check(all(w[k]==s[k] for k in ("index","step","attempt","session","opening_sha256","kind"))
+              and w["trace_sha256"]==t["trace_sha256"] and w["node"]==t["node"]
+              and w["question_hash"]==s["judge_question"]==c["question"] and
+              w["summary_hash"]==s["judge_input"]==c["summary_hash"] and
+              w["native_hash"]==c["native_hash"] and w["native_fits"]==c["http_fits"] and
+              w["latest_tools"]==s["tools"],"direct task binding "+key)
+        avail,kept,dropped,extra=(int(w[x]) for x in ("available","retained","dropped","extended"))
+        check(kept==int(w["native_messages"])==avail-dropped==min(11,avail)+extra and
+              0<=int(w["latest_tools"])<=int(w["retained_tools"])<=int(w["available_tools"])<avail,
+              "direct window size "+key)
+        if dropped:tasks.add(w["index"])
+        totals.update(dropped=int(dropped>0),extended=int(extra>0),overlap=int(bool(dropped and extra)))
+        for label,value in (("max_extra",extra),("max_available",avail),("max_window",kept)):
+            totals[label]=max(totals[label],value)
+    totals["affected"]=len(tasks)
+    check(dict(totals)==details["direct_stats"]["windows"],"direct window summary")
 
 
 def systemone(folder,groups,details):

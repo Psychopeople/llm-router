@@ -49,14 +49,16 @@ def positions(row,messages,indices,choices):
     return zip(indices,choices,strict=True)
 
 
-def measure(inspect=None):
+def measure(inspect=None,*,witness=None):
     import routing as r
     rows=[]
     def read(p):
         return [json.loads(s) for s in p.read_bytes().splitlines()]
     for path in sorted(Path("runs/classifier").glob("*/generated.json")):
         row=submitted(path)
-        messages=json.loads((path.parent/"traj.json").read_bytes())["messages"]
+        raw=(path.parent/"traj.json").read_bytes()
+        trace=sha256(raw).hexdigest()
+        messages=json.loads(raw)["messages"]
         choices=read(path.parent/"choices.jsonl")
         idx=[i for i,m in enumerate(messages) if m.get("extra",{}).get("calibration_id")]
         for pos,c in positions(row,messages,idx,choices):
@@ -82,6 +84,8 @@ def measure(inspect=None):
                             native_body_bytes=native["body"],summary_body_bytes=small["body"],
                             native_fits=int(native["fits"]),latest_tools=len(info["calls"]),
                             omitted_tool_details=max(0,len(info["calls"])-2)))
+                if witness is not None:
+                    witness(rows[-1],row["session"],trace,visible,state,questions,prev)
                 if inspect is not None:
                     # The optional visitor may return an independently measured
                     # structured answer to run through the same native selector.

@@ -21,10 +21,11 @@ python -B -m unittest survey.test_audit survey.test_submissions survey.test_veri
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
+python -B -m survey.decision_check 1 --submissions
 python -B -m survey.direct_input
+python -B -m survey.direct_windows
 python -B -m survey.direct_contrast
 python -B -m survey.native_turns
-python -B -m survey.decision_check 1 --submissions
 python -B -m survey.cw_native.contract_requests
 python -B -m survey.jev_systemone_replay
 python -B -m survey.lite_trace
@@ -131,6 +132,7 @@ python -B -m survey.openings
 python -B -m survey.audit --final
 python -B -m survey.direct_input
 python -B -m survey.decision_check 1 --submissions
+python -B -m survey.direct_windows
 python -B -m survey.cw_native.contract_requests --fetch
 python -B -m survey.jev_systemone_replay
 python -B -m survey.lite_trace

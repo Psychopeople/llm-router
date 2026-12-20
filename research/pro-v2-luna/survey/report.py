@@ -401,6 +401,10 @@ def build(final=False):
             f'原版保留题面和最近 10 条消息，必要时向前补齐工具调用。{ds["over"]} 个窗口超出实验 HTTP 服务的长度上限，其中开局 {ds["openings_over"]}/{ds["openings"]}。'
             f'统一摘要有 {ds["omitted_batches"]} 批只展开末两项，省略 {ds["omitted_calls"]} 项工具细节。'
             '以上只检查传输长度。')
+        if w:=ds.get("windows"):
+            info["classifier"]["observed"]+=(
+                f' 原生窗口有 {w["dropped"]} 次省略较早的消息，{w["extended"]} 次向前补齐工具调用，'
+                f'其中 {w["overlap"]} 次同时发生。')
         comparison=ds["comparison"]
         full=comparison["all"]
         if full["n"]:

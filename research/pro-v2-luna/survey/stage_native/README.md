@@ -79,3 +79,21 @@ with host.episode(session_id) as episode:
 每题用独立进程。传入 32 位小写十六进制会话 ID 和每次请求前的完整可见消息列表。开局只接受 system 和 user，后续一次接收一个完整工具批次。工具结果必须在同一批内按调用 ID 一一对应。Python 检查已见前缀未回写，Rust 检查序号、会话和批次。新增消息只转换一次，仍将当前完整上下文交给原版 `drive` 和 `StageRouter`。格式重试沿用已有决定，下一次将格式修复消息一起发给 Rust。传输失败后关闭会话，无自动重发。不用于 Direct Classifier。
 
 [原生对照](check_session.py) 逐项比对 4 条合成轨迹共 21 次原版决定及诊断，另检查 11 个非法输入。后续 [历史回放](../stage_session_replay.py) 在原执行机上比对真实请求。两侧在同一题内均常驻，用题号与请求位置交替决定先测哪条路径。导出只含摘要与计数，见 [stage_session.csv](../stage_session.csv)。
+
+## DirectClassifier 实际取了哪些消息
+
+本轮给 Rust 的是当时可见的整个前缀。模型看到的正文由 [DirectClassifier](https://github.com/NVIDIA-NeMo/Switchyard/blob/91549522e52d991d1a3cf3bc89d41a10f8a89ff1/crates/libsy/src/algorithms/llm_class/decision.rs#L324-L369) 和 [trim_messages、window_start](https://github.com/NVIDIA-NeMo/Switchyard/blob/91549522e52d991d1a3cf3bc89d41a10f8a89ff1/crates/libsy/src/algorithms/llm_class.rs#L95-L158) 选取。上游取首条任务和最近 10 条消息，在工具结果与对应调用可能分离时向前扩展。本批 P2 的首条系统消息在协议解码后不在 `DecisionRequest.input` 列表内。这里的消息数从第一条用户消息开始计算。
+
+| 输入检查 | 结果 |
+|---|---:|
+| 50 题中真正调用判别器的次数 | 636 |
+| 省去部分早期消息 | 359 次，涉及 47 题 |
+| 为保持工具配对而扩展窗口 | 125 次，最多多保留 4 条 |
+| 既省去早期消息又向前补齐工具 | 114 次 |
+| 用保留窗口重新构建后，状态与问题逐项相同 | 636 次 |
+
+例如第 13 题第 38 步，从用户题面开始已有 81 条消息。上游取 11 条，保留了最近 5 个工具返回。正式实验仍使用有界摘要。离线模型接收上游选出的消息窗口，在分词后检查三个候选的最大长度，超过 4,096 时不打分，也不再裁剪。
+
+在 `research/pro-v2-luna` 下运行 `python -B -m survey.direct_windows`。[复核器](../direct_windows.py) 先校验部署文件与归档轨迹 SHA-256，再调用冻结的原版选择器两次，核对实际保留的工具 ID、首条任务和近期消息。第二次只传首部和已确定的后缀。全量证明绑定会话、题目、请求、原生窗口及两类输入哈希，脱敏后见 [direct_inputs.csv](../direct_inputs.csv)。原始窗口、工具文本和题面都不写入公开数据。
+
+本次第一轮离线打分启动时已有输入哈希，独立的窗口验证是在推理期间补做的。所有 636 份原输入和第二次提取均已匹配。新入口会在打分前独立核验，发布时还会对比实际打分记录。负对照同时替换输入和自报哈希时必须失败。

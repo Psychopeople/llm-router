@@ -13,7 +13,7 @@ from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
 from . import stream_replay, cache_turns, gh_defaults, openings, direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
-from . import gh_controller, stage_session_replay, paired_outcomes, jev_systemone_replay
+from . import gh_controller, stage_session_replay, paired_outcomes, jev_systemone_replay, direct_windows
 
 from .recovery import INDEX as INTERRUPTED
 from .restore_edits import INDEX as SERVER_ERROR
@@ -357,7 +357,7 @@ def publish(final):
     covered={r["request_id"] for r in measured}
     direct_stats=direct_input.stats(measured,[e for e in order if e["key"] in covered])
     direct_stats["unmeasured"]=len(direct_ids-covered)
-    if measured:table(dest/"direct_inputs.csv",sorted(measured,key=lambda x:(x["index"],x["step"],x["attempt"])))
+    if measured and not final:table(dest/"direct_inputs.csv",sorted(measured,key=lambda x:(x["index"],x["step"],x["attempt"])))
     paired_direct=audit.CACHE/"direct-contrast.json"
     native_prefixes=direct_contrast.compare(
         json.loads(paired_direct.read_bytes()) if paired_direct.exists() else {},measured,order,queues,final)
@@ -403,6 +403,10 @@ def publish(final):
             for sess,v in rep.items():proofs.append(dict(node=n,session=sess,**v))
         table(dest/"replay.csv",sorted(proofs,key=lambda r:(r["arm"],r["index"])))
         traces={r["session"]:r["trace_sha256"] for r in proofs}
+        windows=direct_windows.validate(json.loads((audit.CACHE/"direct-windows.json").read_bytes()),
+                                         order,queues,traces,measured)
+        direct_stats["windows"]=direct_windows.stats(windows)
+        table(dest/"direct_inputs.csv",windows)
         messages=openings.checked(audit.CACHE,cases,ARMS,steps,traces)
         headers,exact=openings.cohorts(messages,groups,ARMS)
         table(dest/"openings.csv",messages)
