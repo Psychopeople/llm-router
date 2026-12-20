@@ -35,13 +35,14 @@ def export():
                         "routing_history_contract.cjs","routing_save_guard.cjs",
                         "../cases.json","../pins.json","../worker_compare.py","../mini.yaml")] if f.is_file()})
     meta["queue"]=json.loads(Path("queue.json").read_bytes()) if Path("queue.json").exists() else []
-    if Path("queue-move.json").exists():
-        move=json.loads(Path("queue-move.json").read_bytes())
+    for filename, field in (("queue-move.json","handoff"),("queue-tail.json","tail_handoff")):
+        if not Path(filename).exists():continue
+        move=json.loads(Path(filename).read_bytes())
         with Path("run.log").open("rb") as log:
             prefix=log.read(move["bytes"])
         if len(prefix)!=move["bytes"] or sha256(prefix).hexdigest()!=move["sha256"]:
             raise ValueError("scheduler log changed after queue handoff")
-        meta["handoff"]=move
+        meta[field]=move
     if Path("review-39").exists():
         import vela_extra
         vela_extra.feature()

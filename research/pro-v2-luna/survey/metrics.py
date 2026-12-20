@@ -284,7 +284,8 @@ def publish(final):
     cases=json.loads((ROOT/"cases.json").read_bytes())
     queues={n:s["queue"] for n,s in enumerate(data)}
     summary,pairs=summaries(groups,events,evidence,cases,queues)
-    handoffs=[s["handoff"] for s in data if "handoff" in s]
+    handoffs=[dict(phase=phase,kernel="") | s[field]
+              for phase,field in (("memory","handoff"),("disk","tail_handoff")) for s in data if field in s]
     if handoffs:table(dest/"allocation.csv",handoffs)
     order=sorted(events,key=lambda e:(ARMS.index(e["arm"]),e["index"],e["step"],e["attempt"]))
     steps=[step_row(e) for e in order]
