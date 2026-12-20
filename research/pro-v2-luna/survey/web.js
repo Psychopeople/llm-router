@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const {top:result,overlap_note,stage_note,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
+const {top:result,alignment,service_note,overlap_note,stage_note,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
 const fx=(n,d=1)=>n==null?"—":Number(n).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const currency=(n,d=6)=>n==null?"—":"$"+fx(n/1e9,d);
 const mark=r=>r?.unpriced?"†":"";
@@ -30,6 +30,11 @@ $("task").innerHTML=opts(cases.map((id,i)=>[i,nr(i)+"  "+tiny(id)]));
 $("title").textContent=result.title;
 $("conclusion").textContent=result.text;
 $("economy").textContent=result.economy;
+$("alignment").hidden=!alignment.length;
+$("service-note").textContent=service_note;
+$("service-note").hidden=!service_note;
+$("alignment-rows").innerHTML=alignment.map(v=>row('<th scope="row">'+link(v.arm)+'</th>'+
+ cell(v.aspect)+cell(v.finding)+cell('<a href="'+v.file+'" aria-label="'+v.name+'逐条记录">CSV</a>'))).join("");
 $("overlap").hidden=!overlap_note;
 $("overlap-note").textContent=overlap_note;
 for(const v of stats.overlap.uncovered||[]){

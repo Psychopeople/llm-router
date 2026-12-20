@@ -1,0 +1,81 @@
+"""Short protocol / input / effort diagnostics shared by both offline reports."""
+from .methods import METHODS, NAMES
+
+
+def distribution(counts):
+    return "、".join(f'{counts[level]} 次 {level.title()}' for level in ("low","medium","high")
+                    if counts.get(level))
+
+
+def service_note(details):
+    stats=details.get("systemone",{})
+    if not stats:return ""
+    total=sum(v["n"] for v in stats.values())
+    cw=sum(stats[a]["n"] for a in ("dual","saving"))
+    diff=sum(v["different"] for v in stats.values())
+    return (f'保持判别输入和当时的模型分数不变，改走 Open-Jev 官方 HTTP 服务，'
+            f'{total:,} 次回放里选档改变 {diff:,} 次。CodeWhale 的 {cw:,} 份旧回执缺少模型名与用量，'
+            '新接口返回的完整回执全部通过上游校验。这里重新生成的是分类回执，没有重新调用求解模型。')
+
+
+def rows(d,groups):
+    """Each item compares a single boundary. A missing offline run is never a zero."""
+    if not all(groups.get(a,{}).get("n")==50 for a in METHODS):return []
+    v=d["vllm_openings"]
+    s=d["stage_observations"]
+    first=d["native_inputs"]
+    p=d["pool_stats"]["table"]
+    t=d["turn_stats"]["catalog"]
+    z=d["precedence"]
+    a=d["awf_controller"]
+    full=d["direct_stats"]["comparison"]["all"]
+    held=d["same_state"]
+    obs=d["behavior"]
+    def total(k):return sum(held[x][k] for x in ("dual","saving"))
+    def original(name):
+        h=first[name]
+        if not h["n"]:return "原生用户输入的复核仍在进行。"
+        return f'直接用首条用户消息后，{h["scored"]} 个可判别开局有 {h["changed"]} 个选档改变。'
+    def item(arm,aspect,finding,file):
+        return dict(arm=arm,name=NAMES[arm],project=METHODS[arm]["project"],
+                    aspect=aspect,finding=finding,file=file)
+    direct=(f'原生窗口能放进 4,096 Token 的有 {full["scored"]}/{full["n"]} 个，'
+            f'其中 {full["changed"]} 个选档改变。超长的 {full["over"]} 个未截断打分。' if full["n"] else
+            f'{d["direct_stats"]["over"]} 个窗口超过正式服务的请求大小限制。原生输入的判别仍在进行。')
+    hook=first["complexity"]
+    if hook["n"]:
+        lite=(f'原生钩子有 {hook["same_as_opening"]}/{hook["calls"]} 次看到与开局相同的分类文本。'
+              f'能逐步匹配的 {hook["matched"]} 次中，{hook["matched_changes"]} 次选档改变。')
+    else:
+        lite=original("complexity")
+    controller=(f'原版按基础模型名去重。同名三档从 Medium 起步时探索 {a["model_ranked"]["tests"]} 次，'
+                f'选择 {distribution(a["model_ranked"])}。无起始档时选择 {distribution(a["model_cold"])}。'
+                if a else "按历史反馈检查基础模型名相同时能否探索其他档。")
+    return [
+        item("mom","只看原版加权分数，是否会用 Low？",
+             f'首轮得分 {v["min_score"]:.3f} 至 {v["max_score"]:.3f}，Low 分界为 0.4。'
+             f'实际选择 {distribution(obs["mom"]["opening"])}。',"vllm_routes.csv"),
+        item("task","单独保留工具需求，是否足以触发高档？",
+             f'{v["tools_alone"]}/{v["n"]} 题仅凭工具需求就触发工具通道。'
+             f'实测 {groups["task"]["high"]:,}/{groups["task"]["main_calls"]:,} 次主请求走 High。',"vllm_routes.csv"),
+        item("classifier","有界摘要换成上游原生消息窗口",direct,"direct_contrast.csv"),
+        item("stage","工具输出增加可识别的退出状态",
+             f'{s["batches"]} 个工具批次中，{s["severity"]} 个改变错误严重度，'
+             f'{s["different"]} 个改变档位，涉及 {s["cases"]} 题。',"stage_observations.csv"),
+        item("dual","原版 Rust 直接读取首条用户消息",
+             original("dual")+f'正式双问有 {held["dual"]["by_fallback"]} 次因默认回退与节费设置选档不同。',"native_inputs.csv"),
+        item("catalog","每批工具后再调用一次清单分类",
+             f'开局后多调用 {t["extra_calls"]} 次，另花 ${t["extra_nano"]/1e9:.7f}，'
+             f'共 {t["different_steps"]} 次偏离开局档。这里只统计分类费。',"turns.csv"),
+        item("saving","相同判别结果下切换节费开关",
+             f'{total("requests"):,} 次配对中，默认回退造成 {total("by_fallback")} 次差异，'
+             f'75% 门槛造成 {total("by_gate")} 次。'+original("saving"),"same_state.csv"),
+        item("complexity","将原始消息交给预路由钩子",lite,"native_inputs.csv"),
+        item("alias","别名与显式档位冲突时谁优先？",
+             f'{z["n"]} 次原生出站检查中，{z["overridden"]} 次故意冲突，显式档位优先。'
+             '实测已移除会覆盖别名的默认值。',"lite_precedence.csv"),
+        item("table","只给原表提供 Luna 的三个档位",
+             f'实测按原表中可映射的 OpenAI 项选出 {distribution(p["actual"])}。'
+             f'候选严格限于 Luna 时选出 {distribution(p["strict"])}。',"offers.csv"),
+        item("adaptive","原表排序后，同名模型能否探索不同档？",controller,"awf_controller.csv"),
+    ]

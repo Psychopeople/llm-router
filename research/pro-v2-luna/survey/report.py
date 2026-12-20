@@ -5,7 +5,7 @@ import sys
 
 from .metrics import ARMS, HISTORY, HERE, LEVELS, publish
 from .methods import METHODS, NAMES
-from . import cache_turns, paired_outcomes
+from . import alignment, cache_turns, paired_outcomes
 
 def cash(r):
     return f'${r["nano"]/1e9:.6f}'+("†" if r.get("unpriced") else "")
@@ -101,13 +101,19 @@ def interpretation(rows,vs):
         text=f'{len(matched)} 组可确认本轮至少通过 {base["solved"]} 题，且费用低于固定 Medium。其中{NAMES[arm]}花费最低，为 {cash(leader)}。'
     else:
         title="本轮未能确认有新方案达到固定 Medium 的通过数并降低费用"
-        text=f'最高通过 {best["solved"]}/50。{NAMES[arm]}达到这一通过数，'+("已知" if leader["unpriced"] else "")+f'费用 {cash(leader)}。'
-    text+=f'与固定 Medium 逐题对照，它多解出 {c["wins"]} 题，同时漏掉对方解出的 {c["losses"]} 题。'+pending(base)
+        text=(f'固定 Medium 通过 {base["solved"]}/50，花费 {cash(base)}。'
+              f'新策略最高通过 {best["solved"]}/50。{NAMES[arm]}达到这一通过数，'
+              +("已知" if leader["unpriced"] else "")+f'费用 {cash(leader)}。')
+        if not leader["unpriced"] and leader["nano"]>base["nano"]>0:
+            text+=f'比固定 Medium 贵 {100*(leader["nano"]/base["nano"]-1):.2f}%。'
+    text+=("两组解出的题完全相同。" if not c["wins"] and not c["losses"] else
+           f'与固定 Medium 逐题对照，它多解出 {c["wins"]} 题，同时漏掉对方解出的 {c["losses"]} 题。')+pending(base)
     inexpensive=f'账单完整的 {len(exact)} 个新组里，{NAMES[cheapest["arm"]]}费用最低，通过 {cheapest["solved"]}/50，费用 {cash(cheapest)}。'
     session=rows["session"]
     above=[r for r in qualifying(session) if not r["unpriced"]]
-    inexpensive+=(f'有 {len(above)} 组可确认达到上次 Session Policy 的通过数且更省。' if above else
-                   '没有新组可确认同时达到上次 Session Policy 的通过数和更低费用。')+pending(session)
+    inexpensive+=f'上次 Session Policy 通过 {session["solved"]}/50，花费 {cash(session)}。'
+    inexpensive+=(f'本轮有 {len(above)} 组可确认达到这一通过数且更省。' if above else
+                   '本轮仍未找到能保住这一通过数、费用更低的新策略。')+pending(session)
     return dict(arm=arm,title=title,text=text,economy=inexpensive,cheapest=cheapest["arm"])
 
 def note_table(headers,rows):
@@ -256,6 +262,13 @@ def markdown(dest,details,groups,vs,info,top,seq):
            "复用的仅是 Go、Rust、Node 进程。LiteLLM 两组的调用方式没有变化，用于观察两次测量之间的波动。历史自适应单独在控制机运行原版 JS，原模式与复用模式都取三次中位数。模拟分类传输复用正式记录，不含神经网络前向、API 或排队。三档、历史和主实验费用均保持不变。[分项用时](streams.csv) · [调用说明](STREAMS.md)",
            "### Switchyard 每个工具批次只处理一次",
            stage_session_note(details)+" [逐步对照](stage_session.csv) · [源码接入](stage_native/README.md)",
+           "## 官方源码接到单模型上，什么会影响选档",
+           "[五个项目的源码与覆盖范围](SOURCES.md) · [Open-Jev 服务接口](SYSTEMONE.md) · [逐请求协议核对](systemone.csv)",
+           alignment.service_note(details),
+           "下面把输入、阈值、候选范围分开核对。沿用正式轨迹，改变某个条件后只比较当次选档。回放结果不能换算成新的通过率或整题节省。",
+           note_table(["项目","策略","核对点","结果","数据"],[
+                [v["project"],v["name"],v["aspect"],v["finding"],f'[逐条]({v["file"]})']
+                for v in alignment.rows(details,groups)]),
            "## 逐项解释"]
 
     for arm in ARMS:
@@ -385,7 +398,7 @@ def build(final=False):
     ds=details["direct_stats"]
     if ds["calls"]:
         info["classifier"]["observed"]+=(f' 同前缀复建 {ds["calls"]} 个原版输入，'
-            f'{ds["over"]} 个超出实验 HTTP 服务的长度上限，其中开局 {ds["openings_over"]}/{ds["openings"]}。'
+            f'原版保留题面和最近 10 条消息，必要时向前补齐工具调用。{ds["over"]} 个窗口超出实验 HTTP 服务的长度上限，其中开局 {ds["openings_over"]}/{ds["openings"]}。'
             f'统一摘要有 {ds["omitted_batches"]} 批只展开末两项，省略 {ds["omitted_calls"]} 项工具细节。'
             '以上只检查传输长度。')
         comparison=ds["comparison"]
@@ -393,8 +406,8 @@ def build(final=False):
         if full["n"]:
             first,tools=comparison["opening"],comparison["tools"]
             info["classifier"]["observed"]+=(
-                f' 另以同一 Open-Jev 重新判别原生结构化输入。{full["scored"]}/{full["n"]} 个前缀能完整放进 4096 Token，'
-                f'其中 {full["over_http"]} 个超出在线传输限制。其余 {full["over"]} 个前缀超过判别器窗口，未截断打分。'
+                f' 另以同一 Open-Jev 重新判别原生结构化输入。{full["scored"]}/{full["n"]} 个原生窗口能完整放进 4096 Token，'
+                f'其中 {full["over_http"]} 个超出在线传输限制。其余 {full["over"]} 个窗口超过判别器长度上限，未额外截断打分。'
                 f'开局 {first["changed"]}/{first["scored"]} 次、工具返回后 {tools["changed"]}/{tools["scored"]} 次选档不同。'
                 f'相对摘要，原生输入升档 {full["higher"]} 次，降档 {full["lower"]} 次。'
                 '只比较同一前缀的选择，未重新执行解题或判分。')
@@ -482,6 +495,7 @@ def build(final=False):
                  row["cache_turn"],amount("previous_prompt"),amount("cache_gap")])
     case_names=json.loads((HERE.parent/"cases.json").read_bytes())
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
+              alignment=alignment.rows(details,groups),service_note=alignment.service_note(details),
               stage_note=stage_session_note(details),overlap_note=paired_outcomes.describe(details["overlap"],NAMES),
               cache_note=cache_turns.describe(details["cache"]),match_note=matching_note(details),impact=sensitivity_note(details,groups),
               deadline_note=deadline_note(details,groups),stats=details,comparisons=comparisons,seq=seq,traces=traces,cases=[x["id"] for x in case_names],

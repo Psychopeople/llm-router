@@ -43,6 +43,25 @@ async function run(){
     assert.equal(await page.inputValue("#method"),"alias");
     await checkWidth();
    }else assert(!final);
+   if(await page.locator("#alignment").isVisible()){
+    await page.locator("#alignment summary").click();
+    assert.equal(await page.locator("#alignment-rows tr").count(),11);
+    assert.deepEqual(await page.locator("#alignment-rows button").evaluateAll(xs=>xs.map(x=>x.dataset.arm)),
+                     await page.locator("#method option").evaluateAll(xs=>xs.map(x=>x.value)));
+    assert.equal(await page.locator("#alignment-rows a").count(),11);
+    assert((await page.locator("#alignment-rows").innerText()).includes("默认回退造成 613 次差异"));
+    if(final){
+     assert((await page.locator("#service-note").innerText()).includes("2,931 次回放"));
+     assert(!(await page.locator("#alignment").innerText()).includes("仍在进行"));
+     assert((await page.locator("#alignment").innerText()).includes("134/636"));
+    }
+    await page.locator("#alignment").evaluate(el=>el.scrollIntoView({block:"start"}));
+    await checkWidth();
+    await page.screenshot({path:path.join(home,"alignment-"+width+".png")});
+    await page.locator('#alignment-rows [data-arm="stage"]').click();
+    assert.equal(await page.inputValue("#method"),"stage");
+    await page.locator("#alignment summary").click();
+   }else assert(!final);
    for(const b of ["session","low","medium","high"])await page.selectOption("#base",b);
    for(const s of ["solved","nano","project"])await page.selectOption("#sort",s);
    const ids=await page.locator("#method option").evaluateAll(xs=>xs.map(x=>x.value));

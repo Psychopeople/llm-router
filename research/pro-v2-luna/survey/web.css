@@ -111,6 +111,12 @@ tr.newrow>*{border-top:2px solid #a8bad5}
 .notes p{color:#40536b;font-size:15px;margin-top:10px;line-height:1.85}
 footer.width{font-size:14px;color:var(--muted);padding:26px 0 45px}
 .print,#print-methods{display:none}
+.alignment{white-space:normal;text-align:left;background:white;line-height:1.75;min-width:780px}
+.alignment td,.alignment th{vertical-align:top}
+.alignment th:first-child{width:155px;white-space:nowrap}
+.alignment th:nth-child(2){width:27%}
+.alignment th:last-child{width:62px}
+#alignment .links{margin:14px 0}
 @media(max-width:990px){
  .width{width:94%}.mast{gap:16px}nav{font-size:14px;gap:15px}
  .lead{grid-template-columns:1fr;gap:8px}.lead p,.notes p{font-size:14px}
@@ -133,6 +139,17 @@ footer.width{font-size:14px;color:var(--muted);padding:26px 0 45px}
  .cases{display:grid;grid-template-columns:auto minmax(0,1fr) auto;width:100%}
  .cases button{padding:7px 9px}#task{width:100%;min-width:0;max-width:100%}
  #article h3{font-size:19px}#article p{font-size:14px}
+}
+@media(max-width:760px){
+ #alignment{padding:14px}
+ #alignment .scroll{overflow:visible}
+ #alignment .alignment,#alignment tbody,#alignment tr{display:block;min-width:0}
+ #alignment thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #alignment tr{display:grid;grid-template-columns:1fr auto;gap:6px;padding:13px 12px;border-bottom:1px solid var(--line)}
+ #alignment tbody th,#alignment td{border:0;padding:0;position:static;width:auto;white-space:normal}
+ #alignment td:nth-child(2),#alignment td:nth-child(3){grid-column:1/-1}
+ #alignment td:nth-child(2){font-weight:600}
+ #alignment td:last-child{grid-column:2;grid-row:1}
 }
 @media print{
  @page{size:A4 landscape;margin:11mm}
