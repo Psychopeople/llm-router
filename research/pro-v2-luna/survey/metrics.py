@@ -13,7 +13,7 @@ from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
 from . import stream_replay, cache_turns, gh_defaults, openings, direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
-from . import gh_controller, stage_session_replay
+from . import gh_controller, stage_session_replay, paired_outcomes
 
 from .recovery import INDEX as INTERRUPTED
 from .restore_edits import INDEX as SERVER_ERROR
@@ -309,6 +309,10 @@ def publish(final):
     cases=json.loads((ROOT/"cases.json").read_bytes())
     queues={n:s["queue"] for n,s in enumerate(data)}
     summary,pairs=summaries(groups,events,evidence,cases,queues)
+    overlap={}
+    if final or len(pairs)==850:
+        cells,overlap=paired_outcomes.summarize(pairs,ORDER)
+        table(dest/"outcomes.csv",cells)
     handoffs=[dict(phase=phase,kernel="") | s[field]
               for phase,field in (("memory","handoff"),("disk","tail_handoff")) for s in data if field in s]
     if handoffs:table(dest/"allocation.csv",handoffs)
@@ -425,7 +429,7 @@ def publish(final):
     lite={a:sum(r["arm"]==a for r in native) for a in ("alias","complexity")}
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
-    details=dict(streams=streams,cache=cache,task_lookups=task_lookups,
+    details=dict(streams=streams,cache=cache,task_lookups=task_lookups,overlap=overlap,
                  stage_session=stage_session_replay.stats(incremental) if incremental else {},
                  awf_controller=gh_controller.stats(pipeline) if pipeline else {},
                  awf_defaults=gh_defaults.pool_summary(defaults),awf_identity=gh_defaults.identity_summary(identity),

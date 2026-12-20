@@ -8,7 +8,7 @@
 
 ### 只用公开导出表复算
 
-在 `research/pro-v2-luna` 里运行 `python -I -B survey/verify_export.py`。只用 Python 标准库和仓库内的题单、镜像清单、历史 [pairs.csv](../dynamic/pairs.csv)、本轮导出的 CSV、details.json、第 21 题的判分超时凭据及第 28 题的接续凭据。无需 API、运行容器、原始轨迹、Node 或远程机器。该命令不启动模型，也不写入文件。它独立按 Token 单价重算请求费用，核对 850 个组题对、550 条新轨迹的排序与重试、缓存更新次数、判分计数、五个项目的选档对照及 45 组配对汇总。还会核对第 28 题的接续 ID、之前的账单与最终补丁摘要，按开局哈希独立匹配四种比较范围，重算移除中断题后的费用和通过数。它只能检查导出表之间的一致性。若要认证上游实际请求、补丁和官方判分，请用下面的原始记录审计。
+在 `research/pro-v2-luna` 里运行 `python -I -B survey/verify_export.py`。只用 Python 标准库和仓库内的题单、镜像清单、历史 [pairs.csv](../dynamic/pairs.csv)、本轮导出的 CSV、details.json、第 21 题的判分超时凭据及第 28 题的接续凭据。无需 API、运行容器、原始轨迹、Node 或远程机器。该命令不启动模型，也不写入文件。它独立按 Token 单价重算请求费用，核对 850 个组题对、550 条新轨迹的排序与重试、缓存更新次数、判分计数、五个项目的选档对照及 45 组配对汇总。还会核对第 28 题的接续 ID、之前的账单与最终补丁摘要，按开局哈希独立匹配四种比较范围，重算移除中断题后的费用和通过数。对 [outcomes.csv](outcomes.csv) 还会重新计算每题的通过组、未通过组、缺判分组及与固定 Medium 完全相同的解题集合。它只能检查导出表之间的一致性。若要认证上游实际请求、补丁和官方判分，请用下面的原始记录审计。
 
 ### 验证原始轨迹
 
@@ -17,7 +17,7 @@ PowerShell 使用 Python 3.12、NumPy、[Node 22.16.0](gh_native.md#冻结工作
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
 python -B -m survey.gh_pipeline_build
-python -B -m unittest survey.test_audit survey.test_submissions survey.test_verifier_timeout survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.test_gh_controller survey.test_gh_upstream survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_stage_session survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_verify_export survey.test_continuation survey.test_openings survey.test_cache_turns survey.test_native_stream survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
+python -B -m unittest survey.test_audit survey.test_submissions survey.test_verifier_timeout survey.test_metrics survey.test_paired_outcomes survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.test_gh_controller survey.test_gh_upstream survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_stage_session survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_verify_export survey.test_continuation survey.test_openings survey.test_cache_turns survey.test_native_stream survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final

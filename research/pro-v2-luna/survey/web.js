@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const {top:result,stage_note,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
+const {top:result,overlap_note,stage_note,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
 const fx=(n,d=1)=>n==null?"—":Number(n).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const currency=(n,d=6)=>n==null?"—":"$"+fx(n/1e9,d);
 const mark=r=>r?.unpriced?"†":"";
@@ -30,6 +30,16 @@ $("task").innerHTML=opts(cases.map((id,i)=>[i,nr(i)+"  "+tiny(id)]));
 $("title").textContent=result.title;
 $("conclusion").textContent=result.text;
 $("economy").textContent=result.economy;
+$("overlap").hidden=!overlap_note;
+$("overlap-note").textContent=overlap_note;
+for(const v of stats.overlap.uncovered||[]){
+ const btn=document.createElement("button");
+ const arm=v.passed.find(a=>methods.includes(a))||methods[0];
+ btn.className="linkbtn";btn.type="button";btn.dataset.method=arm;btn.dataset.case=String(v.index);
+ btn.textContent=nr(v.index)+"  "+tiny(cases[v.index])+" ↗";
+ btn.title="查看"+names[arm]+"的请求轨迹";
+ $("overlap-actions").appendChild(btn);
+}
 $("scale").innerHTML='<div class="scalebar">'+[0,10,20,30,40].map(n=>'<span>'+nr(n)+' – '+nr(n+9)+'</span>').join("")+'</div>';
 function relation(a,b,i){
  const x=pairs[a][i], y=pairs[b][i];

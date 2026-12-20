@@ -5,7 +5,7 @@ import sys
 
 from .metrics import ARMS, HISTORY, HERE, LEVELS, publish
 from .methods import METHODS, NAMES
-from . import cache_turns
+from . import cache_turns, paired_outcomes
 
 def cash(r):
     return f'${r["nano"]/1e9:.6f}'+("†" if r.get("unpriced") else "")
@@ -229,6 +229,8 @@ def markdown(dest,details,groups,vs,info,top,seq):
                [[NAMES[a]+("†" if r["unpriced"] else ""),f'{r["wins"]} / {r["losses"]}',pp(r["pp"]),f'{pp(r["pp_low"])} 至 {pp(r["pp_high"])}',
                 f'{r["saved_pct"]:+.1f}%',f'{r["saved_low"]:+.1f}% 至 {r["saved_high"]:+.1f}%',
                 f'{vs[a,"session"]["saved_pct"]:+.1f}%']for a in ARMS for r in [vs[a,"medium"]]]),
+           "## 通过数相同，解出的题也一样吗",
+           paired_outcomes.describe(details["overlap"],NAMES)+" [逐题核对](outcomes.csv)",
            "## 哪些组可以当作复跑对照",
            "只有整组所有主请求都使用同一档位，才按该档的复跑对照列出。另将别名组与相同的 Session Policy 配对。即使所选档位相同，重新生成、执行时序和可用预算也会使结果不同。费用差按本轮减去对照计算，负值代表更省。比较仅针对这批题，不能据此断言某项策略永远不换档。",
            note_table(["本轮","对照","通过数","独解 / 漏解","主模型费用差","独立分类费","合计费用差"],
@@ -462,8 +464,12 @@ def build(final=False):
         if cases["requests"]:
             info[arm]["observed"]+=(f' 固定每次判断的原始输入，分别执行两套 Rust 逻辑，{cases["requests"]} 次里有 '
               f'{cases["by_fallback"]} 次因默认回退而选档不同，{cases["by_gate"]} 次因节费门槛而不同。该复核仅解释当次选档。')
-    top=interpretation(groups,vs) if final else dict(title="联调预览，等待全部正式判分",
+    complete=(details["task_count"]==details["graded"]+details["verifier_timeouts"]==550 and
+              all(groups.get(a,{}).get("n")==50 for a in ARMS))
+    top=interpretation(groups,vs) if complete else dict(title="联调预览，等待全部正式判分",
         text="本地排版核验。各组当前任务不齐，禁止横向比较。",economy="统计表只列已核实部分。",arm="stage",cheapest="stage")
+    if complete and not final:
+        top["economy"]+=" 真实运行已结束。预览暂缺部分离线复核和下载文件。"
     if final:markdown(dest,details,groups,vs,info,top,seq)
     # Columns in traces are kept compact for local file:// access. Full receipts remain private.
     traces={}
@@ -476,7 +482,7 @@ def build(final=False):
                  row["cache_turn"],amount("previous_prompt"),amount("cache_gap")])
     case_names=json.loads((HERE.parent/"cases.json").read_bytes())
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
-              stage_note=stage_session_note(details),
+              stage_note=stage_session_note(details),overlap_note=paired_outcomes.describe(details["overlap"],NAMES),
               cache_note=cache_turns.describe(details["cache"]),match_note=matching_note(details),impact=sensitivity_note(details,groups),
               deadline_note=deadline_note(details,groups),stats=details,comparisons=comparisons,seq=seq,traces=traces,cases=[x["id"] for x in case_names],
               pairs={a:{p["index"]:{k:p[k] for k in ("solved","calls","nano","unpriced","prompt","output","reasoning","hit","write",

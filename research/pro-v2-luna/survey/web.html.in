@@ -39,6 +39,12 @@
     </table>
   </div>
   <p class="hint" id="grid-note"></p>
+  <details id="overlap">
+   <summary>通过数相同，解出的题也一样吗？</summary>
+   <p id="overlap-note"></p>
+   <p id="overlap-actions"></p>
+   <a href="outcomes.csv">查看每题的通过、未通过和缺判分组</a>
+  </details>
  </section>
  <section id="approach">
   <div class="bar"><h2>官方实现怎样接入</h2><label>查看策略 <select id="method"></select></label></div>

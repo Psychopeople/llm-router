@@ -82,6 +82,8 @@ tbody tr:hover td,tbody tr:hover th,.current th,.current td{background:#f5f8ff}
 .links{gap:8px 22px;flex-wrap:wrap;margin-top:19px}
 details{margin-top:30px;background:var(--pale);padding:14px 20px;border-radius:7px}
 summary{font-weight:600;cursor:pointer}
+#overlap-actions{display:flex;flex-wrap:wrap;gap:8px 24px}
+#overlap-actions button{white-space:normal;overflow-wrap:anywhere;color:var(--blue)}
 #timeline{display:flex;gap:4px;min-width:920px;padding:12px 2px 5px}
 #timeline button{flex:1 1 0;min-width:0;border:0;border-radius:3px;padding:4px 0;line-height:1.75;font-weight:600;font-size:12px}
 #timeline button:hover{outline:2px solid var(--ink);outline-offset:1px}

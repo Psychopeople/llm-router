@@ -33,6 +33,16 @@ async function run(){
     });
    }));
    await page.screenshot({path:path.join(home,"screen-"+width+".png")});
+   if(await page.locator("#overlap").isVisible()){
+    await page.locator("#overlap summary").click();
+    assert((await page.locator("#overlap-note").innerText()).includes("31 题每组都通过"));
+    assert((await page.locator("#overlap-note").innerText()).includes("第 40 题没有通过记录"));
+    assert.equal(await page.locator("#overlap-actions button").count(),3);
+    await page.locator('#overlap [data-case="21"]').click();
+    assert.equal(await page.inputValue("#task"),"21");
+    assert.equal(await page.inputValue("#method"),"alias");
+    await checkWidth();
+   }else assert(!final);
    for(const b of ["session","low","medium","high"])await page.selectOption("#base",b);
    for(const s of ["solved","nano","project"])await page.selectOption("#sort",s);
    const ids=await page.locator("#method option").evaluateAll(xs=>xs.map(x=>x.value));

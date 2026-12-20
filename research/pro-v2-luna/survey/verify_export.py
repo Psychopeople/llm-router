@@ -525,6 +525,34 @@ def check_cache(folder,groups,details):
             check({k:str(t) for k,t in summary[key[1]].items()}==v,str(key)+" cache summary")
 
 
+def task_outcomes(folder,pairs,details):
+    order=HISTORY+NEW
+    table=unique(rows(folder,"outcomes"),lambda r:int(r["index"]),"outcomes")
+    check(set(table)==set(range(50)),"task outcomes coverage")
+    identical=[]
+    unseen=[]
+    shared=union=0
+    for i,r in table.items():
+        v={a:pairs[a,i]["official_solved"] for a in order}
+        check(set(v.values())<={"0","1",""} and r["task"]==pairs["medium",i]["task"] and
+              r["medium"]==v["medium"] and r["session"]==v["session"],f"outcomes {i} key")
+        for label,status in (("passed","1"),("missed","0"),("ungraded","")):
+            check(r[label]=="|".join(a for a in order if v[a]==status),f"outcomes {i} {label}")
+        counts=Counter(v.values())
+        check(int(r["confirmed"])==counts["1"] and int(r["graded"])==len(order)-counts[""],
+              f"outcomes {i} counts")
+        shared+=counts["1"]==len(order)
+        union+=bool(counts["1"])
+        if v["medium"]=="0":
+            unseen.append(dict(index=i,passed=[a for a in order if v[a]=="1"],ungraded=[a for a in order if not v[a]]))
+    for a in order:
+        if a!="medium" and all(pairs[a,i]["official_solved"] and
+                pairs[a,i]["official_solved"]==pairs["medium",i]["official_solved"] for i in table):
+            identical.append(a)
+    check(details["overlap"]==dict(tasks=len(table),groups=len(order),identical=identical,
+          uncovered=sorted(unseen,key=lambda v:v["index"]),all_solved=shared,any_solved=union),"outcomes total")
+
+
 def stage_transport(folder,groups,pairs,details):
     """Reconstruct each real libsy boundary independently from published requests."""
     import statistics
@@ -669,6 +697,7 @@ def verify(folder=ROOT):
     continued(folder,groups,pairs)
     check_reads(summary,totals,groups)
     check_cache(folder,groups,details)
+    task_outcomes(folder,pairs,details)
     stage_transport(folder,groups,pairs,details)
     timings(folder,groups,details)
     print(f"17 x 50 tasks, {len(groups)} new episodes, {len(seen)} API requests, "
