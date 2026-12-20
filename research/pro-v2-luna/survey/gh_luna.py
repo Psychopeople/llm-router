@@ -54,6 +54,7 @@ func main() {
     }
     out := json.NewEncoder(os.Stdout)
     bits := map[Effort]int{EffortLow:1, EffortMedium:2, EffortHigh:4}
+    unclassified := os.Args[2] == "defaults"
     run := func(labels Labels, text string, mask int, allOpenAI bool) {
         var offers []ModelCandidate
         for _, pair := range t.Pairs {
@@ -61,10 +62,14 @@ func main() {
             if pair.Model != luna && !(allOpenAI && strings.HasPrefix(pair.Model,"openai/")) { continue }
             offers = append(offers, ModelCandidate{ID:fmt.Sprint(len(offers)),Model:pair.Model,Effort:pair.Effort})
         }
+        var classifier *ClassifierOutput
+        if !unclassified {
+            classifier = &ClassifierOutput{Labels:labels,Mode:RecommendBalanced}
+        }
         answer, err := t.Route(&RouteRequest{
             Objective:&t.Profile,
             Conversation:[]Message{{Role:RoleUser,Parts:[]Part{{Text:&text}}}},
-            Classification:&ClassifierOutput{Labels:labels,Mode:RecommendBalanced},
+            Classification:classifier,
             Models:offers,
         })
         if err != nil { panic(err) }
@@ -95,6 +100,11 @@ func main() {
     if err := json.NewDecoder(os.Stdin).Decode(&items); err != nil { panic(err) }
     for _, r := range items {
         labels := InferLabels(r.Text)
+        if unclassified {
+            run(labels,r.Text,7,true)
+            run(labels,r.Text,7,false)
+            continue
+        }
         labels.TaskComplexity = TaskComplexities[int(math.Round(r.Difficulty))]
         run(labels,r.Text,7,false)
     }
@@ -102,7 +112,9 @@ func main() {
 """
 
 
-def _run(requests, *, matrix=False):
+def _run(requests, *, matrix=False, defaults=False):
+    if defaults and matrix:
+        raise ValueError("the label matrix requires an explicit classification")
     root = native.root()
     native.verify(root, native.GO)
     tool = VSR / "go" / "bin" / ("go.exe" if os.name == "nt" else "go")
@@ -117,7 +129,7 @@ def _run(requests, *, matrix=False):
         native.verify(tmp, native.GO)
         (tmp / "main.go").write_text(DRIVER, encoding="utf8")
         command = [go, "run", "-buildvcs=false", "-trimpath", ".", "cost-balanced.json",
-                   "matrix" if matrix else "batch"]
+                   "matrix" if matrix else "defaults" if defaults else "batch"]
         proc = subprocess.run(command, input=json.dumps(requests, allow_nan=False).encode(),
                               cwd=tmp, env=env, capture_output=True, timeout=360)
         if proc.returncode:
@@ -155,7 +167,7 @@ def batch(items) -> list[dict]:
     return result
 
 
-def from_hashes(hashes) -> list[dict]:
+def resolve(hashes):
     """Resolve only exact openings, including the separately authenticated case 39 addendum."""
     with (native.HERE.parent / "vsr" / "signals.csv").open(encoding="utf8") as f:
         signals = {r["sha256"]: r for r in csv.DictReader(f)}
@@ -169,4 +181,11 @@ def from_hashes(hashes) -> list[dict]:
             vela_opening.confirm(prompts[vela_opening.BEFORE], actual)
             prompts[vela_extra.AFTER] = actual
             signals[vela_extra.AFTER] = vela_extra.feature()
-    return batch((prompts[h], signals[h]) for h in hashes)
+    resolved = [(prompts[h], signals[h]) for h in hashes]
+    if any(sha256(p.encode()).hexdigest()!=h for (p,_),h in zip(resolved,hashes,strict=True)):
+        raise ValueError("opening hash mismatch")
+    return resolved
+
+
+def from_hashes(hashes) -> list[dict]:
+    return batch(resolve(hashes))

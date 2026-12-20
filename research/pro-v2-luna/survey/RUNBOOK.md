@@ -16,7 +16,7 @@ PowerShell 使用 Python 3.12、NumPy、[Node 22.16.0](gh_native.md#冻结工作
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_verify_export survey.test_continuation survey.test_openings survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_verify_export survey.test_continuation survey.test_openings survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -42,7 +42,7 @@ python -B -m survey.report --final
 | [Switchyard](stage_native/prefix_check.md) | `python -B survey/stage_native/prefix_check.py --projection-only`，以及 Linux 上的完整前缀命令 | 分开检查模型分类输入与 Stage 原版记忆、保持、覆盖、回退。 |
 | [CodeWhale](cw_native/CATALOG.md) | `python -B -m unittest survey.cw_native.test_catalog_contract`，另见 [置信度检查](GATE.md) | 对照用户轮次、单候选、截断处理和 Rust 判别函数。汇总时输出 turns.csv，每题记录工具批次带来的额外分类开销。 |
 | [LiteLLM](LITELLM.md) | `python -B -m survey.lite_boundary 1` | 在已部署机器上限制网络为环回地址，验证原生 Router 请求、别名、四级分类和格式重试。 |
-| [gh-aw](gh_native.md) | `python -B -m unittest survey.test_gh_matrix` | 用原表遍历 240 个标签组合和候选子集，检查 JS 历史反馈。offers.csv 单列只提供 Luna 三档的查表结果，无新增解题成绩。 |
+| [gh-aw](gh_native.md) | `python -B -m unittest survey.test_gh_matrix` | 用原表遍历 240 个标签组合和候选子集，检查 JS 历史反馈。offers.csv 单列只提供 Luna 三档的查表结果。另用 `survey.test_gh_defaults` 验证原生无分类输入及同模型三档的探索限制。没有新增解题成绩。 |
 
 离线用例被跳过时不计为通过。网页复核需配置好 Node 的 Playwright 和 Chrome，运行 `node survey/web_test.cjs --final`。组件测试可在全量完成前去掉报告和网页测试两处的 `--final`，此时产物仅写入本机预览目录。
 

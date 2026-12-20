@@ -91,3 +91,12 @@ second = gh_native.adaptive([{"effort": first["effort"], "solved": 1, "usd": 0.0
 | economy | `c6c71dddc30759e81199b4d5d0ebd6d0b589efcd9880c30cbee1de22b28e18f8` |
 | balanced | `aecb3689728197c828726bbc5b3837e11923f3302166541566444413ad2e7264` |
 | robust | `0a19d601b58ea2f4c8293c8414297ab5b927374faded0b3d9106b7a163a30b66` |
+
+## 不传分类、保留原模型名时的原生行为
+
+[独立对照程序](gh_defaults.py) 不改已有部署。运行 `python -B -m unittest survey.test_gh_defaults` 检查两条原始路径。正式报告生成时由现有的 Go、Node 版本执行 50 题对照，不启动容器，不请求主模型。
+
+1. **查表。** [Go 入口](gh_luna.py) 把 RouteRequest.Classification 置空，由原版 [Table.Route](https://github.com/github/gh-aw-firewall/blob/3381f70dbeb470e488e07b02e2672bafbbef0dd0/containers/router/route.go) 在最后一条用户消息上调用 InferLabels，保留 unknown 难度。先使用正式适配时截出的 PR 正文，与使用 Vela 难度的排序比较。再把 P2 实际首条用户消息原封不动传入，隔离模板文本对标签的影响。每一步都在同一 OpenAI 候选池和仅 Luna 的候选池上分别运行。每个排名都核对原表里本标签下所有符合条件的候选顺序。50 题 × 2 种消息 × 2 个候选池，共 [200 行](awf_labels.csv)。
+2. **探索。** [原版选择器](https://github.com/github/gh-aw-firewall/blob/3381f70dbeb470e488e07b02e2672bafbbef0dd0/containers/api-proxy/adaptive-select.js) 构造挑战者名单时按 @ 前的基础模型名去重。正式组把三个档注册成三个逻辑名。对照在临时目录生成只改一行命名的驱动，三档使用同一基础名 openai/gpt-6-luna。两路均从 Medium 开始，按本轮 50 题的实际到达顺序重新调用上游代码。各自先选档，之后只查所选档位同题的固定档历史结果和费用。分歧后两路历史各自演进。见[逐步记录](awf_models.csv)。
+
+两项都只解释研究适配对选档的影响。历史结果来自前一轮固定档，部分题的系统版本行不同。不能当作新增实测通过率，也不能把原模型名配置套在已用别名生成的反馈上继续计分。

@@ -177,6 +177,30 @@ def evidence(folder, groups, pairs):
         check(int(r["sequence"])==pos and r["effort"]==groups[key][0]["effort"] and
               r["usd"]==pair["usd"] and r["usd_basis"]==pair["cost_basis"] and
               r["solved"]==pair["solved"] and r["patch"]==pair["patch"], f"adaptive[{key[1]}] feedback")
+    awf=unique(rows(folder,"awf_models"),lambda r:int(r["sequence"]),"awf_models")
+    offers=unique((r for r in rows(folder,"offers") if r["origin"]=="table"),lambda r:int(r["index"]),"offers")
+    plain=unique(rows(folder,"awf_labels"),lambda r:(int(r["index"]),r["input"],r["pool"]),"awf_labels")
+    check(set(awf)==set(range(1,51)) and set(offers)==set(range(50)) and
+          set(plain)=={(i,t,p) for i in range(50) for t in ("issue","full") for p in ("luna","projected")},
+          "gh-aw default input coverage")
+    for pos,h in enumerate(timeline,1):
+        i=int(h["index"])
+        check(int(awf[pos]["index"])==i, "gh-aw arrival order")
+        for label in ("aliased","same_model"):
+            arm=awf[pos][label]
+            check(arm in LEVELS and awf[pos][label+"_role"] in ("serve","test") and
+                  all(awf[pos][label+"_"+k]==pairs[arm,i][k] for k in ("solved","nano")),
+                  f"gh-aw #{i} historical cell")
+    for (i,t,pool),x in plain.items():
+        first=groups["table",i][0]
+        original=offers[i]
+        check(first["opening_sha256"]==x["opening_sha256"]==original["opening_sha256"] and
+              (t!="full" or x["text_sha256"]==first["opening_sha256"]) and
+              original["actual"]==first["effort"] and x["with_difficulty"]==original["label"] and
+              x["native_label"].endswith("/unknown") and x["native"] in LEVELS and
+              x["native_pair"].endswith(":"+x["native"]) and
+              x["prior"]==original["strict" if pool=="luna" else "actual"] and
+              int(x["changed"])==int(x["prior"]!=x["native"]),f"gh-aw #{i} default offers")
     checks = [
         ("stage_observations", ("stage",), "request_id", "effort"),
         ("lite_transport", ("alias","complexity"), "request_id", "effort"),

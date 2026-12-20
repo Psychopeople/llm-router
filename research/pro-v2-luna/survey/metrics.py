@@ -11,7 +11,7 @@ from audit_tests import check
 import compare
 from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
-from . import openings, direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
+from . import gh_defaults, openings, direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
@@ -335,6 +335,12 @@ def publish(final):
     table(dest/"offers.csv",pool)
     turn_stats=native_paths.turn_stats(turns)
     pool_stats=native_paths.pool_stats(pool)
+    defaults=gh_defaults.plain_table(pool) if final else []
+    identity=gh_defaults.replay(seq,earlier) if final else []
+    if final:
+        check(len(defaults)==200 and len(identity)==50,"gh-aw defaults")
+        table(dest/"awf_labels.csv",defaults)
+        table(dest/"awf_models.csv",identity)
     for arm,v in turn_stats.items():
         row=next((r for r in summary if r["arm"]==arm),None)
         if not row:continue
@@ -385,7 +391,8 @@ def publish(final):
     lite={a:sum(r["arm"]==a for r in native) for a in ("alias","complexity")}
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
-    details=dict(openings=headers,matched=exact,controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
+    details=dict(awf_defaults=gh_defaults.pool_summary(defaults),awf_identity=gh_defaults.identity_summary(identity),
+                 openings=headers,matched=exact,controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
                  gh_selector=dict(n=len(elapsed),p50_ms=qtile(elapsed,.5),p95_ms=qtile(elapsed,.95)),
                  feedback_cost=gh_impact.summary(fee_rows),price_levels=prices,order_replay=order_replay.summarize(randomized,groups),
                  precedence=dict(n=len(overrides),overridden=sum(o["override"] for o in overrides)),
