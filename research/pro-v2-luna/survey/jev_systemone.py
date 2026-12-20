@@ -76,7 +76,7 @@ class SystemOne:
             http.close()
 
     def switchyard(self,request):
-        """Pass directly as the Switchyard libsy classifier callback for a fitting full prefix."""
+        """Use as a libsy classifier callback when the native message window fits."""
         return self.decide(request["input"],request["questions"])
 
     def codewhale(self,cw,summary,saving=False):

@@ -18,7 +18,7 @@
 
 CodeWhale 在新的接口下，1,528/1,528 对请求及完整回执通过原版 Rust 校验。所有组最大置信度绝对差为 1.282 × 10⁻⁷。保留这点数值误差，避免把浮点输出当成字节相同。格式修复沿用上一档，不在这里另造一次判别。
 
-**结论**　相同状态、问题和分数走原服务时，历史选档可复现。原始消息换成完整前缀或首条用户消息会引入另一项变化，分别见 [Switchyard 完整前缀](direct_contrast.csv) 和 [原生用户输入](native_inputs.csv)。本表不能用来预估这些输入会得到的成绩。
+**结论**　相同状态、问题和分数走原服务时，历史选档可复现。原始消息换成上游的原生消息窗口或首条用户消息会引入另一项变化，分别见 [Switchyard 原生窗口](direct_contrast.csv) 和 [原生用户输入](native_inputs.csv)。本表不能用来预估这些输入会得到的成绩。
 
 ## 新增的可选接入点
 
@@ -38,7 +38,7 @@ async def classify(text):
 ~~~
 
 - CodeWhale 由 [Rust 适配](cw_native/__init__.py) 构造状态、双问并解析实际回执。双问的六种组合仍投影到同一 Luna 的三档。
-- Switchyard 回调默认传递原始可见前缀，调用方须先确认各候选输入长度适合模型。离线历史协议复核保留正式的有界摘要。没有自动截断、自动调低或隐藏重试。
+- Switchyard 从可见前缀中选题面和近期消息。回调传递原版选出的窗口，调用方须先确认各候选输入长度适合模型。离线历史协议复核保留正式的有界摘要。没有自动截断、自动调低或隐藏重试。
 - LiteLLM 在独立进程内使用 1.113.2 自带的 `HttpJevClassifierClient`、`AsyncHTTPHandler` 和 `ComplexityRouter.aclassify`。只接受 `jev_classifier` 的结果。原生预路由钩子的输入检查另见 [LiteLLM](LITELLM.md)。
 - `decide(state, questions)` 限定为 choice 类型。拒绝不完整的回执、错误的选项和非法用量。异常交给调用方处理，不会默默选定某一档。
 
@@ -56,4 +56,4 @@ python -B -m survey.jev_systemone_replay
 1. [回放器](jev_systemone_replay.py) 逐文件校验部署的 Open-Jev `api.py`、`metrics.py`、`server.py`、`serving.py` 和包入口。临时进程只允许环回通信，创建原版 `make_server` 与 `Predictor`。四台求解工作机只读原始轨迹。
 2. 按会话、请求 ID 和轨迹哈希取**当时**的消息前缀。仅在状态、问题、选项顺序都一致时允许 `BoundScorer` 单次交回已存 logits 与用量计数。其余处理经过原版服务，包括按冻结温度换算概率、格式化、模型名和用量生成。没有重新运行权重或调用求解 API。
 3. 新服务用 `open-jev` 接收请求，回传底座标识 `Qwen/Qwen3.5-2B`。分类头不生成文本，服务的 `usage` 为逻辑输入及 0 输出。此数字来自已保存的判别记录，不能作为供应商费用或新增消耗累计。原始 `/decide` 回执没有被修改。
-4. 全量结果经过 [Rust 请求与回执校验](cw_native/contract_wire.rs) 和独立账本比对。公开表只包含标识、摘要、档位、判别概率、计数和差异。完整状态与工具文本不写入表中。验证器将表与正式请求、原始轨迹摘要以及 [CodeWhale 旧协议复核](cw_native/contract_requests.csv) 逐条关联。
+4. CodeWhale 客户端通过 HTTP 解码的对象与服务端对象逐字段核对。包含耗时等扩展字段的原回执先经过 [Rust 请求与回执校验](cw_native/contract_wire.rs)，再移除耗时等不稳定字段。全量结果另与正式账本独立比对。公开表只包含标识、摘要、档位、判别概率、计数和差异。完整状态与工具文本不写入表中。验证器将表与正式请求、原始轨迹摘要以及 [CodeWhale 旧协议复核](cw_native/contract_requests.csv) 逐条关联。

@@ -161,6 +161,7 @@ async def execute(rt,temperature,probe):
                 for fields,judge,prefix,summary in requests(rt,arm,probe):
                     host.scorer.arm(judge)
                     tier=None
+                    client_reply=None
                     if arm=="complexity":
                         effort,tier=await lite.classify(summary)
                     elif arm=="classifier":
@@ -170,17 +171,21 @@ async def execute(rt,temperature,probe):
                             lambda q:service.decide(summary,q["questions"]))
                         effort=response["effort"]
                     else:
-                        effort,_=service.codewhale(rt.cw,summary,saving=arm=="saving")
+                        effort,client_reply=service.codewhale(rt.cw,summary,saving=arm=="saving")
                     pair=host.finish()
                     body=pair["request"]
                     answer=receipt(pair["response"],body["questions"])
+                    if arm in CW:
+                        # Verify the *actual* decoded HTTP response including timing and extensions.
+                        check(client_reply==answer,"wire response differs from server")
+                        answer=client_reply
                     check(digest(body["questions"])==judge["question_hash"] and
                           digest(body["state"])==judge["state_hash"],"returned identity")
                     # A transient copy is needed by the Rust request + response
                     # validators on the control machine. Never persist this.
                     result.append(dict(**fields,effort=effort,tier=tier,judge_sha256=judgement_hash(judge),
                         request=body if arm in CW else None,request_sha256=digest(body),
-                        response={k:answer[k] for k in ("model","usage","answers")}))
+                        response=answer if arm in CW else public_response(answer)))
     return result
 
 
@@ -316,6 +321,11 @@ def collect(node,sources,probe):
     return [dict(node=node,**v) for v in data]
 
 
+def public_response(answer):
+    """Drop nondeterministic server timings only after verifying the full response."""
+    return {k:answer[k] for k in ("model","usage","answers")}
+
+
 def rust_checks(items):
     from .cw_native import contract_wire as cw
     rows=[r for r in items if r["arm"] in CW]
@@ -327,6 +337,7 @@ def rust_checks(items):
         check(v["request_valid"] and v["response"]["full"] and v["response"]["usage_complete"] and
               all(v["response"]["checks"].values()) and digest(r["request"])==r["request_sha256"],
               "upstream Rust protocol "+r["request_id"])
+        r["response"]=public_response(r["response"])
         r["cw_valid"]=1
     for r in items:
         r.pop("request")

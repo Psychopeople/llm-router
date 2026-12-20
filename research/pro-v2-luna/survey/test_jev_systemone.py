@@ -115,6 +115,22 @@ class Binding(unittest.TestCase):
         self.assertEqual(host.finish()["request"],self.request)
         with self.assertRaises(ValueError):host.finish()
 
+    def test_rust_checks_receive_unchanged_client_body(self):
+        from .cw_native import contract_wire as cw
+        item=dict(arm="dual",request_id="x",request=self.request,request_sha256=replay.digest(self.request),
+                  response={**self.response,"server_timing":1.25})
+        def validate(protocol,pairs):
+            self.assertEqual(protocol,{"mode":"protocol"})
+            self.assertEqual(pairs[0]["response"]["server_timing"],1.25)
+            return [dict(request_valid=True,response=dict(full=True,usage_complete=True,
+                                                           checks={"thinking":{"valid":True}}))]
+        with patch.object(cw.up,"compiler",return_value="mock"),patch.object(cw,"validator") as validator:
+            validator.return_value.__enter__.return_value=validate
+            replay.rust_checks([item])
+        self.assertEqual(item["cw_valid"],1)
+        self.assertNotIn("request",item)
+        self.assertEqual(item["response"],self.response)
+
     def test_order_of_options_is_significant(self):
         with self.assertRaises(ValueError):self.scorer.arm(self.old)
         self.record[0]["answer_keys"].reverse()
