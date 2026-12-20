@@ -139,12 +139,15 @@ def validate(proof, events, final):
     return selected
 
 
-def local(node):
+def local(node,submitted_only=False):
     from .fleet import remote,RUN,PY,CACHE
     from . import audit
     require(node in (0,1,2,4),"expected worker")
     m=audit.load()
-    _,events,_=audit.audit(m)
+    if submitted_only:
+        events=audit.generation_events(m)
+    else:
+        _,events,_=audit.audit(m)
     rows=pack_rows(events)
     require(rows,"empty selection")
     def invoke(n,mode,packet):
@@ -170,7 +173,13 @@ def local(node):
 
 if __name__=="__main__":
     if __package__:
-        local(int(sys.argv[1]) if len(sys.argv)>1 else 1)
+        import argparse
+        parser=argparse.ArgumentParser()
+        parser.add_argument("node",nargs="?",type=int,default=1)
+        parser.add_argument("--submissions",action="store_true",
+                            help="Check all generation receipts while the independent verifier is running")
+        args=parser.parse_args()
+        local(args.node,args.submissions)
     else:
         bundle=json.loads(zlib.decompress(base64.b64decode(PAYLOAD)))
         fn={"select":select,"calibrate":calibrate}[sys.argv[1]]

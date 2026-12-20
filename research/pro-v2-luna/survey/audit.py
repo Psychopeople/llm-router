@@ -13,6 +13,7 @@ from dynamic.audit import bill, unique_id
 from . import allocation, continuation, gh_runtime, recovery, vela_extra
 from .plan import ARMS, WORKERS, LEVELS, JEV, RUN
 from .replay import digest
+from .submissions import before_grading
 
 HERE=Path(__file__).resolve().parent
 PRO=HERE.parent
@@ -130,15 +131,25 @@ def catalog_charge(choice,wires,receipts,ctx):
 def episode(arm,i,task,v,required,pin,wires,receipts,scores):
     name=f"{arm} #{i} {task}"
     row=v["row"]
-    sess=sid(f"{RUN}/{arm}/{task}")
-    check((row["arm"],row["index"],row["id"],row["session"])==(arm,i,task,sess) and
-          v["generated"] and row["image"].endswith("@"+pin) and row["sha256"]==v["patch"],name+" 执行信息")
     solved=row["resolved"]
     check(v["required"]==required and 0<=v["passed"]<=required and
           solved==v["reward"]==int(v["passed"]==required) and v["result"]==("PASSED" if solved else "FAILED"),
           name+" 官方判分")
+    total,events=account(arm,i,task,v,pin,wires,receipts,scores)
+    total.update(graded=1,solved=solved,verify_s=row["verify_s"])
+    return total,events
+
+
+def account(arm,i,task,v,pin,wires,receipts,scores):
+    """Reconcile one generation using only requests and generation metadata."""
+    name=f"{arm} #{i} {task}"
+    row=v["submission"]
+    sess=sid(f"{RUN}/{arm}/{task}")
+    check((row["arm"],row["index"],row["id"],row["session"])==(arm,i,task,sess) and
+          v["generated"] and row["image"].endswith("@"+pin) and row["sha256"]==v["patch"] and
+          ("row" not in v or before_grading(v["row"])==row),name+" 执行信息")
     check(row["ids"] and all(row["ids"]==[a["calibration_id"] for a in v[x]] for x in ("choices","attempts")),name+" 请求链")
-    total=Counter(graded=1,solved=solved,seconds=row["seconds"],verify_s=row["verify_s"])
+    total=Counter(seconds=row["seconds"])
     step=attempt=1
     prior=committed=baseline=None
     previous=Counter()
@@ -209,7 +220,9 @@ def episode(arm,i,task,v,required,pin,wires,receipts,scores):
             history=updates
         if a["outcome"]=="action":step+=1;attempt=1
         else:attempt+=1
-    check(total["main_nano"]==row["estimated_nano"] and total["main_nano"]+total["router_nano"]==total["nano"],name+" 费用")
+    estimate=sum(round(a.get("estimate",0)*1e9) for a in v["attempts"])
+    check(total["main_nano"]==estimate and ("row" not in v or v["row"]["estimated_nano"]==estimate)
+          and total["main_nano"]+total["router_nano"]==total["nano"],name+" 费用")
     if total["unpriced"]:
         expected=(recovery.server_error.ROUTER_NANO,30) if arm=="catalog" else (0,0)
         check(total["unpriced"]==1 and (total["router_nano"],total["router_calls"])==expected,name+" 中断分类费")
@@ -249,6 +262,33 @@ def verify_workflow(sequence,episodes,final):
         for e,decision in zip(sequence,rebuilt,strict=True):
             check(e["decision"]==decision,f'adaptive #{e["index"]} 上游 JS 决策不一致')
 
+def generation_events(data):
+    """Require the full, closed request ledger without requiring grades or importing outcomes."""
+    queues=verify_deployment(data,True)
+    index={r["id"]:i for i,r in enumerate(json.loads((PRO/"cases.json").read_bytes()))}
+    pins=json.loads((PRO/"pins.json").read_bytes())
+    wires=unique_id(data[0]["wire"],"id")
+    receipts=unique_id(data[0]["routing"],"calibration_id")
+    scores=dict(data[3]["scores"])
+    events=[]
+    seen=set()
+    for node,s in enumerate(data):
+        check(not s["interruptions"],f"节点 {node} 有未处理的中断")
+        for arm,g in s["exported"].items():
+            for task,v in g.items():
+                i=index[task]
+                check(i in queues[node] and (arm,i) not in seen and "submission" in v,
+                      f"{arm} #{i} 节点 {node} 缺少生成记录或重复")
+                seen.add((arm,i))
+                _,steps=account(arm,i,task,v,pins[task],wires,receipts,scores)
+                events.extend(steps)
+    check(seen=={(a,i) for a in ARMS for i in range(50)},"生成记录未齐")
+    check(not receipts and not wires and not scores,"仍有未关联请求或判别回执")
+    check(Counter(e["key"] for e in events if e["main"]["unpriced"])==Counter(recovery.ERRORS.keys()),
+          "异常请求未对齐")
+    return events
+
+
 def audit(data,final=False):
     queues=verify_deployment(data,final)
     index,required=required_counts(PRO)
@@ -285,7 +325,7 @@ def audit(data,final=False):
                 recovery.verify(arm,i,v)
                 if final:
                     rep=replays.pop(v["row"]["session"],{})
-                    check(rep.get("evidence")==digest([v["row"],v["choices"],v["attempts"]]) and
+                    check(rep.get("evidence")==digest([before_grading(v["row"]),v["choices"],v["attempts"]]) and
                           rep["calls"]==len(steps) and rep["arm"]==arm and rep["index"]==i and
                           SHA.fullmatch(rep["trace_sha256"]),ctx+" 原生回放错误")
                 groups[arm][i]=counts

@@ -11,6 +11,7 @@ from hashlib import sha256
 import json
 import re
 from pathlib import Path
+from .submissions import submitted
 import sys
 import threading
 from unittest.mock import patch
@@ -81,9 +82,9 @@ def compare(raw,via,prepared,tools,effort,logical):
 def records(limit=0):
     for arm in ("alias","complexity"):
         count=0
-        for f in sorted(Path("runs",arm).glob("*/done.json")):
+        for f in sorted(Path("runs",arm).glob("*/generated.json")):
             if limit and count>=limit:break
-            row=json.loads(f.read_bytes())
+            row=submitted(f)
             choices=[json.loads(x) for x in (f.parent/"choices.jsonl").read_bytes().splitlines()]
             b=(f.parent/"traj.json").read_bytes()
             trace=sha256(b).hexdigest()
@@ -182,16 +183,17 @@ def validate(rows,events,traces,final):
 
 
 def source():
-    # Transmit only the two read-only scripts. No installed runner is replaced.
+    # Transmit the read-only scripts and generation reader in memory.
     helper=Path(__file__).with_name("lite_boundary.py").read_bytes()
     setup=("import sys,types\nb=types.ModuleType('lite_boundary')\n"
            "sys.modules[b.__name__]=b\nexec("+repr(helper)+",b.__dict__)\n")
-    return setup.encode()+Path(__file__).read_bytes()+b"\n"
+    from .submissions import remote_source
+    return setup.encode()+remote_source(__file__).encode()+b"\n"
 
 
 def collect(node,limit=0):
     from .fleet import remote,RUN,PY,CACHE
-    cmd=f"cd {RUN};nice -n 17 {PY[node]} -B - {limit}"
+    cmd=f"cd {RUN};nice -n 17 timeout --kill-after=20s 900s {PY[node]} -B - {limit}"
     result=remote(node,cmd,source())
     rows=json.loads(gzip.decompress(result))
     if not limit:

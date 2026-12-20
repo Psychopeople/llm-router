@@ -136,7 +136,8 @@ tail -7 run.log 2>/dev/null||true
 echo -n 'gen + grades ';find runs -name generated.json 2>/dev/null|wc -l;find runs -name done.json 2>/dev/null|wc -l
 ls -t *.pull |head -1 | xargs -r tail -2|cut -c1-100""")
     elif stage=="snapshot":
-        data=remote(i,root+"python3 -B -",(HERE/"snapshot.py").read_bytes())
+        from .submissions import remote_source
+        data=remote(i,root+"python3 -B -",remote_source(HERE/"snapshot.py").encode())
         doc=json.loads(gzip.decompress(data))
         tmp=CACHE/f"{i}.partial"
         tmp.write_bytes(data)

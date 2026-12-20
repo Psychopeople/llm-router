@@ -80,10 +80,11 @@ def remote_run(payload,mode):
 
 def launch(n,mode):
     from . import replay,gh_clock,native_stream,audit
+    from .submissions import remote_source
     from .fleet import remote,RUN,PY
     require(n in (0,1,2,4),"execution nodes only")
     payload=dict(pins=audit.PINS["files"],node=n,
-                 replay=Path(replay.__file__).read_text(encoding="utf8"),
+                 replay=remote_source(replay.__file__),
                  clock=Path(gh_clock.__file__).read_text(encoding="utf8"),
                  transport=Path(native_stream.__file__).read_text(encoding="utf8"))
     # All supplementary scripts are passed in memory. No files on the frozen

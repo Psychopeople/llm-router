@@ -3,6 +3,7 @@ from hashlib import sha256
 import gzip
 import json
 from pathlib import Path
+from .submissions import submitted
 import sys
 
 
@@ -42,8 +43,8 @@ def measure(inspect=None):
     rows=[]
     def read(p):
         return [json.loads(s) for s in p.read_bytes().splitlines()]
-    for path in sorted(Path("runs/classifier").glob("*/done.json")):
-        row=json.loads(path.read_bytes())
+    for path in sorted(Path("runs/classifier").glob("*/generated.json")):
+        row=submitted(path)
         messages=json.loads((path.parent/"traj.json").read_bytes())["messages"]
         choices=read(path.parent/"choices.jsonl")
         idx=[i for i,m in enumerate(messages) if m.get("extra",{}).get("calibration_id")]
@@ -91,8 +92,10 @@ def measure(inspect=None):
 def collect(nodes):
     import concurrent.futures as cf
     from .fleet import CACHE,remote,PY,RUN
+    from .submissions import remote_source
+    program=remote_source(__file__).encode()
     def one(i):
-        payload=remote(i,f"cd {RUN};nice -n 16 {PY[i]} -B -",Path(__file__).read_bytes())
+        payload=remote(i,f"cd {RUN};nice -n 16 timeout --kill-after=20s 900s {PY[i]} -B -",program)
         rows=json.loads(gzip.decompress(payload))
         path=CACHE/f"direct-{i}.json"
         tmp=path.with_suffix(".tmp")

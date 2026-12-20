@@ -12,6 +12,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+from .submissions import submitted
 import sys
 from unittest.mock import patch
 
@@ -81,7 +82,7 @@ def worker(payload,phase):
 
     def load(path):
         d=path.parent
-        row=json.loads(path.read_bytes())
+        row=submitted(path)
         raw=(d/"traj.json").read_bytes()
         events=[json.loads(v) for v in (d/"choices.jsonl").read_bytes().splitlines()]
         messages=json.loads(raw)["messages"]
@@ -90,8 +91,8 @@ def worker(payload,phase):
                 rt.sha(messages[1]["content"])==events[0]["opening_sha256"],"trajectory head")
         return row["index"],events,messages,sha256(raw).hexdigest()
 
-    for path in sorted(Path("runs/dual").glob("*/done.json")):
-        other=Path("runs/saving")/path.parent.name/"done.json"
+    for path in sorted(Path("runs/dual").glob("*/generated.json")):
+        other=Path("runs/saving")/path.parent.name/"generated.json"
         if not other.exists():continue
         idx,one,messages,trace=load(path)
         task,two,second,trace2=load(other)
@@ -128,7 +129,7 @@ def worker(payload,phase):
         return out.model.removeprefix("luna-")
 
     async def run_lite():
-        for path in sorted(Path("runs/complexity").glob("*/done.json")):
+        for path in sorted(Path("runs/complexity").glob("*/generated.json")):
             idx,choices,messages,trace=load(path)
             positions=[i for i,m in enumerate(messages) if m.get("extra",{}).get("calibration_id")]
             states=[]
@@ -190,7 +191,8 @@ def worker(payload,phase):
 
 def collect(nodes,score=False,probe=False):
     from . import audit, lite_boundary, direct_contrast as dc
-    args=dict(module=Path(__file__).read_text(encoding="utf8"),litellm=lite_boundary.PINS)
+    from .submissions import remote_source
+    args=dict(module=remote_source(__file__),litellm=lite_boundary.PINS)
     if score:
         audit.audit(audit.load(),True)
         require(not probe,"cannot save a probe")

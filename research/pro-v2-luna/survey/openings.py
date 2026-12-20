@@ -1,6 +1,6 @@
 """Compare actual rendered P2 openings and effective execution settings across all arms.
 
-Read only completed traces, returning hashes and public control settings. No
+Read new generations before grading and the six historical controls. No
 trajectory text or model configuration (which may contain secrets) is exported.
 """
 from collections import Counter, defaultdict
@@ -9,6 +9,7 @@ import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
+from .submissions import submitted
 import sys
 
 KERNELS = (
@@ -79,8 +80,10 @@ def extract(arm,row,raw,node):
 def collect_remote(node):
     result=[]
     for pattern in ("runs/*","comparison/*/*","dynamic04/runs/*/*","survey05n/runs/*/*"):
-        for f in sorted(Path(".").glob(pattern+"/done.json")):
-            row=json.loads(f.read_bytes())
+        current=pattern=="survey05n/runs/*/*"
+        leaf="generated.json" if current else "done.json"
+        for f in sorted(Path(".").glob(pattern+"/"+leaf)):
+            row=submitted(f) if current else json.loads(f.read_bytes())
             arm="high" if pattern=="runs/*" else f.parent.parent.name
             require(row.get("arm",arm)==arm and row["id"]==f.parent.name,"path "+arm)
             result.append(extract(arm,row,(f.parent/"traj.json").read_bytes(),node))
@@ -90,8 +93,10 @@ def collect_remote(node):
 def collect():
     import concurrent.futures as cf
     from .fleet import CACHE,remote
+    from .submissions import remote_source
+    program=remote_source(__file__).encode()
     def fetch(i):
-        raw=remote(i,"nice -n 19 python3 -B - "+str(i),Path(__file__).read_bytes())
+        raw=remote(i,"nice -n 19 python3 -B - "+str(i),program)
         records=json.loads(gzip.decompress(raw))
         require(all(x["node"]==i for x in records),"collector node")
         print(i,len(records),"headers",flush=True)

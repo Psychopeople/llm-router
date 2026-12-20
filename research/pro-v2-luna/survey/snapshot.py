@@ -3,6 +3,7 @@ import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
+from .submissions import submitted
 import re
 import shutil
 import sys
@@ -95,6 +96,9 @@ def export():
                 data[key]=rows(d/(key+".jsonl"))
             data["generated"]=(d/"generated.json").exists()
             if pattern.startswith("runs"):
+                if data["generated"]:
+                    data["submission"]=submitted(d/"generated.json")
+                    data["patch"]=sha256((d/"model.patch").read_bytes()).hexdigest()
                 meta["exported"].setdefault(arm,{})[task]=data
             else: meta["interruptions"].append(dict(key=d.parts[-3],arm=arm,task=task,**data))
     for key in ("routing","wire","redeliveries"):

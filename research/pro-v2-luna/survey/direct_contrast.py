@@ -169,7 +169,8 @@ def request(node, phase, data):
 
 def run(execute, nodes):
     from . import direct_input, audit
-    src = Path(direct_input.__file__).read_text(encoding="utf8")
+    from .submissions import remote_source
+    src = remote_source(direct_input.__file__)
     items = []
     by_node = {}
     for n in nodes:

@@ -9,6 +9,7 @@ import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
+from .submissions import submitted
 import sys
 
 
@@ -54,9 +55,9 @@ def projected(history):
 def remote_rows():
     from native_adapters import libsy
     records=[]
-    for done in sorted(Path("runs/stage").glob("*/done.json")):
-        d=done.parent
-        row=json.loads(done.read_bytes())
+    for source in sorted(Path("runs/stage").glob("*/generated.json")):
+        d=source.parent
+        row=submitted(source)
         raw=(d/"traj.json").read_bytes()
         trace=sha256(raw).hexdigest()
         msgs=json.loads(raw)["messages"]
@@ -124,7 +125,9 @@ def collect(nodes):
     from .fleet import remote,RUN,PY,CACHE
     from .plan import WORKERS
     for node in nodes or WORKERS:
-        data=remote(node,f"cd {RUN};nice -n 17 {PY[node]} -B -",Path(__file__).read_bytes())
+        from .submissions import remote_source
+        data=remote(node,f"cd {RUN};nice -n 17 timeout --kill-after=20s 900s {PY[node]} -B -",
+                    remote_source(__file__).encode())
         rows=json.loads(gzip.decompress(data))
         dst=CACHE/f"stage-{node}.json"
         tmp=dst.with_suffix(".tmp")

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from .submissions import submitted
 import sys
 
 def digest(obj):
@@ -39,9 +40,9 @@ def run_remote():
     rt.catalog=catalog
     result={}
     for arm in ARMS:
-        for done in sorted(Path("runs",arm).glob("*/done.json")):
-            d=done.parent
-            row=json.loads(done.read_bytes())
+        for source in sorted(Path("runs",arm).glob("*/generated.json")):
+            d=source.parent
+            row=submitted(source)
             msgs=json.loads((d/"traj.json").read_bytes())["messages"]
             def read(k):
                 return [json.loads(x) for x in (d/(k+".jsonl")).read_bytes().splitlines()]
@@ -82,8 +83,10 @@ def run_remote():
 def local():
     import concurrent.futures as cf
     from .fleet import CACHE, remote, PY, RUN, WORKERS
+    from .submissions import remote_source
+    program=remote_source(__file__).encode()
     def collect(i):
-        data=remote(i,f"cd {RUN}; nice -n 15 {PY[i]} -B -",Path(__file__).read_bytes())
+        data=remote(i,f"cd {RUN}; nice -n 15 timeout --kill-after=20s 900s {PY[i]} -B -",program)
         rows=json.loads(gzip.decompress(data))
         path=CACHE/f"replay-{i}.json"
         tmp=path.with_suffix(".tmp")

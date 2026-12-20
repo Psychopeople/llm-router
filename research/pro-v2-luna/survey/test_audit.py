@@ -84,6 +84,32 @@ class ReceiptTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,f"{args[0]} #{args[1]}"):
             audit.episode(*args)
 
+    def test_billing_before_grading_is_independent_from_the_verdict(self):
+        args=self.fixture("stage")
+        totals,events=audit.episode(*deepcopy(args))
+        arm,i,task,v,required,pin,wires,receipts,scores=args
+        for field in ("row","required","passed","result","reward"):
+            v.pop(field)
+        counts,early=audit.account(arm,i,task,v,pin,wires,receipts,scores)
+        self.assertEqual(events,early)
+        self.assertFalse(set(("solved","graded","verify_s")).intersection(counts))
+        self.assertEqual(totals["nano"],counts["nano"])
+        for change in ({"session":"new"},{"sha256":"0"*64},{"ids":[]},{"index":-1}):
+            trial=self.fixture("stage")
+            trial[3]["submission"].update(change)
+            self.reject(trial)
+
+    def test_closed_generation_audit_cannot_accept_missing_attempts(self):
+        from unittest.mock import patch
+        with patch.object(audit,"verify_deployment",return_value={n:data["queue"] for n,data in enumerate(self.data)}):
+            sample=[dict(s,exported={}) for s in self.data]
+            with self.assertRaisesRegex(ValueError,"生成记录未齐"):audit.generation_events(sample)
+        if sum("submission" in v for s in self.data for g in s["exported"].values() for v in g.values())==550:
+            events=audit.generation_events(self.data)
+            self.assertEqual(len(events),sum(len(v["attempts"]) for s in self.data
+                                             for g in s["exported"].values() for v in g.values()))
+
+
     def test_exact_timeout_does_not_weaken_other_cache_checks(self):
         original=self.fixture("classifier",18)
         counts,events=audit.episode(*deepcopy(original))
