@@ -108,8 +108,8 @@ def sensitivity(groups):
     keys=("solved","nano","prompt","hit","output","reasoning","calls")
     # Drop incidents symmetrically. Test kernel drift separately because the
     # seven additional arms on the migrated host received the same opening.
-    omit_sets={"clean":{INTERRUPTED,SERVER_ERROR,ADAPTIVE_TIMEOUT},
-               "common":{INTERRUPTED,SERVER_ERROR,ADAPTIVE_TIMEOUT,39}}
+    priced={INTERRUPTED,SERVER_ERROR,ADAPTIVE_TIMEOUT}
+    omit_sets={"priced":priced,"clean":priced|{27},"common":priced|{27,39}}
     totals={a:{k:sum(v[k] for v in groups[a].values()) for k in keys} for a in ORDER}
     for arm in ORDER:
         g=groups[arm]
@@ -224,6 +224,7 @@ def summaries(groups,events,evidence,cases,queues=QUEUES):
                 node=owner if not old else None,session=row.get("session"),patch=row.get("sha256"),
                 passed=v.get("passed"),required=v.get("required"),agent_s=row.get("seconds"),verify_s=row.get("verify_s"),
                 status=row.get("status"),export_recovery=row.get("export_recovery"),seconds_source=row.get("seconds_source"),
+                continued_at=row.get("continued_at"),
                 efforts="".join(x["effort"][0].upper() for x in v.get("choices",[]))))
     return rows,pairs
 

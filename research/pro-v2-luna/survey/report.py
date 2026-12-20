@@ -131,8 +131,8 @@ def sensitivity_note(details,groups):
               f'完整 50 题有 {len(original)} 个，移除第 19 题后有 {len(restricted)} 个。')
         note+=("变化涉及"+"、".join(NAMES[a] for a in changes)+"。" if changes else "符合条件的组没有变化。")
         notes.append(note)
-    for label,desc in (("clean","去掉第 18、19、33 题后，余下 47 题"),
-                       ("common","再去掉开局版本不同的第 40 题，余下 46 题")):
+    for label,desc in (("clean","去掉第 18、19、28、33 题后，余下 46 题"),
+                       ("common","再去掉开局版本不同的第 40 题，余下 45 题")):
         subset={r["arm"]:dict(solved=r[label+"_solved"],nano=r[label+"_nano"]) for r in rows}
         parts=[]
         for base in ("medium","session"):
@@ -213,6 +213,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
         "## 两道中断任务的影响",
         "第 18 题的清单组第 30 次主请求返回 HTTP 500。保留这次中断及全部已知费用。工作区根据原写入命令恢复并核对 9 项证据，未重新请求模型。没有原始完整补丁可逐字节对照，保留原样本。",
         "4 号机出现内存等待并长时间失联。两次判分在产生结果前超时，恢复后沿用原补丁判分。另有两组生成超时，保留原轨迹，其中直接分类组从完整工具输出恢复补丁并在两个干净容器中逐字节核对。恢复未重新请求模型。见[处置和证据](INCIDENT.md)。",
+        "第 28 题的任务分流和复杂度分类各有一次本地连接失败，两个请求均未到达网关。按原 ID、消息、工具记录和先前用量接续，两次各有一条实际回执。任务分流复建了两批文件写入，无法核对超时前的完整工作区快照。两组延续原计时上限。见[接续证据](continuation27.json)。",
         "第 33 题的历史自适应组在第 5 次主请求收到 HTTP 504。此前仅检查文件与搜索源码，原镜像两次导出均为空补丁。保留这次超时，反馈采用实际判分和前四次已知费用。同一题的节费组第 3 次主请求返回 HTTP 500，前两步只读。保留原有三次 Jev 决策，独立验证空补丁。第 40 题迁移后仅首轮 Linux 版本行变化，三个依赖 Vela 的组使用对应实际输入重算的原模型信号。",
         "单独检查缺一笔费用对历史自适应的影响。使用原版 JS 调整第 43 次反馈中的费用，在第一次选档变化处停止。加价只用于压力测试，实际账单保留未知。逐步记录见 [feedback_cost.csv](feedback_cost.csv)。",
         note_table(["假设额外费用","核对的后续选择","首次选档分歧（序列位置）"],
@@ -222,11 +223,11 @@ def markdown(dest,details,groups,vs,info,top,seq):
         note_table(["方法","通过","费用","相对 Medium 节省","相对 Session 节省","逐一去题达标 · Medium","逐一去题达标 · Session"],
             [[NAMES[r["arm"]],f'{r["solved"]}/49',cash(r),f'{r["medium_saved_pct"]:+.1f}%',f'{r["session_saved_pct"]:+.1f}%',
               f'{r["medium_count_at_least_as_many_and_cheaper"]}/50',f'{r["session_count_at_least_as_many_and_cheaper"]}/50'] for r in details["sensitivity"]]),
-        "同时移除第 18、19、33 题后，剩余 47 题均有完整费用。再去掉首轮系统版本行不同的第 40 题得到 46 题。节省比例基于相同的 47 题。48 题的中间结果保留在 CSV 中。排除只改变汇总范围，不重置既有反馈。",
-        note_table(["方法","通过 / 47","费用 · 47 题","相对 Medium 节省","相对 Session 节省","通过 / 46","费用 · 46 题"],
-            [[NAMES[r["arm"]],f'{r["clean_solved"]}/47',f'${r["clean_nano"]/1e9:.6f}',
+        "同时移除第 18、19、28、33 题后，剩余 46 题没有这些中断且都有完整费用。再去掉首轮系统版本行不同的第 40 题得到 45 题。节省比例基于相同的 46 题。48 题和 47 题的中间结果保留在 CSV 中。排除只改变汇总范围，不重置既有反馈。",
+        note_table(["方法","通过 / 46","费用 · 46 题","相对 Medium 节省","相对 Session 节省","通过 / 45","费用 · 45 题"],
+            [[NAMES[r["arm"]],f'{r["clean_solved"]}/46',f'${r["clean_nano"]/1e9:.6f}',
               f'{r["medium_clean_saved_pct"]:+.1f}%',f'{r["session_clean_saved_pct"]:+.1f}%',
-              f'{r["common_solved"]}/46',f'${r["common_nano"]/1e9:.6f}'] for r in details["sensitivity"]]),
+              f'{r["common_solved"]}/45',f'${r["common_nano"]/1e9:.6f}'] for r in details["sensitivity"]]),
         "[下载单题影响和费用区间](sensitivity.csv)",
         "## 复现与限制",
         "从 `research/pro-v2-luna` 运行 `python -I -B survey/verify_export.py`，可用仓库内的公开表复核 Token 计费、请求顺序、原版选档对照与配对结果。仅需 Python 标准库。原始回执与官方判分的审计另见[运行手册](RUNBOOK.md)。",

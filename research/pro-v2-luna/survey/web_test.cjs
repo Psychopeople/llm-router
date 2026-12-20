@@ -75,6 +75,18 @@ async function run(){
     await calls.last().click();
     assert((await page.locator("#inspect").innerText()).includes(term));
    }
+   for(const [a,step,n] of [["task",15,38],["complexity",1,11]]){
+    const spot=page.locator('#grid .spot[data-case="27"][data-method="'+a+'"]');
+    if(!final&&(!await spot.count()||await spot.isDisabled()))continue;
+    await spot.click();
+    const calls=page.locator('.turn[data-method="'+a+'"]');
+    assert.equal(await calls.count(),n);
+    await calls.nth(step-1).click();
+    assert((await page.locator("#inspect").innerText()).includes("网关收件一次"));
+    assert.equal(await page.locator("#inspect a").getAttribute("href"),"continuation27.json");
+    await calls.nth(step).click();
+    assert(!(await page.locator("#inspect").innerText()).includes("网关收件一次"));
+   }
    await page.locator("#robust summary").click();
    assert((await page.locator("#impact").innerText()).length>0);
    await checkWidth();
@@ -84,7 +96,7 @@ async function run(){
      const stats=JSON.parse(document.getElementById("data").textContent).stats.sensitivity;
      return rows.length===stats.length&&rows.every((r,i)=>{
       const p=stats[i];
-      return p.clean_n===47&&p.common_n===46&&r.children[1].innerText===p.clean_solved+"/47"&&r.children[3].innerText===p.common_solved+"/46";
+      return p.clean_n===46&&p.common_n===45&&r.children[1].innerText===p.clean_solved+"/46"&&r.children[3].innerText===p.common_solved+"/45";
      });
     }));
     assert.equal(await page.locator("#timeline button").count(),50);
