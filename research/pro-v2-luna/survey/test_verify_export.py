@@ -136,3 +136,19 @@ class PublicTest(unittest.TestCase):
                 public.check_workflow([first,dict(last,**bad)],groups,pairs)
         groups[a].append(dict(effort="medium"))
         with self.assertRaisesRegex(ValueError,"decision 1"):public.check_workflow([first,last],groups,pairs)
+
+class NativeTransport(unittest.TestCase):
+    def test_actual_http_attested_separately_from_the_paid_summary(self):
+        source = dict(index="8",step="2",native_hash="abc",question="q",http_fits="0",
+                      native_longest="3800",native_logical="11350",summary="low",native="high",different="1")
+        row = dict(request_id="id",arm="classifier",index="8",step="2",trace_sha256="t",source_id="id",
+                   state_sha256="abc",question_sha256="q",prior_http_fits="0",model="Qwen/Qwen3.5-2B",
+                   request_sha256="a"*64,logical="11350",formal="low",local="high",http="high",
+                   input_changed="1",http_changed="0",answer_changes="0",max_p="1e-7",max_conf="0",
+                   cw_valid="",continuations="0")
+        public.native_transport_row(row,source,"t",0)
+        for k,v in dict(logical="11351",formal="medium",local="low",http="low",input_changed="0",http_changed="1",
+                        max_conf="nan",cw_valid="1",continuations="1",source_id="one",prior_http_fits="1",
+                        state_sha256="other",question_sha256="h",trace_sha256="X").items():
+            with self.subTest(field=k),self.assertRaises(ValueError):
+                public.native_transport_row(row|{k:v},source,"t",0)

@@ -375,6 +375,47 @@ def native_scores(folder, groups, details):
               arm+" native summary")
 
 
+def native_transport_row(item, source, trace, repeats):
+    key = item["request_id"]
+    arm = source.get("arm","classifier")
+    direct = arm=="classifier"
+    check(item["arm"]==arm and item["index"]==source["index"] and
+          item["step"]==source.get("step","1") and item["trace_sha256"]==trace and
+          item["source_id"]==source.get("source_id",key) and item["state_sha256"]==source["native_hash"]
+          and item["question_sha256"]==source["question" if direct else "question_hash"]
+          and item["prior_http_fits"]==source.get("http_fits","")
+          and item["model"]=="Qwen/Qwen3.5-2B" and re.fullmatch("[a-f0-9]{64}",item["request_sha256"]),
+          key+" native HTTP binding")
+    amount = int(item["logical"])
+    longest = int(source["native_longest" if direct else "max_tokens"])
+    check(0<longest<=amount<=longest*(3 if direct else 4 if arm=="complexity" else 5)
+          and (not direct or item["logical"]==source["native_logical"])
+          and item["formal"]==source["summary"] and item["local"]==item["http"]==source["native"]
+          and item["input_changed"]==source["different"] and item["http_changed"]==item["answer_changes"]=="0"
+          and all(0<=float(item[k])<1e-5 for k in ("max_p","max_conf"))
+          and item["cw_valid"]==("1" if arm in ("dual","saving") else "")
+          and int(item["continuations"])==repeats, key+" native HTTP behavior")
+
+
+def native_http(folder):
+    actual = unique(rows(folder,"native_http"),lambda r:r["request_id"],"native HTTP")
+    source = unique((r for t in ("direct_contrast","native_inputs") for r in rows(folder,t)
+                     if r["eligible"]=="1"),lambda r:r["request_id"],"native input")
+    check(source.keys()==actual.keys(),"native HTTP coverage")
+    traces = unique(rows(folder,"direct_inputs"),lambda r:r["request_id"],"native traces")
+    repeats = Counter(r["source_id"] for r in rows(folder,"lite_sessions") if r["turn"]=="user_turn_continuation")
+    check(repeats.keys()<=source.keys(),"native HTTP unknown continuation")
+    for key,item in actual.items():
+        row = source[key]
+        trace = row["trace"] if "trace" in row else traces[key]["trace_sha256"]
+        native_transport_row(item,row,trace,repeats[key])
+        if item["arm"]=="saving":
+            other = actual[item["source_id"]]
+            check(other["arm"]=="dual" and all(other[k]==item[k] for k in
+                ("index","state_sha256","question_sha256","request_sha256","logical","max_p","max_conf")),
+                key+" different CodeWhale HTTP input")
+
+
 def check_dispatch(folder, groups, details):
     src = {r["request_id"]:r for (a,_),group in groups.items() if a in ("dual","saving")
            for r in group if r["kind"]!="retry"}
@@ -1084,6 +1125,7 @@ def verify(folder=ROOT):
     judge_clock(folder,groups,details,summary)
     check_dispatch(folder,groups,details)
     native_scores(folder,groups,details)
+    native_http(folder)
     verdicts(folder,groups,pairs,summary,details)
     compare_headers(folder,groups,pairs,details)
     omissions(folder,pairs,details)
