@@ -13,6 +13,7 @@ from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
 from . import stream_replay, cache_turns, gh_defaults, openings, direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
+from . import gh_controller
 
 from .recovery import INDEX as INTERRUPTED
 from .restore_edits import INDEX as SERVER_ERROR
@@ -366,10 +367,12 @@ def publish(final):
     pool_stats=native_paths.pool_stats(pool)
     defaults=gh_defaults.plain_table(pool) if final else []
     identity=gh_defaults.replay(seq,earlier) if final else []
+    pipeline=gh_controller.replay(pool,seq,earlier,identity) if final else []
     if final:
         check(len(defaults)==200 and len(identity)==50,"gh-aw defaults")
         table(dest/"awf_labels.csv",defaults)
         table(dest/"awf_models.csv",identity)
+        table(dest/"awf_controller.csv",pipeline)
     for arm,v in turn_stats.items():
         row=next((r for r in summary if r["arm"]==arm),None)
         if not row:continue
@@ -421,6 +424,7 @@ def publish(final):
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
     details=dict(streams=streams,cache=cache,task_lookups=task_lookups,
+                 awf_controller=gh_controller.stats(pipeline) if pipeline else {},
                  awf_defaults=gh_defaults.pool_summary(defaults),awf_identity=gh_defaults.identity_summary(identity),
                  openings=headers,matched=exact,controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
                  gh_selector=dict(n=len(elapsed),p50_ms=qtile(elapsed,.5),p95_ms=qtile(elapsed,.95)),

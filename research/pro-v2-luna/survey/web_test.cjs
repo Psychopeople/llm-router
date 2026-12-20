@@ -151,6 +151,9 @@ async function run(){
      assert.equal(await page.inputValue("#task"),"20");
      await checkWidth();
     }
+    assert.equal(await page.locator("#awf-rows tr").count(),6);
+    assert(await page.locator("#awf-rows tr").evaluateAll(rows=>rows.every(r=>
+      [3,4,5].reduce((s,i)=>s+Number(r.children[i].innerText),0)===50)));
     assert.equal(await page.locator("#prices tr").count(),3);
     assert.equal(await page.locator("#grid .spot:disabled").count(),0);
     const paths=await page.locator("a[href]").evaluateAll(xs=>xs.map(x=>x.getAttribute("href")).filter(h=>!h.startsWith("#")&&!h.startsWith("https:")));

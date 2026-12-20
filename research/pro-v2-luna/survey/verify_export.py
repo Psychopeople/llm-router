@@ -189,7 +189,43 @@ def check_workflow(timeline,groups,pairs):
         finish=float(r["finished"])
 
 
-def evidence(folder, groups, pairs):
+def controller(folder,pairs,timeline,offers,plain,selectors,totals):
+    """Reconstruct each independent replay from its chosen fixed-arm observations."""
+    modes=("aliases_fixed","aliases_ranked","aliases_cold","model_fixed","model_ranked","model_cold")
+    matrix=unique(rows(folder,"awf_controller"),lambda r:(r["mode"],int(r["sequence"])),"AWF controller")
+    check(set(totals)==set(modes) and set(matrix)=={(m,s) for m in modes for s in range(1,51)},
+          "controller coverage")
+    for m in modes:
+        tests=0
+        stats=Counter(n=50)
+        for seq,h in enumerate(timeline,1):
+            i=int(h["index"])
+            r=matrix[m,seq]
+            other=matrix["aliases_fixed",seq]
+            rank=r["table_order"].split("|")
+            expected=["medium","low","high"] if m.endswith("_fixed") else rank
+            check(int(r["index"])==i and r["issue_sha256"]==plain[i,"issue","luna"]["text_sha256"] and
+                  r["label"]==offers[i]["label"] and r["table_order"]==other["table_order"] and
+                  rank[0]==offers[i]["strict"] and sorted(rank)==sorted(LEVELS) and
+                  r["guard_order"].split("|")==expected and r["ordinary"]==expected[0] and
+                  r["role"] in ("test","serve") and int(r["tests"])==tests and
+                  re.fullmatch("[0-9a-f]{64}",r["receipt_sha256"]),m+" candidate order")
+            chosen=r["effort"]
+            if m.endswith("_fixed"):
+                ref="aliased" if m.startswith("aliases") else "same_model"
+                check(all(r[k]==selectors[seq][ref+suffix] for k,suffix in
+                          (("effort",""),("role","_role"),("reason","_reason"))),m+" selector reference")
+            check(chosen in LEVELS and all(r[k]==pairs[chosen,i][k] for k in ("nano","solved")),
+                  m+" history feedback")
+            tests+=int(r["role"]=="test")
+            stats.update({chosen:1,"solved":int(r["solved"]),"nano":int(r["nano"]),
+                          "from_reference":int(other["effort"]!=chosen),"from_table":int(rank[0]!=chosen)})
+        stats["tests"]=tests
+        check(tests<=20 and set(totals[m])==set(LEVELS)|{"n","tests","solved","nano","from_reference","from_table"}
+              and all(stats[k]==v for k,v in totals[m].items()),m+" replay statistics")
+
+
+def evidence(folder, groups, pairs, details):
     """Bind the published cross-checks for all five projects back to their requests."""
     openings = unique(rows(folder,"vllm_routes"), lambda r:int(r["index"]), "vllm_routes")
     check(set(openings)==set(range(50)), "Vela coverage")
@@ -207,6 +243,7 @@ def evidence(folder, groups, pairs):
     check(set(awf)==set(range(1,51)) and set(offers)==set(range(50)) and
           set(plain)=={(i,t,p) for i in range(50) for t in ("issue","full") for p in ("luna","projected")},
           "gh-aw default input coverage")
+    controller(folder,pairs,timeline,offers,plain,awf,details["awf_controller"])
     for pos,h in enumerate(timeline,1):
         i=int(h["index"])
         check(int(awf[pos]["index"])==i, "gh-aw arrival order")
@@ -580,12 +617,12 @@ def verify(folder=ROOT):
         compare_totals(totals[arm],row,(*NAMES,"solved","n",*(MOVES if arm in NEW else ())),arm)
         check(float(row["rate"])==2*totals[arm]["solved"],arm+" rate")
     comparisons(folder,pairs,len(tasks))
-    evidence(folder,groups,pairs)
     total = sum((totals[a] for a in NEW), Counter())
     check(total["calls"]==len(seen),"receipt coverage")
     details = json.loads((folder/"details.json").read_bytes())
     check(details["final"] and details["task_count"]==550 and details["total_nano"]==total["nano"] and
           details["unpriced"]==total["unpriced"],"report totals")
+    evidence(folder,groups,pairs,details)
     verdicts(folder,groups,pairs,summary,details)
     compare_headers(folder,groups,pairs,details)
     omissions(folder,pairs,details)

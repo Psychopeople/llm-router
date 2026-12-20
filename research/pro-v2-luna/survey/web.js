@@ -175,6 +175,11 @@ document.addEventListener("click",e=>{
   btn.classList.add("selected");inspect();
  }
 });
+$("awf-compare").hidden=!Object.keys(stats.awf_controller).length;
+$("awf-rows").innerHTML=Object.entries(stats.awf_controller).map(([k,r])=>row(
+ '<th scope="row">'+(k.startsWith("aliases")?"三个逻辑名":"同一个 Luna")+'</th>'+
+ cell(k.endsWith("fixed")?"固定":"查表")+cell(k.endsWith("cold")?"空":"Medium")+
+ cell(r.low)+cell(r.medium)+cell(r.high)+cell(r.tests)+cell(r.solved+"/"+r.n)+cell(currency(r.nano)))).join("");
 $("prices").innerHTML=Object.entries(stats.price_levels).map(([k,s])=>row('<th scope="row">'+k+'</th>'+
  cell("$"+fx(s.price_usd,3))+cell(s.solved.median+"/50")+cell(s.solved.p05+"–"+s.solved.p95)+
  cell(currency(s.nano.median))+cell(ln(s.all_after_first_low)+" / "+ln(s.samples))+

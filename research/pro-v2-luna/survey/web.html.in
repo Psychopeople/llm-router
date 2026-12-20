@@ -47,6 +47,15 @@
     <p>每列代表一次按题选档。按实际开局顺序排列，每次决策只读取先前已完成的反馈。点按可跳转到对应请求。</p>
     <div class="scroll"><div id="timeline"></div></div>
     <p id="tip"></p>
+    <div id="awf-compare">
+     <h3>查表和自适应串起来，还会探索吗？</h3>
+     <p>下表是用历史固定档成绩做的离线回放，共 6 条独立历史。每次先选档，再读取该档在这道题上的结果。费用没有重复计入本轮总账。</p>
+     <div class="scroll" tabindex="0" role="region" aria-label="gh-aw 原版控制器的六条决策轨迹">
+      <table class="account"><thead><tr><th scope="col">模型名</th><th scope="col">排序</th><th scope="col">初始档</th><th scope="col">Low</th><th scope="col">Medium</th><th scope="col">High</th><th scope="col">探索</th><th scope="col">历史通过</th><th scope="col">历史费用</th></tr></thead>
+       <tbody id="awf-rows"></tbody></table>
+     </div>
+     <p>原选择器按基础模型名去重。同一个 Luna 的三个档位都能进入控制器，但不会互相充当新模型来探索。这批题只提供 Luna 时，查表的首选都是 High。<a href="gh_controller.md">接入方法</a> · <a href="awf_controller.csv">逐次回放</a></p>
+    </div>
     <h3>任务顺序会影响选择吗？</h3>
     <p>以下使用历史固定档的同题实测结果，按 1,000 种顺序离线回放。先选档，才读取相应历史结果。正式组用 balanced。费用中的失败代价只参与内部选档，不产生额外 API 账单。</p>
     <div class="scroll" tabindex="0" role="region" aria-label="gh-aw 原生失败代价与顺序回放">
