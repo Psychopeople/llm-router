@@ -27,6 +27,50 @@ def verdict(path):
         reward=int((d/"verifier/reward.txt").read_text()),
         patch=sha256((d/"model.patch").read_bytes()).hexdigest())
 
+def verifier_timeout(root,d,submission):
+    """Observe only a terminal subprocess timeout. Never create a reward or edit the run."""
+    arm,i=submission["arm"],submission["index"]
+    name=f"{i}-{arm}.log"
+    log=root/name
+    if not log.exists() or not (d/"verification.log").exists():
+        return None
+    error=log.read_bytes()
+    if b"subprocess.TimeoutExpired:" not in error:
+        return None
+    scheduler=(root/"run.log").read_bytes()
+    if not scheduler.rstrip().endswith(f"RuntimeError: review {name} verify (1)".encode()):
+        # Wait for the scheduler to exit. Other verifiers may still be running.
+        return None
+    if (root/"run.pid").exists() and Path("/proc",(root/"run.pid").read_text().strip()).exists():
+        return None
+    cmd=rb"^subprocess\.TimeoutExpired: Command '\['docker', 'exec', '([a-f0-9]{64})', 'bash', '/tests/test\.sh'\]' timed out after 3000 seconds$"
+    matched=re.findall(cmd,error,re.M)
+    started=re.findall(rb"^(\d+) VERIFY "+f"{i} {arm}".encode()+rb"$",scheduler,re.M)
+    report=(d/"verification.log").read_bytes()
+    if (len(matched)!=1 or len(started)!=1 or error.count(b"subprocess.TimeoutExpired:")!=1
+            or not re.search(cmd,error.strip().splitlines()[-1]) or not report
+            or re.search(rb"^(?:RESULT:|Required tests(?: that passed)?:)",report,re.M)
+            or (d/"done.json").exists() or (d/"verifier/reward.txt").exists()
+            or (root/f"{i}.sent").exists() or f" OK {i} {arm} verify".encode() in scheduler):
+        raise ValueError("ambiguous verifier outcome")
+    end=log.stat().st_mtime_ns
+    if end//10**9-int(started[0])<2999:
+        raise ValueError("premature verifier timeout")
+    files={p.name:sha256(p.read_bytes()).hexdigest() for p in
+           [log,root/"run.log",root/"worker05.py",root.parent/"worker_compare.py",
+            *(d/f for f in ("generated.json","traj.json","attempts.jsonl","choices.jsonl","verification.log","model.patch"))]}
+    if arm=="adaptive":
+        files[f"{i}.lease"]=sha256((root/f"{i}.lease").read_bytes()).hexdigest()
+    # Bind the terminal logs to the exact prefixes seen while the worker was live.
+    before={}
+    if (arm,i)==("adaptive",20):
+        for key,record,size in ((name,error,2099),("run.log",scheduler,19572)):
+            before[key]=[size,sha256(record[:size]).hexdigest()]
+    return dict(arm=arm,index=i,node=int((root/"node-id").read_text()),session=submission["session"],
+                reason="verifier_timeout",limit_s=3000,started_scheduler_s=int(started[0]),worker_log_mtime_ns=end,
+                container_sha256=sha256(matched[0]).hexdigest(),prefixes=before,files=files)
+
+
 def export():
     meta=dict(exported={},free=shutil.disk_usage(".").free,ts=time.time(),
               hashes={f.name:sha256(f.read_bytes()).hexdigest() for f in
@@ -99,6 +143,9 @@ def export():
                 if data["generated"]:
                     data["submission"]=submitted(d/"generated.json")
                     data["patch"]=sha256((d/"model.patch").read_bytes()).hexdigest()
+                    if not done.exists():
+                        proof=verifier_timeout(Path.cwd(),d,data["submission"])
+                        if proof is not None:data["verifier_timeout"]=proof
                 meta["exported"].setdefault(arm,{})[task]=data
             else: meta["interruptions"].append(dict(key=d.parts[-3],arm=arm,task=task,**data))
     for key in ("routing","wire","redeliveries"):
