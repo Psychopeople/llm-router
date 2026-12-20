@@ -76,3 +76,27 @@ python -B -m unittest survey.test_lite_upstream
 ~~~
 
 `--probe` 只检查可选代理依赖能否导入，不计为测试通过。目录 `local/survey05n/` 的 `lite-upstream-4.log` 和 `lite-upstream-4-locked.log` 保存最近一次原始结果。脚本在数量不符、有跳过项或执行文件摘要变化时退出失败。
+
+## 原生用户轮次与会话固定
+
+[可选接入](lite_session_router.py) 直接构造 1.113.2 的 ComplexityRouter。传入实现了上游 `evaluate` 的 Jev 客户端，每个实验组持有独立的路由器，每题传独立且稳定的 ID。对每次正常请求使用 mini-SWE-agent 准备好的消息和工具参数。代码只给路由器的参数副本加会话 ID，拒绝已有的会话标记和显式档位。格式修复沿用上一档，不调用该函数。
+
+```python
+from survey.lite_session_router import build, route
+
+router = build("user_turn", jev_client)  # 在同一个事件循环内复用
+effort, cause = await route(router, prepared_messages, request_kwargs, session_id)
+```
+
+`request_kwargs` 不含 model 和 messages。仅把返回的 effort 交给原执行网关。三个可选模式直接由原版 `async_pre_routing_hook` 处理，程序没有另写会话缓存。固定在这里指暂存路由器选择的档位，与 Luna 的提示词缓存无关。一次会话可跨多个工具批次，新的用户要求会触发 `user_turn` 重新分类。`session_affinity` 对新要求也优先用原档位，仍受上游的过期、升级和上下文约束。
+
+在 4 台执行机上用 `python -B -m survey.lite_sessions --probe` 回放实际的 50 题和 768 次请求，禁用外网。给每题固定一份分类回复，检查原版组件的调用次数。每个模式都先测试两个同文不同 ID 的任务、一次工具返回和一条新用户要求，故意让后续分类返回不同档位。另有 1 次格式修复由执行器处理。
+
+| 模式 | 显式会话 ID | 分类次数 | 工具轮沿用次数 |
+|---|---|---:|---:|
+| every_request | 有 | 767 | 0 |
+| user_turn | 无 | 767 | 0 |
+| user_turn | 有 | 50 | 717 |
+| session_affinity | 有 | 50 | 717 |
+
+这是加速回放，使用原版默认的 3,600 秒过期时间。没有测跨进程、远端 Redis、长时空闲或重启后恢复。每题只有一条真实用户任务，使用用户轮次后，模型从工具返回里获得的新线索不会触发重新分类。原实验则用每步更新的摘要判别，不能把减少的 717 次本地分类当成少发了 717 个 Luna 请求。
