@@ -54,6 +54,8 @@ async function run(){
      assert((await page.locator("#service-note").innerText()).includes("2,931 次回放"));
      assert(!(await page.locator("#alignment").innerText()).includes("仍在进行"));
      assert((await page.locator("#alignment").innerText()).includes("134/636"));
+     assert((await page.locator("#alignment").innerText()).includes("从 767 次降为 50 次"));
+     assert.equal(await page.locator('#alignment a[href="lite_sessions.csv"]').count(),1);
     }
     await page.locator("#alignment").evaluate(el=>el.scrollIntoView({block:"start"}));
     await checkWidth();

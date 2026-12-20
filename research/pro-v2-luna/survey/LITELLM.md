@@ -100,3 +100,5 @@ effort, cause = await route(router, prepared_messages, request_kwargs, session_i
 | session_affinity | 有 | 50 | 717 |
 
 这是加速回放，使用原版默认的 3,600 秒过期时间。没有测跨进程、远端 Redis、长时空闲或重启后恢复。每题只有一条真实用户任务，使用用户轮次后，模型从工具返回里获得的新线索不会触发重新分类。原实验则用每步更新的摘要判别，不能把减少的 717 次本地分类当成少发了 717 个 Luna 请求。
+
+正式复核须先完成 `survey.native_turns --score` 与 `survey.lite_trace`，再运行 `python -B -m survey.lite_sessions`。此时每个分类请求都必须匹配实际原生判别的文本、问题摘要和答案。逐条核对同一前缀四种路径的档位，并用独立 HTTP 回放的消息摘要确认轨迹。[逐请求记录](lite_sessions.csv) 中 every、anonymous、turn、affinity 与上表顺序相同，列值为原版钩子返回的原因或执行器的 format_retry。formal 为实测摘要档位，native 为四条原生路径一致的档位。[公开检查脚本](verify_export.py) 在本地可重新核对。

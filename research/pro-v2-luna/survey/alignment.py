@@ -48,6 +48,10 @@ def rows(d,groups):
               f'能逐步匹配的 {hook["matched"]} 次中，{hook["matched_changes"]} 次选档改变。')
     else:
         lite=original("complexity")
+    pins=d.get("lite_sessions",{})
+    if pins:
+        lite+=(f' 传入会话 ID 并启用 user_turn 后，分类从 {pins["every"]} 次降为 {pins["turn"]} 次，'
+               '与逐请求处理原生输入时同档。')
     controller=(f'原版按基础模型名去重。同名三档从 Medium 起步时探索 {a["model_ranked"]["tests"]} 次，'
                 f'选择 {distribution(a["model_ranked"])}。无起始档时选择 {distribution(a["model_cold"])}。'
                 if a else "按历史反馈检查基础模型名相同时能否探索其他档。")
@@ -70,7 +74,7 @@ def rows(d,groups):
         item("saving","相同判别结果下切换节费开关",
              f'{total("requests"):,} 次配对中，默认回退造成 {total("by_fallback")} 次差异，'
              f'75% 门槛造成 {total("by_gate")} 次。'+original("saving"),"same_state.csv"),
-        item("complexity","将原始消息交给预路由钩子",lite,"native_inputs.csv"),
+        item("complexity","原始消息及工具轮是否触发重复分类",lite,"lite_sessions.csv" if pins else "native_inputs.csv"),
         item("alias","别名与显式档位冲突时谁优先？",
              f'{z["n"]} 次原生出站检查中，{z["overridden"]} 次故意冲突，显式档位优先。'
              '实测已移除会覆盖别名的默认值。',"lite_precedence.csv"),

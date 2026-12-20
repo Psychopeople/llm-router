@@ -70,6 +70,24 @@ class SessionPins(unittest.TestCase):
                                               every=2, anonymous=2, turn=1, affinity=1))
         self.assertNotIn("changes", s.summary(actual, True))
 
+    def test_export_independent_join(self):
+        from unittest.mock import patch
+        from . import verify_export as public
+        rows, op, wire = fixtures()
+        steps = [dict(w, kind=k, judge_question="c"*64) for w,k in zip(wire, ("opening","tool","retry"))]
+        groups = {("complexity",6):steps}
+        details = {"lite_sessions":s.stats(rows)}
+        tables = dict(lite_transport=wire, native_inputs=op, lite_sessions=rows)
+        with patch.object(public, "rows", side_effect=lambda folder, name:tables[name]):
+            public.pin_effects(None, groups, details)
+            for obj, k in [(op[0],"state_chain"),(wire[0],"messages_sha256"),
+                           (rows[1],"affinity"),(rows[1],"session"),(details["lite_sessions"],"every")]:
+                original = obj[k]
+                obj[k] = "corrupt"
+                with self.assertRaisesRegex(ValueError, "LiteLLM"):
+                    public.pin_effects(None, groups, details)
+                obj[k] = original
+
     def test_detect_replaced_choice_or_evidence(self):
         for p, k, v in [(0,"turn",s.TURN), (1,"affinity",s.CLASSIFY), (2,"every",s.CLASSIFY),
                         (1,"question_hash","1"*64), (0,"trace_sha256","x"), (0,"native","low"),

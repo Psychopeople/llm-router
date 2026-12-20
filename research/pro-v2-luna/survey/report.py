@@ -234,6 +234,16 @@ def stage_session_note(details):
             f'{x["delta_tool_ms"]:.3f} 毫秒。这是同一轨迹的离线测量，主模型上下文、用量和账单不变。')
 
 
+def pin_note(details):
+    p=details.get("lite_sessions")
+    if not p:return "会话开关等待原生输入判别完成。"
+    return (f'在 {p["tasks"]} 条轨迹上固定原生用户输入和分类分数。除 {p["retries"]} 次格式修复外，'
+            f'逐请求分类 {p["every"]} 次，只设 user_turn 却没有会话 ID 时仍分类 {p["anonymous"]} 次。'
+            f'提供稳定 ID 后，user_turn 和 session_affinity 分别分类 {p["turn"]} 和 {p["affinity"]} 次。'
+            f'两者均复现原生逐请求档位。减少的是本地分类，主模型请求数不变。'
+            '单条任务没有新用户追问，工具错误也不会触发新判别。此处没有模拟会话过期。')
+
+
 def markdown(dest,details,groups,vs,info,top,seq):
     summary=list(groups.values())
     new=[groups[k] for k in ARMS]
@@ -300,6 +310,8 @@ def markdown(dest,details,groups,vs,info,top,seq):
            note_table(["项目","策略","核对点","结果","数据"],[
                 [v["project"],v["name"],v["aspect"],v["finding"],f'[逐条]({v["file"]})']
                 for v in alignment.rows(details,groups)]),
+           "### LiteLLM 的会话开关能减少多少次分类",
+           pin_note(details)+" [逐请求原因](lite_sessions.csv) · [如何接入](LITELLM.md)",
            "## 为什么 Session Policy 复跑组与原版设置会选不同的档",
            alignment.session_note(details["session_probe"]),
            "逐次保留实测历史和候选，临时替换参数并调用原版 Go。每列均与各自的正式选择比较，方向表示相对于该次实测档位的变化。各行可能命中同一个请求，不可相加。",
@@ -480,6 +492,8 @@ def build(final=False):
                   f'有 {m["accepted"]} 次达到层级采纳门槛。')
             if a=="saving":text+=f'节费门槛拦截了 {m["gate"]} 次 Strong。'
         info[a]["observed"]+=text+'这里只复核选档，无法推断换用原始输入后的通过率。'
+    if details.get("lite_sessions"):
+        info["complexity"]["observed"]+=" "+pin_note(details)
     channels=details["vllm_openings"]
     if channels["n"]:
         info["mom"]["observed"]+=(f' 匹配的 {channels["n"]} 个开局得分为 {channels["min_score"]:.3f} 至 '

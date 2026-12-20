@@ -288,6 +288,57 @@ def evidence(folder, groups, pairs, details):
                       other["summary_hash"]==r["judge_input"], f"{name} {key} native input")
 
 
+def pin_effects(folder, groups, details):
+    """Reconstruct all four paths without importing LiteLLM or internal audit helpers."""
+    wire = unique((r for r in rows(folder,"lite_transport") if r["arm"]=="complexity"),
+                  lambda r:r["request_id"],"LiteLLM wire")
+    ids = unique(rows(folder,"lite_sessions"), lambda r:r["request_id"], "LiteLLM sessions")
+    inputs = unique((r for r in rows(folder,"native_inputs") if r["arm"]=="complexity"),
+                    lambda r:int(r["index"]), "LiteLLM opening")
+    check(ids.keys()==wire.keys() and inputs.keys()=={i for a,i in groups if a=="complexity"},
+          "LiteLLM pin coverage")
+    modes = ("every","anonymous","turn","affinity")
+    counts = dict.fromkeys(modes,0)
+    changes = retries = 0
+    for i, op in inputs.items():
+        seq = groups["complexity",i]
+        chain = []
+        altered = 0
+        for step in seq:
+            k = step["request_id"]
+            item = ids[k]
+            original = wire[k]
+            reason = "jev_classifier"
+            paths = [reason]*4
+            ctx = f"LiteLLM tier pins #{i} {k}"
+            check(item["source_id"]==op["request_id"]==seq[0]["request_id"] and
+                  item["formal"]==step["effort"] and item["native"]==op["native"] in LEVELS and
+                  all(item[x]==original[x]==step[x] for x in ("index","step","session","attempt")) and
+                  item["trace_sha256"]==original["trace_sha256"]==op["trace"] and
+                  item["messages_sha256"]==original["messages_sha256"], ctx+" source")
+            if step["kind"]=="retry":
+                check(not item["native_hash"] and not item["question_hash"], ctx+" retry")
+                retries += 1
+                paths = ["format_retry"]*4
+            else:
+                check(item["native_hash"]==op["native_hash"] and
+                      item["question_hash"]==op["question_hash"]==step["judge_question"], ctx+" input")
+                chain.append(item["native_hash"])
+                altered += int(item["native"]!=item["formal"])
+                if step["kind"]!="opening":
+                    paths[2:] = ["user_turn_continuation","session_affinity_pin"]
+            check([item[m] for m in modes]==paths, ctx+" cause")
+            for m in modes:
+                counts[m] += int(item[m]==reason)
+        check(sha256(json.dumps(chain,separators=(",",":")).encode()).hexdigest()==op["state_chain"] and
+              int(op["matched_changes"])==altered and int(op["matched_levels"])==1 and
+              len(chain)==int(op["calls"])==int(op["same_as_opening"])==int(op["matched"]) and
+              int(op["retry"])==len(seq)-len(chain), ctx+" input sequence")
+        changes += altered
+    check(details["lite_sessions"]==dict(requests=len(ids),tasks=len(inputs),changes=changes,retries=retries,
+          **counts), "LiteLLM session totals")
+
+
 def session_effects(folder,groups,details):
     for name,pin in (("session_probe","23c006c440f41ab5e968d203efadeed9bb553319b911ae0a997b18b26625fb6b"),
                      ("session_signals","67e80dd2ecb72632bd19c485395825d9a70d35050d7575f235885626163f68d9")):
@@ -840,6 +891,7 @@ def verify(folder=ROOT):
     evidence(folder,groups,pairs,details)
     systemone(folder,groups,details)
     session_effects(folder,groups,details)
+    pin_effects(folder,groups,details)
     verdicts(folder,groups,pairs,summary,details)
     compare_headers(folder,groups,pairs,details)
     omissions(folder,pairs,details)

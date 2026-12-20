@@ -13,7 +13,7 @@ from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
 from . import stream_replay, cache_turns, gh_defaults, openings, direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
-from . import gh_controller, stage_session_replay, paired_outcomes, jev_systemone_replay, direct_windows, session_probe
+from . import gh_controller, stage_session_replay, paired_outcomes, jev_systemone_replay, direct_windows, session_probe, lite_sessions
 
 from .recovery import INDEX as INTERRUPTED
 from .restore_edits import INDEX as SERVER_ERROR
@@ -435,6 +435,9 @@ def publish(final):
     if systemone:table(dest/"systemone.csv",systemone)
     native=lite_trace.validate(forms,order,traces,final)
     if native:table(dest/"lite_transport.csv",native)
+    pins=lite_sessions.validate(json.loads((audit.CACHE/"lite-sessions.json").read_bytes()),
+                                native_inputs,native) if final else []
+    if pins:table(dest/"lite_sessions.csv",pins)
     overrides=lite_precedence.load(audit.CACHE,WORKERS,final)
     if overrides:table(dest/"lite_precedence.csv",overrides)
     lite={a:sum(r["arm"]==a for r in native) for a in ("alias","complexity")}
@@ -444,6 +447,7 @@ def publish(final):
                  stage_session=stage_session_replay.stats(incremental) if incremental else {},
                  systemone=jev_systemone_replay.stats(systemone),
                  session_probe=session_probe.stats(probes) if probes else {},
+                 lite_sessions=lite_sessions.stats(pins) if pins else {},
                  awf_controller=gh_controller.stats(pipeline) if pipeline else {},
                  awf_defaults=gh_defaults.pool_summary(defaults),awf_identity=gh_defaults.identity_summary(identity),
                  openings=headers,matched=exact,controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
