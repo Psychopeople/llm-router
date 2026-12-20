@@ -47,10 +47,10 @@ def expiration(arm,i,step,attempt,previous,q,w,committed,baseline,history):
 FAILED_PAIR="9dc1b66fc57eb6d20bfed1667b5f57484abef7d76a2c386c63b67659567befae"
 
 
-# Only the two observed interruptions have missing usage. Bind the HTTP code,
+# Only the three observed interruptions have missing usage. Bind the HTTP code,
 # task, IDs and exact unmodified wire/receipt/attempt/decision in both cases.
 ERRORS = {server_error.FAILED: (server_error, 500, FAILED_PAIR),
-          timeout.FAILED: (timeout, 504, timeout.FAILED_PAIR)}
+          **{t.FAILED: (t,t.http,t.FAILED_PAIR) for t in timeout.TRACES.values()}}
 
 
 def missing(arm,i,q,w,a,c):
@@ -66,14 +66,15 @@ def missing(arm,i,q,w,a,c):
 def verify(arm,i,record):
     row=record["row"]
     ctx=f"{arm} #{i} 恢复证据"
-    if (arm,i)==(timeout.ARM,timeout.INDEX):
-        check(record.get("export_hashes")=={**timeout.ORIGINAL,"export-proof.json":sha256(timeout.PROOF).hexdigest()}
-              and row["sha256"]==timeout.PATCH and row["patch_bytes"]==0 and row["seconds"]==73.96
+    if arm in timeout.TRACES and i==timeout.INDEX:
+        trace=timeout.TRACES[arm]
+        check(record.get("export_hashes")=={**trace.ORIGINAL,"export-proof.json":sha256(trace.proof).hexdigest()}
+              and row["sha256"]==timeout.PATCH and row["patch_bytes"]==0 and row["seconds"]==trace.seconds
               and row.get("seconds_source")=="last_tool_minus_first_response_plus_first_and_failed_elapsed"
-              and row.get("export_recovery")=="read_only" and row["status"]=="Timeout"
-              and row.get("unpriced")==[timeout.FAILED] and len(row["ids"])==5 and row["ids"][-1]==timeout.FAILED
-              and row["session"]==timeout.SESSION and row["estimated_nano"]==timeout.MAIN_NANO,
-              ctx+" 超时请求、只读轨迹或补丁")
+              and row.get("export_recovery")=="read_only" and row["status"]==trace.status
+              and row.get("unpriced")==[trace.FAILED] and len(row["ids"])==len(trace.COMMANDS)+1
+              and row["ids"][-1]==trace.FAILED and row["session"]==trace.SESSION
+              and row["estimated_nano"]==trace.MAIN_NANO,ctx+" 异常请求、只读轨迹或补丁")
         return
     if (arm,i)==(server_error.ARM,server_error.INDEX):
         check(record.get("export_hashes")=={**server_error.ORIGINAL,"export-proof.json":server_error.PROOF} and

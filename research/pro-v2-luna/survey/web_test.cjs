@@ -58,7 +58,7 @@ async function run(){
    }
    await page.evaluate(()=>document.querySelector("#cases").scrollIntoView());
    await page.screenshot({path:path.join(home,"case-"+width+".png")});
-   for(const [a,i,n,term] of [["catalog",17,30,"HTTP 500"],["adaptive",32,5,"HTTP 504"],["classifier",18,13,"网关会话过期"]]){
+   for(const [a,i,n,term] of [["catalog",17,30,"HTTP 500"],["adaptive",32,5,"HTTP 504"],["saving",32,3,"HTTP 500"],["classifier",18,13,"网关会话过期"]]){
     const spot=page.locator('#grid .spot[data-case="'+i+'"][data-method="'+a+'"]');
     if(!final&&(!await spot.count()||await spot.isDisabled()))continue;
     await spot.click();

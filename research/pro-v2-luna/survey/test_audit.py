@@ -143,6 +143,23 @@ class ReceiptTest(unittest.TestCase):
         copy[3]["row"]["unpriced"]=[]
         self.reject(copy)
 
+    def test_same_case_saving_failure_binds_all_three_jev_decisions(self):
+        from . import recovery
+        original=self.fixture("saving",32)
+        counts,events=audit.episode(*deepcopy(original))
+        self.assertEqual((counts["unpriced"],counts["nano"],counts["judge_calls"]),(1,502775,3))
+        key=recovery.timeout.SAVING.FAILED
+        self.assertEqual((events[-1]["key"],events[-1]["http_status"]),(key,500))
+        changed=deepcopy(original)
+        changed[3]["row"]["unpriced"]=[recovery.timeout.FAILED]
+        self.reject(changed)
+        changed=deepcopy(original)
+        changed[7][key]["estimated_cost_usd"]=0.
+        self.reject(changed)
+        changed=deepcopy(original)
+        del changed[8][key]
+        self.reject(changed)
+
     def test_fees_changed_together(self):
         args=self.fixture("stage")
         row=args[3]["row"]

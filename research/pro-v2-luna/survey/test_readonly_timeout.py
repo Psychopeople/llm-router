@@ -61,3 +61,25 @@ class ReadOnlyRecovery(unittest.TestCase):
             with self.assertRaises(ValueError):recovery.verify(t.ARM,t.INDEX,modified)
         sample["export_hashes"]["traj.json"]="x"
         with self.assertRaises(ValueError):recovery.verify(t.ARM,t.INDEX,sample)
+
+    def test_saving_server_error_has_its_own_chain_and_no_workflow_lease(self):
+        t2=t.SAVING
+        self.assertEqual(sha256(t2.proof).hexdigest(),"33268a2f2526940010b46e37411a595fe1be051a14cd8e1468d0b69860df37cb")
+        self.messages=self.messages[:6]+self.messages[-1:]
+        self.messages[4]["tool_calls"][0]["function"]["arguments"]=json.dumps(dict(command=t2.COMMANDS[1]))
+        self.messages[5]["extra"]["returncode"]=0
+        attempts=self.a[:2]+self.a[-1:]
+        choices=self.c[:2]+self.c[-1:]
+        choices[0].pop("lease")
+        for i,(a,c) in enumerate(zip(attempts,choices,strict=True)):
+            key=t2.FAILED if i==2 else str(i)
+            for x in (a,c):
+                x.update(policy=t2.ARM,session=t2.SESSION,step=i+1,calibration_id=key)
+            c["judge"]=dict(arm=t2.ARM,id=key)
+        attempts[0]["estimate"]=(t2.MAIN_NANO-1)/1e9
+        attempts[-1].update(error_class="InternalServerError",http_status=500,elapsed_s=68.88)
+        ids,_=t.inspect(self.messages,attempts,choices,None,t2)
+        self.assertEqual(ids,["0","1",t2.FAILED])
+        with self.assertRaises(ValueError):t.inspect(self.messages,attempts,choices,self.lease,t2)
+        choices[0]["judge"]["id"]=t.FAILED
+        with self.assertRaises(ValueError):t.inspect(self.messages,attempts,choices,None,t2)
