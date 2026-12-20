@@ -7,10 +7,14 @@ from .metrics import ARMS, HISTORY, HERE, LEVELS, publish
 from .methods import METHODS, NAMES
 
 def cash(r):
-    return f'${r["nano"]/1e9:.6f}'
+    return f'${r["nano"]/1e9:.6f}'+("†" if r.get("unpriced") else "")
 
 def saving(r):
     v=r["saved_pct"]
+    if r.get("unpriced"):
+        if v>0:
+            return f'最多节省约 {v:.1f}%（未知金额合计达 ${r["missing_to_parity_usd"]} 即持平）'
+        return f"至少多用约 {-v:.1f}%" if v<0 else "已知部分已与参照持平"
     return f"节省 {v:.1f}%" if v>0 else f"多用 {-v:.1f}%" if v<0 else "费用相同"
 
 def difference(v):
@@ -79,24 +83,30 @@ def outcome(arm,row,b,vs,seq):
 def interpretation(rows,vs):
     new=[rows[a] for a in ARMS]
     base=rows["medium"]
-    matched=[r for r in new if r["solved"]>=base["solved"] and r["nano"]<base["nano"]]
-    cheapest=min(new,key=lambda x:x["nano"])
-    best=min(new,key=lambda x:(-x["solved"],x["nano"]))
+    exact=[r for r in new if not r["unpriced"]]
+    def qualifying(ref):
+        return [r for r in new if r["solved"]>=ref["solved"] and r["nano"]<ref["nano"]]
+    def pending(ref):
+        arm_names="、".join(NAMES[r["arm"]] for r in qualifying(ref) if r["unpriced"])
+        return "另有"+arm_names+"缺少用量，能否更省取决于未知费用。" if arm_names else ""
+    matched=[r for r in qualifying(base) if not r["unpriced"]]
+    cheapest=min(exact,key=lambda x:x["nano"])
+    best=min(new,key=lambda x:(-x["solved"],x["unpriced"],x["nano"]))
     leader=min(matched,key=lambda x:x["nano"]) if matched else best
     arm=leader["arm"]
     c=vs[arm,"medium"]
     if matched:
         title=f'{NAMES[arm]}达到 {leader["solved"]}/50，比固定 Medium {saving(c)}'
-        text=f'{len(matched)} 组在本轮至少通过 {base["solved"]} 题，费用低于固定 Medium。其中{NAMES[arm]}花费最低，为 {cash(leader)}。'
+        text=f'{len(matched)} 组可确认本轮至少通过 {base["solved"]} 题，且费用低于固定 Medium。其中{NAMES[arm]}花费最低，为 {cash(leader)}。'
     else:
-        title="这轮没有方案同时达到固定 Medium 的通过数并降低费用"
-        text=f'新组最高通过 {best["solved"]}/50。在通过数相同的组中，{NAMES[arm]}费用最低，为 {cash(leader)}。'
-    text+=f'与固定 Medium 逐题对照，它多解出 {c["wins"]} 题，同时漏掉对方解出的 {c["losses"]} 题。'
-    inexpensive=f'新组总费用最低的是{NAMES[cheapest["arm"]]}，通过 {cheapest["solved"]}/50，费用 {cash(cheapest)}。'
+        title="本轮未能确认有新方案达到固定 Medium 的通过数并降低费用"
+        text=f'最高通过 {best["solved"]}/50。{NAMES[arm]}达到这一通过数，'+("已知" if leader["unpriced"] else "")+f'费用 {cash(leader)}。'
+    text+=f'与固定 Medium 逐题对照，它多解出 {c["wins"]} 题，同时漏掉对方解出的 {c["losses"]} 题。'+pending(base)
+    inexpensive=f'账单完整的 {len(exact)} 个新组里，{NAMES[cheapest["arm"]]}费用最低，通过 {cheapest["solved"]}/50，费用 {cash(cheapest)}。'
     session=rows["session"]
-    above=[r for r in new if r["solved"]>=session["solved"] and r["nano"]<session["nano"]]
-    inexpensive+=(f'有 {len(above)} 组达到上次 Session Policy 的通过数且更省。' if above else
-                   '没有新组同时达到上次 Session Policy 的通过数和更低费用。')
+    above=[r for r in qualifying(session) if not r["unpriced"]]
+    inexpensive+=(f'有 {len(above)} 组可确认达到上次 Session Policy 的通过数且更省。' if above else
+                   '没有新组可确认同时达到上次 Session Policy 的通过数和更低费用。')+pending(session)
     return dict(arm=arm,title=title,text=text,economy=inexpensive,cheapest=cheapest["arm"])
 
 def note_table(headers,rows):
@@ -132,7 +142,7 @@ def sensitivity_note(details,groups):
             parts.append(f'相对{NAMES[base]}达标的有 {len(after)} 组'+
                          (f"（与完整结果相比有变化的为{changed}）" if changed else "（名单不变）"))
         notes.append(desc+"，"+"，".join(parts)+"。")
-    return "".join(notes)
+    return "以下先按可核对金额计算，缺失费用可能改变达标名单。"+"".join(notes)
 
 def markdown(dest,details,groups,vs,info,top,seq):
     summary=list(groups.values())
@@ -148,7 +158,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
            "## 本轮观察",f'**{top["title"]}。** '+top["text"],top["economy"],
            "每组只跑一轮。先看新增解出和漏解的题数，再看费用。别名组是复跑对照。只用一个档位的组相当于再次采样该档，数据差异不能直接归因于切换策略。",
            "## 同题结果",
-           "前六行为历史对照，后十一行为本次新跑。美元费用覆盖成功和未通过任务的全部可计量请求，含清单分类。每解决一题费用为整组可计量总额除以解决数。第 18 题清单组和第 33 题节费组各有一次 HTTP 500，第 33 题历史自适应组有一次 HTTP 504。这三次均未收到用量。三组和本轮总额只统计可核对部分。",
+           "前六行为历史对照，后十一行为本次新跑。美元费用覆盖成功和未通过任务的全部可计量请求，含清单分类。每解决一题费用为整组可计量总额除以解决数。第 18 题清单组和第 33 题节费组各有一次 HTTP 500，第 33 题历史自适应组有一次 HTTP 504。这三次均未收到用量。带 † 的费用为已知小计，节省率是按已知金额计算的上限。三个缺失金额均未知，本轮总计也只统计可核对部分。",
            note_table(["方法","通过","通过率","总费用","每题","每解决一题","主请求","独立分类 API","本地 Jev","题内换档数"],
             [[NAMES[r["arm"]],f'{r["solved"]}/{r["n"]}',f'{r["rate"]:.0f}%',cash(r),f'${float(r["per_case"]):.6f}',
               f'${float(r["per_solved"]):.6f}' if r["per_solved"] else "—",r["main_calls"],r["router_calls"],r["judge_calls"],
@@ -160,9 +170,9 @@ def markdown(dest,details,groups,vs,info,top,seq):
                [[NAMES[r["arm"]],f'{r["prompt"]:,}',f'{r["hit"]:,}',f'{r["write"]:,}',f'{r["hit_pct"]:.1f}%',
                  f'{r["output"]:,}',f'{r["reasoning"]:,}',f'${float(r["main_usd"]):.6f}',f'${float(r["router_usd"]):.6f}']for r in summary]),
            "## 固定 Medium 配对对照",
-           "胜与负分别表示本组单独解出的题数和只有对照解出的题数。正节省率表示费用更低。区间按同题配对重抽 20,000 次，随机种子 20261219。在线自适应组有顺序依赖，区间只能描述本次序列。多组比较和单次生成均不足以证明稳定非劣。",
+           "胜与负分别表示本组单独解出的题数和只有对照解出的题数。正节省率表示费用更低。区间按同题配对重抽 20,000 次，随机种子 20261219。在线自适应组有顺序依赖，区间只能描述本次序列。多组比较和单次生成均不足以证明稳定非劣。三组带 † 的费用区间只反映已知部分的抽样波动，不包含缺失金额的不确定性。",
            note_table(["方法","胜 / 负","通过差（百分点）","95% 区间","费用节省","95% 区间","相对 Session 节省"],
-               [[NAMES[a],f'{r["wins"]} / {r["losses"]}',pp(r["pp"]),f'{pp(r["pp_low"])} 至 {pp(r["pp_high"])}',
+               [[NAMES[a]+("†" if r["unpriced"] else ""),f'{r["wins"]} / {r["losses"]}',pp(r["pp"]),f'{pp(r["pp_low"])} 至 {pp(r["pp_high"])}',
                 f'{r["saved_pct"]:+.1f}%',f'{r["saved_low"]:+.1f}% 至 {r["saved_high"]:+.1f}%',
                 f'{vs[a,"session"]["saved_pct"]:+.1f}%']for a in ARMS for r in [vs[a,"medium"]]]),
            "## 哪些组可以当作复跑对照",
@@ -362,7 +372,7 @@ def build(final=False):
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
               impact=sensitivity_note(details,groups),
               stats=details,comparisons=comparisons,seq=seq,traces=traces,cases=[x["id"] for x in case_names],
-              pairs={a:{p["index"]:{k:p[k] for k in ("solved","calls","nano","prompt","output","reasoning","hit","write",
+              pairs={a:{p["index"]:{k:p[k] for k in ("solved","calls","nano","unpriced","prompt","output","reasoning","hit","write",
                    "main_calls","router_calls","judge_calls","efforts","required","passed","status")}
                    for p in pairs if p["arm"]==a} for a in (*HISTORY,*ARMS)})
     html=(HERE/"web.html.in").read_text(encoding="utf8")

@@ -43,6 +43,44 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual([row[k] for k in ("wins","losses","ties","pp_low","pp_high","exact_p")],[0,0,50,0,0,1])
         self.assertEqual([row[k] for k in ("saved_pct","saved_low","saved_high")],[50,50,50])
 
+    def test_missing_bill_leaves_only_a_maximum_saving_against_paired_cases(self):
+        a={0:Counter(nano=15,solved=1,unpriced=1),1:Counter(nano=30,solved=0)}
+        b={0:Counter(nano=40,solved=0),1:Counter(nano=20,solved=1),2:Counter(nano=200,unpriced=1)}
+        draws=np.array([[0,1],[1,0]])
+        def compare():
+            return m.comparison(dict(adaptive=a,session=b),"adaptive","session",draws)
+        row=compare()
+        self.assertEqual((row["reference_nano"],row["known_nano"],row["unpriced"]),(60,45,1))
+        self.assertEqual((row["cost_basis"],row["saved_pct"],row["missing_to_parity_usd"]),
+                         ("known_subtotal",25,"0.000000015"))
+        a[1]["nano"]=45
+        self.assertIsNone(compare()["missing_to_parity_usd"])
+        a[0]["unpriced"]=0
+        self.assertEqual(compare()["cost_basis"],"complete")
+        b[0]["unpriced"]=1
+        with self.assertRaisesRegex(ValueError,"参照组存在未计价请求"):compare()
+
+    def test_incomplete_prices_cannot_win_the_cost_ranking(self):
+        from . import report
+        groups={a:dict(arm=a,nano=500,solved=41,unpriced=0) for a in m.ORDER}
+        groups["medium"].update(nano=300,solved=47)
+        groups["session"].update(nano=150,solved=45)
+        groups["saving"].update(nano=10,solved=49,unpriced=1)
+        groups["stage"].update(nano=180,solved=47)
+        vs={(a,"medium"):dict(saved_pct=20,unpriced=g["unpriced"],wins=1,losses=1) for a,g in groups.items()}
+        result=report.interpretation(groups,vs)
+        self.assertEqual(result["arm"],"stage")
+        self.assertEqual(result["cheapest"],"stage")
+        self.assertIn("取决于未知费用",result["text"])
+        self.assertIn("取决于未知费用",result["economy"])
+        self.assertIn("†",report.cash(groups["saving"]))
+        self.assertIn("最多节省",report.saving(dict(vs["saving","medium"],missing_to_parity_usd="0.000000290")))
+        groups["stage"]["solved"]=43
+        result=report.interpretation(groups,vs)
+        self.assertIn("未能确认",result["title"])
+        self.assertEqual(result["arm"],"saving")
+        self.assertEqual(result["cheapest"],"stage")
+
     def test_equal_totals_distinct_outcomes(self):
         a={i:Counter(solved=i%2,nano=1) for i in range(4)}
         b={i:Counter(solved=1-i%2,nano=2) for i in range(4)}

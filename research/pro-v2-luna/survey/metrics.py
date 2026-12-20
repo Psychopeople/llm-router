@@ -64,6 +64,12 @@ def comparison(groups,arm,base,draws):
     a,b=groups[arm],groups[base]
     check(all(i in b for i in ids),"not paired")
     rows=np.array([[a[i]["solved"]-b[i]["solved"],a[i]["nano"],b[i]["nano"]] for i in ids],dtype=np.int64)
+    # Only non-negative, unobserved charges are possible. A matched reference
+    # must be fully priced before a saving can be described as an upper bound.
+    check(not any(b[i].get("unpriced",0) for i in ids),"参照组存在未计价请求")
+    missing=sum(a[i].get("unpriced",0) for i in ids)
+    known=int(rows[:,1].sum())
+    reference=int(rows[:,2].sum())
     sample=rows[draws].sum(axis=1)
     delta=100*sample[:,0]/len(ids)
     saving=100*(1-sample[:,1]/sample[:,2])
@@ -75,7 +81,10 @@ def comparison(groups,arm,base,draws):
     p=min(1.,sum(math.comb(n,i) for i in range(min(win,loss)+1))*2/2**n)
     return dict(arm=arm,baseline=base,n=len(ids),wins=win,losses=loss,ties=len(ids)-n,
         pp=round(100*(win-loss)/len(ids),4),pp_low=qtile(delta,.025),pp_high=qtile(delta,.975),
-        saved_pct=round(100*(1-rows[:,1].sum()/rows[:,2].sum()),4),saved_low=qtile(saving,.025),
+        unpriced=missing,cost_basis="known_subtotal" if missing else "complete",
+        known_nano=known,reference_nano=reference,
+        missing_to_parity_usd=usd(reference-known) if missing and reference>known else None,
+        saved_pct=round(100*(1-known/reference),4),saved_low=qtile(saving,.025),
         saved_high=qtile(saving,.975),exact_p=round(p,6) if "adaptive" not in (arm,base) else None)
 
 def paired(groups):
@@ -196,7 +205,8 @@ def summaries(groups,events,evidence,cases,queues=QUEUES):
                     r["retry"]=None
                     if arm=="none":
                         for lv in LEVELS:r[lv]=None
-            r.update(usd=usd(c["nano"]),router_usd=usd(c["router_nano"]),main_usd=usd(c["main_nano"]))
+            r.update(usd=usd(c["nano"]),router_usd=usd(c["router_nano"]),main_usd=usd(c["main_nano"]),
+                     cost_basis="known_subtotal" if c["unpriced"] else "complete")
             return r
         rows.append(dict(arm=arm,origin="history" if old else "survey05n",n=len(g),solved=total["solved"],
             rate=round(total["solved"]/len(g)*100,4),**counts(total),per_case=usd(total["nano"]/len(g)),

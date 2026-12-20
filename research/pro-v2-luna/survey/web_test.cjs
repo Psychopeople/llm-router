@@ -25,6 +25,13 @@ async function run(){
    if(final)assert.equal(count,11);
    assert.equal(await page.locator(".spot").count(),count*50);
    assert.equal(await page.locator("#ledger tbody tr").count(),count+6);
+   assert(await page.locator("#grid tr").evaluateAll(rows=>{
+    const {groups}=JSON.parse(document.getElementById("data").textContent);
+    return rows.every(r=>{
+     const group=groups[r.querySelector("[data-arm]").dataset.arm];
+     return [4,5].every(i=>r.children[i].innerText.includes("†")===Boolean(group.unpriced));
+    });
+   }));
    await page.screenshot({path:path.join(home,"screen-"+width+".png")});
    for(const b of ["session","low","medium","high"])await page.selectOption("#base",b);
    for(const s of ["solved","nano","project"])await page.selectOption("#sort",s);
@@ -64,6 +71,7 @@ async function run(){
     await spot.click();
     const calls=page.locator('.turn[data-method="'+a+'"]');
     assert.equal(await calls.count(),n);
+    if(term.startsWith("HTTP"))assert((await spot.getAttribute("title")).includes("†"));
     await calls.last().click();
     assert((await page.locator("#inspect").innerText()).includes(term));
    }
@@ -72,7 +80,13 @@ async function run(){
    await checkWidth();
    if(final){
     assert.equal(await page.locator("#omit tr").count(),17);
-    assert(await page.locator("#omit tr").evaluateAll(rows=>rows.every(r=>r.children[1].innerText.endsWith("/49")&&r.children[3].innerText.endsWith("/48"))));
+    assert(await page.locator("#omit tr").evaluateAll(rows=>{
+     const stats=JSON.parse(document.getElementById("data").textContent).stats.sensitivity;
+     return rows.length===stats.length&&rows.every((r,i)=>{
+      const p=stats[i];
+      return p.clean_n===47&&p.common_n===46&&r.children[1].innerText===p.clean_solved+"/47"&&r.children[3].innerText===p.common_solved+"/46";
+     });
+    }));
     assert.equal(await page.locator("#timeline button").count(),50);
     assert.equal(await page.locator("#prices tr").count(),3);
     assert.equal(await page.locator("#grid .spot:disabled").count(),0);
