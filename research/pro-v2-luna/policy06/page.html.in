@@ -48,11 +48,13 @@ footer{padding:4px 0 40px}
 <small>SWE-BENCH PRO V2　 /　 非 HARD　 /　 GPT-6 LUNA</small>
 <h1>@TITLE@</h1>
 <p>@GRADES@</p>
+<p class="note">本轮每题每组各跑一次。下方给出按题计算的费用区间和实际触发过滤的子集，可以检查节省来自哪些题。</p>
 </header>
 <section id="scores">
 <h2>同一批 50 题的通过率与费用</h2>
 <p>只重新运行了 C、E 两组。每组每题独立生成补丁并运行官方判分。历史行用于比较，费用不重复计入本轮。</p>
 @MAIN@
+<p class="note">@DEADLINE@</p>
 <p class="note">金额为按用量回执和冻结单价复算的美元费用，表格四舍五入到小数点后六位。每通过一题的费用包含失败题成本。历史 D 和 Effort Ladder 各有一次开局超时未取得用量，相关费用未知。</p>
 </section>
 <section id="methods">
@@ -62,12 +64,15 @@ footer{padding:4px 0 40px}
 <div><h3>E　先判断错误来源</h3><p>检验剔除部分搜索、文件查找和命令语法异常能否减少误升档。仍由原 Session Policy 计算效用，保留原画像先验和可信测试通过后的降档机会。</p></div>
 </div>
 @USAGE@
+<p>@HIT@</p>
+<h3>过滤工具错误后发生了什么</h3>
 <p>@EDITS@</p>
+<p>@PART@</p>
 <p class="note">两种重算都沿用实际观察，不会生成另一条轨迹。只能说明哪些决策受识别器影响。C 与 E 的决策规则也不同，整组费用差不能全部归因于识别器。缓存读写属于输入，推理属于输出。</p>
 </section>
 <section id="paired">
 <h2>每道题谁通过了，谁更省钱？</h2>
-<p>独过表示仅左侧通过，独失表示仅右侧通过。费用变化使用总费用，负数表示左侧更省。双侧 p 值来自精确 McNemar 检验，未做多重比较校正。每组每题只有一次采样。</p>
+<p>独过表示只有左侧确认通过，独失表示只有右侧确认通过。超时按未确认通过统计。负数表示左侧费用更低。双侧 p 值来自精确 McNemar 检验，未做多重比较校正。</p>
 @PAIRS@
 <p class="note">@INTERVAL@</p>
 </section>
@@ -79,7 +84,7 @@ footer{padding:4px 0 40px}
 <input type="radio" id="changed" name="view"><label for="changed">有错误修正 @FILTERED@</label>
 @TASKS@
 </section>
-<footer>本轮使用 mini-SWE-agent 2.4.6 与 P2 官方模板。单题稳定缓存键，分组会话隔离。　
+<footer>本轮使用 mini-SWE-agent 2.4.6 与 P2 官方模板。单题稳定缓存键，分组会话隔离。<br>
 <a href="EXPERIMENT.md">实验记录</a>　<a href="README.md">复现说明</a>　<a href="pairs.csv">逐题数据</a>　<a href="steps.csv">请求明细</a>　<a href="paired.csv">配对统计</a></footer>
 </main></body>
 </html>

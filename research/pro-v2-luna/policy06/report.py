@@ -31,12 +31,15 @@ def main():
     tasks, groups, steps = load()
     totals = {a:sum(rows.values(), Counter()) for a, rows in groups.items()}
     totals_list, score_rows, token_rows = [], [], []
+    verdicts = {(x['arm'],int(x['index'])):x['verdict'] for x in read(HERE/'pairs.csv')}
+    deadlines = {k for k,v in verdicts.items() if v == 'TIMEOUT'}
     for name, s in totals.items():
         cost, solved = s["nano"], s["solved"]
         count = s["prompt"]+s["output"]
         pos = "fresh" if name in NEW else ""
         rate = 2*solved
         totals_list.append(dict(arm=name, source="live" if pos else "historical", solved=solved,
+                                verifier_timeout=sum(1 for a,_ in deadlines if a==name),
                                 n=50, percent=rate, calls=s["calls"], total_tokens=count,
                                 **{k:s[k] for k in "prompt hit write long output reasoning nano".split()},
                                 usd=f"{cost/1e9:.9f}", mean_usd=f"{cost/5e10:.9f}",
@@ -74,24 +77,48 @@ def main():
     for i, task in enumerate(tasks):
         c,e = (groups[arm][i] for arm in NEW)
         info = escape(task.removeprefix("instance_").rsplit("-",1)[0].replace("__","/"))
-        def cell(s):
+        def cell(s, arm):
+            if (arm,i) in deadlines:
+                return '<b class="fail">判分超时</b>'
             return '<b class="ok">通过</b>' if s["solved"] else '<b class="fail">未过</b>'
         def path(a):
             return '<code class="path">'+"".join(lookup[a,i])+"</code>"
         kind = "same" if c["solved"] == e["solved"] else "diff"
         kind += " touched" if edits[i] else " untouched"
         case_rows.append(tr(kind, f'<span title="{escape(task)}">{i:02d}　{info}</span>',
-                            cell(c),money(c["nano"]),cell(e),money(e["nano"]),
+                            cell(c,'C'),money(c["nano"]),cell(e,'E'),money(e["nano"]),
                             f'{(e["nano"]-c["nano"])/1e9:+.6f}',f'{edits[i]} / {impacted[i]}',
                             path("C")+"<br>"+path("E")))
     p = comparisons[0]
     diff = sorted(int(x["index"]) for x in read(HERE/"pairs.csv")
                   if x["arm"]=="C" and groups["C"][int(x["index"])]["solved"] != groups["E"][int(x["index"])]["solved"])
     lower, upper = cost_interval(groups["E"],groups["C"])
-    headline = f'通过率{"相同" if not p["pp"] else "相差 "+str(abs(p["pp"]))+" 个百分点"}，'
+    touched = sorted(edits)
+    part = {a:sum((groups[a][i] for i in touched), Counter()) for a in NEW}
+    changes = len([i for i in touched if groups["C"][i]["solved"] != groups["E"][i]["solved"]])
+    c, e = totals["C"], totals["E"]
+    cost_delta = c["nano"] - e["nano"]
+    hit_delta = 10 * (c["hit"] - e["hit"])
+    part_delta = part["E"]["nano"] - part["C"]["nano"]
+    other_delta = -cost_delta - part_delta
+    split = (f'这 {len(touched)} 题中，E 的费用比 C {"高" if part_delta>0 else "低"} {abs(part_delta)/part["C"]["nano"]:.2%}。'
+             f'其余 {50-len(touched)} 题，E 比 C {"多" if other_delta>0 else "少"}花了 {money(abs(other_delta))}。'
+             if part["C"]["nano"] else "")
+    headline = f'确认通过率{"相同" if not p["pp"] else "相差 "+str(abs(p["pp"]))+" 个百分点"}，'
     headline += f'E 的总费用比 C {"低" if p["delta_nano"]<0 else "高"} {abs(float(p["cost_percent"])):.2f}%'
     replace = dict(
         TITLE=headline,
+        DEADLINE=('下标 20 的 C 组官方测试在 3,000 秒时超时，未返回判分。E 组该题通过 6/7 项，官方判定未通过。'
+                  '上表按 50 题内的确认通过数统计，保留超时题的全部费用。'
+                  f'只计双方均有正式判分的 49 题，C 为 {c["solved"]}/49（{c["solved"]/49:.2%}），'
+                  f'E 为 {e["solved"]}/49（{e["solved"]/49:.2%}）。' if deadlines else ''),
+        HIT=(f'两组总费用相差 {money(abs(cost_delta))}。按固定单价拆分，缓存读取费用差为 {money(abs(hit_delta))}，'
+             f'相当于净差额的 {abs(hit_delta / cost_delta):.1%}。输出 Token 相差 {abs(c["output"]-e["output"]):,}。'
+             f'缓存读占输入的比例为 C {c["hit"]/c["prompt"]:.2%}、E {e["hit"]/e["prompt"]:.2%}。'
+             if cost_delta else '总费用相同。'),
+        PART=(f'按 E 实际触发过滤的 {len(touched)} 道题回看，C 通过 {part["C"]["solved"]} 题，花费 {money(part["C"]["nano"])}。'
+              f'E 通过 {part["E"]["solved"]} 题，花费 {money(part["E"]["nano"])}。'
+              f'这批题有 {changes} 道的通过情况不同。{split}分组依据是运行中发生的事件，只用于定位差异。'),
         GRADES=f'C 通过 {totals["C"]["solved"]} 题，费用 {money(totals["C"]["nano"])}。'
                f'E 通过 {totals["E"]["solved"]} 题，费用 {money(totals["E"]["nano"])}。'
                f'仅 C 通过 {p["losses"]} 题，仅 E 通过 {p["wins"]} 题。',
