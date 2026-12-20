@@ -23,7 +23,7 @@
 <main class="wrap">
 <section id="overview">
  <div class="intro">
-  <div class="context"><span>SWE-bench Pro V2</span><b>50 道非 Hard 题</b><b>11 个仓库</b><time>2026 年 12 月 14 日至 17 日</time></div>
+  <div class="context"><span>SWE-bench Pro V2</span><b>50 道非 Hard 题</b><b>11 个仓库</b><time>2026 年 12 月 14 日至 17 日</time><a class="link" href="survey/experiments.html">实验 005 · 五个框架 11 组对照 ↗</a></div>
   <h1>GPT-6 Luna 推理强度实验</h1>
   <p>什么时候值得让模型多想一步？在同一批题上，Session Policy 比固定 Medium 少通过 <strong>2 题</strong>，已知费用降低 <strong>58.87%</strong>。</p>
  </div>
