@@ -26,11 +26,13 @@ CodeWhale 在新的接口下，1,528/1,528 对请求及完整回执通过原版 
 
 ~~~python
 from survey.jev_systemone import SystemOne
-from survey import cw_native, native_adapters
+from survey import cw_native, direct_input, jev_window
 
 service = SystemOne(port=8765)  # 示例端口，默认请求模型名 open-jev
 effort, receipt = service.codewhale_user(cw_native, latest_request, recent_context="", saving=True)
-result = native_adapters.libsy(messages, "classifier", service.switchyard)
+# tokenizer 必须来自相同的模型版本。绑定一次，后续沿用 choose。
+choose = jev_window.bind(service.decide, tokenizer, limit=4096)
+result = direct_input.direct(messages, choose)
 
 from survey import lite_session_router as hooks
 
@@ -42,7 +44,7 @@ async def classify_turns(prefixes, session_id):
 ~~~
 
 - CodeWhale 由 [Rust 适配](cw_native/__init__.py) 构造状态、双问并解析实际回执。`codewhale_user` 直接传真实用户消息，包含换行或以 `Coding task: ` 开头的原文均由 Rust 处理。历史摘要才用 `service.codewhale(cw_native, summary, saving=True)`，它会按约定将任务与近况分开。二者每次分别触发一次请求，使用时选其一。双问的六种组合仍投影到同一 Luna 的三档。
-- Switchyard 从可见前缀中选题面和近期消息。回调传递原版选出的窗口，调用方须先确认各候选输入长度适合模型。离线历史协议复核保留正式的有界摘要。没有自动截断、自动调低或隐藏重试。
+- Switchyard 由原版 libsy 选择窗口。可选 [jev_window.bind](jev_window.py) 在 HTTP 之前调用固定版本的 Open-Jev `compile_request` 和 `fast_backend._encode`。它给候选加上实际聊天模板，任一候选超长就原样抛出异常，调用方需显式处理。没有再次裁剪、自动换档或自动重试。若服务端已经检查长度，可直接用 `service.switchyard`，减少客户端分词开销。正式实测仍用有界摘要。
 - LiteLLM 在独立进程内使用 1.113.2 自带的 `HttpJevClassifierClient`、`AsyncHTTPHandler`。直接分类使用 `await client.classify(text)`，只接受 `jev_classifier`。上例将同一个客户端接到原生预路由钩子，另接受同一用户轮的续接及会话固定。重试由执行器处理，不交给钩子。传入独立会话 ID，kwargs 中排除 `model`、`messages`、档位与已有会话 ID。须在异步上下文内使用，详见 [LiteLLM](LITELLM.md)。
 - `decide(state, questions)` 限定为 choice 类型。拒绝不完整的回执、错误的选项和非法用量。异常交给调用方处理，不会默默选定某一档。
 

@@ -183,3 +183,35 @@ class ContrastTest(unittest.TestCase):
             self.assertNotEqual(dc.local_assets(root,cfg)["base"],stamp["base"])
             (matrices/"0.safetensors").write_bytes(b"X")
             self.assertNotEqual(dc.local_assets(root,cfg)["quantized"],stamp["quantized"])
+
+class OriginalLengthCheck(unittest.TestCase):
+    def test_native_length_check_precedes_transport(self):
+        from unittest.mock import Mock,patch
+        from . import jev_window as guard
+        state=[{"role":"user","content":"a\nb"}]
+        questions={"route":{}}
+        send=Mock(return_value="received")
+        tokenizer=object()
+        with patch.object(guard,"upstream") as make:
+            compile_request,encode=Mock(),Mock()
+            make.return_value=(compile_request,encode)
+            callback=guard.bind(send,tokenizer)
+            encode.side_effect=ValueError(guard.OVER)
+            with self.assertRaisesRegex(ValueError,"max_length"):
+                callback(state,questions)
+            send.assert_not_called()
+            self.assertIs(encode.call_args.args[0].tokenizer,tokenizer)
+            self.assertEqual(encode.call_args.args[0].max_length,4096)
+            self.assertIs(encode.call_args.args[1],compile_request.return_value)
+            encode.side_effect=None
+            self.assertEqual(callback(state,questions),"received")
+            compile_request.assert_called_with(state,questions)
+            send.assert_called_once_with(state,questions)
+            self.assertIs(send.call_args.args[0],state)
+            self.assertIs(send.call_args.args[1],questions)
+
+    def test_reject_invalid_callbacks_and_limits(self):
+        from . import jev_window as guard
+        for options in ((None,object(),4096),(print,None,100),(print,object(),True),(print,object(),0)):
+            with self.subTest(options=options),self.assertRaises(ValueError):
+                guard.bind(*options)
