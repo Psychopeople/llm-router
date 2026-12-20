@@ -10,9 +10,11 @@
 | 查表 | [ParseTable](https://github.com/github/gh-aw-firewall/blob/3381f70dbeb470e488e07b02e2672bafbbef0dd0/containers/router/table.go)、[Table.Route](https://github.com/github/gh-aw-firewall/blob/3381f70dbeb470e488e07b02e2672bafbbef0dd0/containers/router/route.go) 和未经裁剪的 [cost-balanced.json](https://github.com/github/gh-aw-firewall/blob/3381f70dbeb470e488e07b02e2672bafbbef0dd0/containers/router/routing/cost-balanced.json) | 上游先对 OpenAI 的 Low、Medium、High 候选排名，继承首选档位，将执行模型统一为 GPT-6 Luna |
 | 历史摘要 | [gh-aw buildSummary](https://github.com/github/gh-aw/blob/48701bc5869d8454b76eed3728aada772bb06d5f/actions/setup/js/prepare_routing_history.cjs) | 单个修复工作流，Medium 冷启动，每轮仅一个活跃任务。总计 20 次挑战预算 |
 | 自适应选择 | [AWF selectAdaptive](https://github.com/github/gh-aw-firewall/blob/3381f70dbeb470e488e07b02e2672bafbbef0dd0/containers/api-proxy/adaptive-select.js) | 用三个逻辑别名绕开上游对同一模型不同档位的合并。保留官方每个候选的 20 次限制 |
-| 反馈写回 | [gh-aw receiptBound 和 applyRun](https://github.com/github/gh-aw/blob/48701bc5869d8454b76eed3728aada772bb06d5f/actions/setup/js/routing_history.cjs) | 只接纳前序已完成题的官方成败和模型账单，逐条校验档位并重建序列。未判分和未计量项不生成反馈 |
+| 反馈写回 | [gh-aw receiptBound 和 applyRun](https://github.com/github/gh-aw/blob/48701bc5869d8454b76eed3728aada772bb06d5f/actions/setup/js/routing_history.cjs) | 只接纳前序已完成题的官方成败和模型账单，逐条校验档位并重建序列。未判分不反馈。已判分但账单不全时按已知小计反馈，第 33 题如此，之后保留该历史 |
 
 Go 文件按原始字节提取，共六个。仅以 [gh_table_main.go](gh_table_main.go) 代替原命令行入口，保留官方表校验、标签、过滤和排序。JS 部分直接用 Node 加载完整的官方模块，无片段重写、npm 依赖或 GitHub Actions 运行时。[gh_driver.cjs](gh_driver.cjs) 负责序列、计价单位和回执衔接。每轮调用会在内存重放此前结果以重建状态，不会重新执行题目或重复持久化反馈。只使用顺序，每轮在逻辑时钟前进一分钟，整轮都在 60 天窗口内。
+
+查表与自适应分组独立。原版 [工作流控制器](https://github.com/github/gh-aw-firewall/blob/3381f70dbeb470e488e07b02e2672bafbbef0dd0/containers/api-proxy/routing-controller-pipeline.js#L116-L135) 使用当题候选排名。本轮自适应组向原选择器提供固定的 Medium、Low、High 顺序。结果只覆盖这一候选集的反馈选择，未检验两组串联的效果。
 
 同一模型三档单价相同，未测档位的主要差异来自用量。采用上一轮的 0.005 美元失败价值，对应 AWF balanced 的 500 记分单位。在选档器的临时报价接口中，以一个完整工作流为一个虚拟输出单位，通过 [独立画像 100 题](../../routefm-150/original/episodes.csv) 的费用比计算尚未试用的档位相对价格。该单位只在选择器调用期间用于换算，未进入官方历史记录、Token 账本或模型请求。已试过的档位使用本组账单，费用平滑、衰减、比较和接替均由上游实现计算。
 
@@ -63,7 +65,7 @@ second = gh_native.adaptive([{"effort": first["effort"], "solved": 1, "usd": 0.0
 
 正式部署中，控制端先调用 gh_native.adaptive，再把选择保存在租约中。执行器启动后读取租约。steps.csv 的 latency_us 只覆盖执行机取证和读取，latency_scope 标记为 worker_only_excludes_selector，不能用它报告上游 JS 的耗时。因此 summary.csv 的历史自适应组不填在线 P50 与 P95。
 
-完成 50 次反馈后，可在实验目录执行 `python -B -m survey.gh_clock`。这会在原 0 号控制机逐一构造每次选择之前的历史，每个历史单独调用相同的 Python 入口三次。每次都校验上游文件并启动 Node 22.16.0，核对原始 JS 选择和决定依据。逐题三次耗时以纳秒写入 workflow.csv，汇总对每题中位数再取全体分位数。该离线测量不包括 HTTP、锁竞争、落盘和等待另一道题判分的时间，系统负载也会影响时长。使用 --sample 可以只复查最早三个前缀，不写正式测量文件。
+完成 50 次选档后，可在实验目录执行 `python -B -m survey.gh_clock`。这会在原 0 号控制机逐一构造每次选择之前的历史，每个历史单独调用相同的 Python 入口三次。每次都校验上游文件并启动 Node 22.16.0，核对原始 JS 选择和决定依据。逐题三次耗时以纳秒写入 workflow.csv，汇总对每题中位数再取全体分位数。该离线测量不包括 HTTP、锁竞争、落盘和等待另一道题判分的时间，系统负载也会影响时长。使用 --sample 可以只复查最早三个前缀，不写正式测量文件。
 
 ### 反馈费用敏感性
 
