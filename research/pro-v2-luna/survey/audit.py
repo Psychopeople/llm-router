@@ -10,7 +10,7 @@ import sys
 
 from audit_tests import check, required_counts, unique
 from dynamic.audit import bill, unique_id
-from . import allocation, continuation, gh_runtime, recovery, vela_extra
+from . import allocation, continuation, gh_runtime, recovery, vela_extra, verifier_deadline
 from .plan import ARMS, WORKERS, LEVELS, JEV, RUN
 from .replay import digest
 from .submissions import before_grading
@@ -131,6 +131,12 @@ def catalog_charge(choice,wires,receipts,ctx):
 def episode(arm,i,task,v,required,pin,wires,receipts,scores):
     name=f"{arm} #{i} {task}"
     row=v["row"]
+    if "verifier_timeout" in v:
+        verifier_deadline.validate(arm,i,v)
+        total,events=account(arm,i,task,v,pin,wires,receipts,scores)
+        # This indicator counts solutions confirmed before the limit. It is not a reward.
+        total.update(graded=0,verifier_timeout=1,solved=0)
+        return total,events
     solved=row["resolved"]
     check(v["required"]==required and 0<=v["passed"]<=required and
           solved==v["reward"]==int(v["passed"]==required) and v["result"]==("PASSED" if solved else "FAILED"),
@@ -244,7 +250,10 @@ def verify_workflow(sequence,episodes,final):
             check(e["finished"]>=e["started"],ctx+" 时间")
             last=e["finished"]
             history.append(e["feedback"])
-        else: check(not final and n+1==len(sequence),ctx+" 悬空")
+        else:
+            terminal=n+1==len(sequence)
+            check(terminal and (not final or i in episodes and
+                  verifier_deadline.last_decision(e,episodes[i])),ctx+" 悬空")
         if i not in episodes:
             check(not final,ctx+" 缺少判分")
             continue
@@ -253,10 +262,12 @@ def verify_workflow(sequence,episodes,final):
         check(lease=={k:v1 for k,v1 in e.items() if k not in ("feedback","finished","patch")} and
               lease["decision"]["effort"]==v["choices"][0]["effort"],ctx+" 选档")
         if "feedback" in e:
+            check("verifier_timeout" not in v,ctx+" 无判分不得入账")
             check(e["feedback"]==dict(effort=lease["decision"]["effort"],solved=v["reward"],usd=v["row"]["estimated_nano"]/1e9)
                   and e["patch"]==v["patch"],ctx+" 判分或成本")
     if final:
-        check(len(sequence)==50 and len(history)==50,"工作流未完成")
+        pending=sum("verifier_timeout" in v for v in episodes.values())
+        check(len(sequence)==50 and pending<=1 and len(history)==50-pending,"工作流未完成")
     if inputs:
         rebuilt=gh_runtime.decisions(inputs)
         for e,decision in zip(sequence,rebuilt,strict=True):
@@ -310,6 +321,8 @@ def audit(data,final=False):
                 i=index[task]
                 ctx=f"{arm} #{i} 节点 {node}"
                 check(i in queues[node] and i not in groups[arm],ctx+" 题目归属或重复")
+                if "verifier_timeout" in v:
+                    v=verifier_deadline.record(node,arm,i,v)
                 if "row" not in v:
                     check(not final,ctx+" 未完成")
                     continue
@@ -336,7 +349,12 @@ def audit(data,final=False):
     continuation.verify(data,evidence,final)
     verify_workflow(data[0].get("adaptive",[]),evidence["adaptive"],final)
     if final:
-        check(all(len(g)==50 for g in groups.values()),"缺少官方判分")
+        check(all(len(g)==50 for g in groups.values()),"缺少试验结果")
+        check(all(c["graded"]+c["verifier_timeout"]==1 for g in groups.values() for c in g.values()),
+              "判分状态不唯一")
+        expected={verifier_deadline.CASE} if verifier_deadline.PIN else set()
+        check({(a,i) for a,g in groups.items() for i,c in g.items() if c["verifier_timeout"]}==expected,
+              "未判分题目与存档不符")
         recovery.archive(data,evidence)
         check(Counter(e["key"] for e in events if e["main"]["unpriced"])==Counter(recovery.ERRORS.keys()),
               "未计价请求 ID 或数量不符")
@@ -353,6 +371,9 @@ if __name__=="__main__":
         for v in g.values(): total.update(v)
         print(arm,len(g),total["main_calls"],total["router_calls"],total["judge_calls"],
               "moves",total["up"],total["down"],"usd",total["nano"]/1e9)
-    print("audited",sum(map(len,groups.values())),"episodes",len(events),"executions",
+    print("audited",sum(map(len,groups.values())),"episodes",
+          sum(c["graded"] for g in groups.values() for c in g.values()),"official verdicts",
+          sum(c["verifier_timeout"] for g in groups.values() for c in g.values()),"verifier timeouts",
+          len(events),"executions",
           "all statuses",Counter(q["status_code"] for q in data[0]["routing"]),
           "redeliveries",len(data[0]["redeliveries"]))

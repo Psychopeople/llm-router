@@ -62,6 +62,8 @@ tbody tr:hover td,tbody tr:hover th,.current th,.current td{background:#f5f8ff}
 .lost{background:#df5941}
 .both{background:#bed0e4}
 .neither{background:#fff;border:1px solid #7a91aa}
+.timeout{background:repeating-linear-gradient(135deg,#7240a0 0 3px,#f3e8ff 3px 6px);border:1px solid #7240a0}
+.legend span[hidden]{display:none}
 .unavailable{background:#f2f4f7}
 .linkbtn{font-weight:600;font-size:14px;display:block;border:none;background:transparent;padding:3px 0;color:var(--ink);border-radius:0;text-align:left}
 .linkbtn:hover{text-decoration:underline;text-underline-offset:4px}

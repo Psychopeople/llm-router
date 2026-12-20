@@ -8,11 +8,11 @@
 
 ### 只用公开导出表复算
 
-在 `research/pro-v2-luna` 里运行 `python -I -B survey/verify_export.py`。只用 Python 标准库和仓库内的题单、镜像清单、历史 [pairs.csv](../dynamic/pairs.csv)、本轮导出的 CSV、details.json 和第 28 题接续凭据。无需 API、运行容器、原始轨迹、Node 或远程机器。该命令不启动模型，也不写入文件。它独立按 Token 单价重算请求费用，核对 850 个组题对、550 条新轨迹的排序与重试、缓存更新次数、判分计数、五个项目的选档对照及 45 组配对汇总。还会核对第 28 题的接续 ID、之前的账单与最终补丁摘要，按开局哈希独立匹配四种比较范围，重算移除中断题后的费用和通过数。它只能检查导出表之间的一致性。若要认证上游实际请求、补丁和官方判分，请用下面的原始记录审计。
+在 `research/pro-v2-luna` 里运行 `python -I -B survey/verify_export.py`。只用 Python 标准库和仓库内的题单、镜像清单、历史 [pairs.csv](../dynamic/pairs.csv)、本轮导出的 CSV、details.json、第 21 题的判分超时凭据及第 28 题的接续凭据。无需 API、运行容器、原始轨迹、Node 或远程机器。该命令不启动模型，也不写入文件。它独立按 Token 单价重算请求费用，核对 850 个组题对、550 条新轨迹的排序与重试、缓存更新次数、判分计数、五个项目的选档对照及 45 组配对汇总。还会核对第 28 题的接续 ID、之前的账单与最终补丁摘要，按开局哈希独立匹配四种比较范围，重算移除中断题后的费用和通过数。它只能检查导出表之间的一致性。若要认证上游实际请求、补丁和官方判分，请用下面的原始记录审计。
 
 ### 验证原始轨迹
 
-PowerShell 使用 Python 3.12、NumPy、[Node 22.16.0](gh_native.md#冻结工作流的运行时) 和实验构建产物。以下命令不会调用付费 API 或更新工作流反馈。带 `--final` 的 005 命令需要 550 份判分、所有工作节点的回放文件及历史账本。完整对照还需要 Go 1.27 和原生构建目录。在新环境按 [vLLM 说明](VLLM.md) 预先编译两份 Go 二进制。本次 Windows 构建物按 SHA-256 校验。
+PowerShell 使用 Python 3.12、NumPy、[Node 22.16.0](gh_native.md#冻结工作流的运行时) 和实验构建产物。以下命令不会调用付费 API 或更新工作流反馈。带 `--final` 的 005 命令需要 550 份生成记录、完整的判分或唯一经过核验的超时终态、所有工作节点的回放文件及历史账本。完整对照还需要 Go 1.27 和原生构建目录。在新环境按 [vLLM 说明](VLLM.md) 预先编译两份 Go 二进制。本次 Windows 构建物按 SHA-256 校验。
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
@@ -123,13 +123,13 @@ python -B -m survey.order_replay
 python -B -m survey.gh_levels
 python -B -m survey.gh_clock
 python -B -m survey.stream_replay 0 1 2 4 workflow
-# 确认在线 550 份判分和判别核验均已完成，按下文说明关闭本批次的 judge.py
+# 确认 550 份生成记录及原始判别均通过核验，按上文说明关闭本批次的 judge.py
 python -B -m survey.direct_contrast --score
 python -B -m survey.native_turns --score
 python -B -m survey.report --final
 ~~~
 
-原始快照保存在 `local/<RUN>`。不经 Git 传输题目全文、模型原文、凭据、容器输出或补丁。确认所有节点 COMPLETE、判分完整、审计和回放通过后，按 pid、工作目录和命令身份核实，仅关闭本批次专用进程与 SSH 转发，原始证据保留。
+原始快照保存在 `local/<RUN>`。不经 Git 传输题目全文、模型原文、凭据、容器输出或补丁。确认各节点均已结束、核验判分或经审核的终止记录、审计和回放通过后，按 pid、工作目录和命令身份核实，仅关闭本批次专用进程与 SSH 转发，原始证据保留。
 
 ### 复核原始与常驻程序的调用
 
@@ -166,6 +166,12 @@ python -B -m survey.report --final
 正式汇总会检查两次共五个迁移回执、日志前缀、逐题归属和 50 题唯一覆盖，输出 allocation.csv。过程中只有已经接收的节点可出现对应轨迹。未使用迁移的独立新实验仍按原题单核验。上述动作不改冻结的 plan.py、run05.py、镜像、资源上限、判分或策略。
 
 39 号题第一次预检时发现内核信息改变。另将本题原版用户消息以原始 UTF-8 字节保存至本机非公开缓存 local/survey05n/vela-39.opening。只读复核可直接使用 [vela39.json](vela39.json)，若需重新计算，请在实验 003 的离线 Vela 环境中运行 `python -B -m survey.vela_opening`，结果另存至同一缓存目录，不覆盖已冻结的信号。本轮 0 号机使用 [vela_extra.py](vela_extra.py) 补齐三个取信号的入口。其余节点沿用原始 63 条记录。更多细节见[处置记录](INCIDENT.md)。
+
+### 判分上限和缺失反馈
+
+主表 `solved` 使用相同时限下的解出数。未等到判分的提交在此项记为限时内未解决，逐题表的 `official_solved`、`passed`、`required` 和 `verify_s` 留空。用 `verification` 区分官方判分、历史对照和判分超时。汇总表的 `graded` 为有正式结果的样本数，`solved_upper` 为把所有未知结果均看作通过的上界。配对胜负和区间都使用限时口径。汇总表 `verify_s_known` 仅合计正式判分的用时，有超时时整组 `verify_s` 留空。历史组没有导出的判分时长。生成费用仍逐请求核对。
+
+[终态核验器](verifier_deadline.py) 仅允许已经核查过的特定提交，核对容器命令、前后日志、运行时限、执行文件、工作流租约、题号、补丁和所有请求。没有终态凭据的缺失仍会阻止汇总。没有官方判分时不生成 reward，工作流末行 `feedback_received=0`，不伪造反馈，也不续跑调度。公开复核另行检查末次选档的角色、原因、历史摘要和候选切换记录。
 
 ## 6 · 中断处理
 

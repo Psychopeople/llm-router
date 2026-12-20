@@ -1,0 +1,61 @@
+{
+  "arm": "adaptive",
+  "container_sha256": "e4aaf6b21608433c1902ba210586c1df85238585b66ffac5004e395430a72113",
+  "feedback_received": false,
+  "files": {
+    "20-adaptive.log": "5c8c0adb3c5b70646944626d26700b7d31830721bd6f1d0d79a52ad52d265a83",
+    "20.lease": "de7f2b0c510b5eebcdee291935905a873b64bbe56ee8e8bea8113a4f1a44ff66",
+    "attempts.jsonl": "d27a772ec6c2673137fdcce060a4c8e98a0b4a28cd680ea6daef9071faf4bdf6",
+    "choices.jsonl": "994b059aa99b87102e3579da168a1543fbc58e6f4c291b4bc4ea93350b1009e2",
+    "generated.json": "90417a58a5f4782855a824c002fe248b2aeaeebb18efc8570aa98e500bf17ffc",
+    "model.patch": "09defbc6bbd12c0aabdd32361a3a72c79ca9563284a826b59ee17e42a0a2211a",
+    "run.log": "51a42d0ec37ab68e7786a843af6e08c3a0302557d1f2cab042b74fa66b1f898a",
+    "traj.json": "3c26dd008f7c29b153001da68b4d3cac333897ffe93923b7902ffb31adaa87f2",
+    "verification.log": "0e1f022df265da3d28870476353dd652db757011d36285b39096122f2cd97b63",
+    "worker05.py": "0cc43dbdad297c65c06f8532720230295ae807fba1ebb81c9658c14e617c9f3e",
+    "worker_compare.py": "97a732cf784afd9308a16ec03d0315348967d1f9ccab12988b07cb3b6588bdb0"
+  },
+  "index": 20,
+  "limit_s": 3000,
+  "main_nano": 2655075,
+  "node": 2,
+  "prefixes": {
+    "20-adaptive.log": [
+      2099,
+      "69444a5bea105a2f71ae16238f1072155dce22e8dfd42faa2cf6d558384e0b33"
+    ],
+    "run.log": [
+      19572,
+      "27f5cf8f608f6c5be8efbfc6fed4b3bab76b5a53fa10f69f6fee8ca532266598"
+    ]
+  },
+  "reason": "verifier_timeout",
+  "reported_wait_s": "2999.9999852150213",
+  "request_ids": [
+    "eb844dc949db499d9a7d1d3374a7f6b5",
+    "c9b6ee342752467a9beeadbc08261acc",
+    "12f1a3712d3940a7a47bc5ec579fa0ae",
+    "264ac90f1fce4ee0b64d481f8930e49c",
+    "3bc0c647ebdc451593bedb08710836e4",
+    "535b201e326e46d4957f41fa6b77f983",
+    "0a82a3f7f30b4462b06dda23520aea5c",
+    "e7129f6ebd3248d68645d4636395cae2"
+  ],
+  "selection": {
+    "effort": "low",
+    "incumbent_after": "low",
+    "incumbent_before": "low",
+    "index": 20,
+    "prior_hash": "0064ac4e3a5afa37926ea1d25ed28097557827a9062c3e1635de9ce3e49677a7",
+    "reason": "no_challenger",
+    "role": "serve",
+    "sequence": 50,
+    "started": 1797732692.6215672,
+    "tests_used_before": 1
+  },
+  "selection_digest": "884dac9842a2e9eefe3aa25080f0329782cf1f07c3ee27a41f46ecf56a11dedc",
+  "session": "a197573af817c5701449ac6ff6d91dc0",
+  "started_scheduler_s": 1797732802,
+  "submission_digest": "361ee9ab74e2a356134fad049efc95586409dc88e3cb9cb139cb1fd05bd1d641",
+  "worker_log_mtime_ns": 1797735827437021209
+}

@@ -137,8 +137,11 @@ def sensitivity_note(details,groups):
               f'完整 50 题有 {len(original)} 个，移除第 19 题后有 {len(restricted)} 个。')
         note+=("变化涉及"+"、".join(NAMES[a] for a in changes)+"。" if changes else "符合条件的组没有变化。")
         notes.append(note)
-    for label,desc in (("clean","去掉第 18、19、28、33 题后，余下 46 题"),
-                       ("common","再去掉迁移后重算开局的第 40 题，余下 45 题")):
+    masks=[("clean","去掉第 18、19、28、33 题后，余下 46 题"),
+           ("common","在 46 题中再去掉迁移后重算开局的第 40 题，余下 45 题")]
+    if details.get("verifier_timeouts"):
+        masks.append(("graded","在 46 题中改为去掉判分超时的第 21 题，余下 45 题"))
+    for label,desc in masks:
         subset={r["arm"]:dict(solved=r[label+"_solved"],nano=r[label+"_nano"]) for r in rows}
         parts=[]
         for base in ("medium","session"):
@@ -158,7 +161,7 @@ def matching_note(details):
     return (f'核对 850 条轨迹，11 个新组每题的系统消息和首条用户消息均逐字节一致。'
             f'历史固定 Medium 在第 {numbers(m)} 题、Session Policy 在第 {numbers(s)} 题与新组不同。'
             f'差异均限于 Linux 版本行。17 组间共有 {len(a["different"])} 题存在这种差异。'
-            f'去掉四道中断题后，开局与两条主要基线都相同的有 {p["n"]} 题，'
+            f'去掉四道中断题和所有未取得官方判分的题后，开局与两条主要基线都相同的有 {p["n"]} 题，'
             f'与全部历史组都相同的有 {a["n"]} 题。只比较同一列内的结果，两个子集都保留原来的工作流反馈。')
 
 
@@ -168,6 +171,17 @@ def matched_table(details):
         [[NAMES[a],f'{p["solved"]}/{p["n"]}',cash(p),f'{p["medium_saved_pct"]:+.1f}%',
           f'{p["session_saved_pct"]:+.1f}%',f'{g["solved"]}/{g["n"]}',cash(g)]
          for a in ("medium","session",*ARMS) for p,g in [(data["primary",a],data["all",a])]])
+
+
+def deadline_note(details,groups):
+    if not details["verifier_timeouts"]:return ""
+    g=groups["adaptive"]
+    return (f'新跑的 {details["task_count"]} 份任务有 {details["graded"]} 份官方判分。第 21 题的 gh-aw 历史自适应组'
+            f'已提交补丁，判分到 3,000 秒上限仍未返回结果。主表按限时内解决 {g["solved"]}/{g["n"]} 统计，'
+            f'已有官方判分的样本为 {g["solved"]}/{g["graded"]}。若将未判题视为未知，完整样本解决数范围是 '
+            f'{g["solved"]} 至 {g["solved_upper"]} 题。没有填补单测分数或工作流反馈。'
+            f'实际选档 50 次，确认反馈 {details["feedback_received"]} 次，未确认的是最后一次。'
+            '配对胜负、通过率差和区间也按限时统计。若对照通过该题，超时格计入本组漏解。')
 
 
 def markdown(dest,details,groups,vs,info,top,seq):
@@ -183,14 +197,15 @@ def markdown(dest,details,groups,vs,info,top,seq):
            "上一轮同题实验里，固定 Medium 和 High 都通过 47 题，Session Policy 用更少费用通过 45 题。这次要看其他开源路由方法能否在同一批题上进一步降低成本，同时保住解决数。另一个问题是，接入单个模型后究竟有多少策略仍会换档。",
            "## 本轮观察",f'**{top["title"]}。** '+top["text"],top["economy"],
            "每组只跑一轮。先看新增解出和漏解的题数，再看费用。别名组是复跑对照。只用一个档位的组相当于再次采样该档，数据差异不能直接归因于切换策略。",
-           "## 同题结果",
+           "## 同题结果",deadline_note(details,groups),
+           "[第 21 题的判分超时凭据](timeout20.json) · [中断和复核记录](INCIDENT.md)" if details["verifier_timeouts"] else "",
            "前六行为历史对照，后十一行为本次新跑。美元费用覆盖成功和未通过任务的全部可计量请求，含清单分类。每解决一题费用为整组可计量总额除以解决数。第 18 题清单组和第 33 题节费组各有一次 HTTP 500，第 33 题历史自适应组有一次 HTTP 504。这三次均未收到用量。带 † 的费用为已知小计，节省率是按已知金额计算的上限。三个缺失金额均未知，本轮总计也只统计可核对部分。",
            note_table(["方法","通过","通过率","总费用","每题","每解决一题","主请求","独立分类 API","本地 Jev","题内换档数"],
             [[NAMES[r["arm"]],f'{r["solved"]}/{r["n"]}',f'{r["rate"]:.0f}%',cash(r),f'${float(r["per_case"]):.6f}',
               f'${float(r["per_solved"]):.6f}' if r["per_solved"] else "—",r["main_calls"],r["router_calls"],r["judge_calls"],
               r["up"]+r["down"]] for r in summary]),
            "## 费用和 Token",
-           f'正式新增 550 份判分，{paid:,} 次 API 请求有用量，{details["unpriced"]} 次用量未知。按已知回执，主模型 ${total-amount:.9f}，独立分类 ${amount:.9f}，合计 ${total:.9f}。[接入试跑](pilot.csv) 另有 4 份、55 次调用，共 ${pilot:.9f}，不计入对照。',
+           f'正式新增 {details["task_count"]} 份轨迹，其中 {details["graded"]} 份有官方判分，{paid:,} 次 API 请求有用量，{details["unpriced"]} 次用量未知。按已知回执，主模型 ${total-amount:.9f}，独立分类 ${amount:.9f}，合计 ${total:.9f}。[接入试跑](pilot.csv) 另有 4 份、55 次调用，共 ${pilot:.9f}，不计入对照。',
            "推理 Token 已包含在输出中。缓存读写属于输入。全部 API 读占比包含清单分类的输入，主请求读占比只算执行模型。每百万 Token 按普通输入 $0.10、缓存读 $0.01、短写 $0.125、长写 $0.25、输出 $0.50 复算。CPU 成本未折成 API 费用，Vela 开局信号复用上次结果。",
            note_table(["方法","输入","缓存读","缓存写","全部 API 读占比","主请求读占比","输出","其中推理","执行费用","分类费用"],
                [[NAMES[r["arm"]],f'{r["prompt"]:,}',f'{r["hit"]:,}',f'{r["write"]:,}',f'{r["hit_pct"]:.2f}%',f'{r["main_hit_pct"]:.2f}%',
@@ -261,11 +276,12 @@ def markdown(dest,details,groups,vs,info,top,seq):
         note_table(["方法","通过","费用","相对 Medium 节省","相对 Session 节省","逐一去题达标 · Medium","逐一去题达标 · Session"],
             [[NAMES[r["arm"]],f'{r["solved"]}/49',cash(r),*[f'{r[b+"_saved_pct"]:+.1f}%'+("†" if r["unpriced"] else "") for b in ("medium","session")],
               sensitivity_count(r,"medium"),sensitivity_count(r,"session")] for r in details["sensitivity"]]),
-        "同时移除第 18、19、28、33 题后，剩余 46 题没有这些中断且都有完整费用。再去掉迁移后重算开局的第 40 题得到 45 题。另见下文逐题比对实际历史消息的结果。节省比例基于相同的 46 题。48 题和 47 题的中间结果保留在 CSV 中。排除只改变汇总范围，不重置既有反馈。",
-        note_table(["方法","通过 / 46","费用 · 46 题","相对 Medium 节省","相对 Session 节省","通过 / 45","费用 · 45 题"],
+        "同时移除第 18、19、28、33 题后，剩余 46 题没有这些中断且都有完整费用。再去掉迁移后重算开局的第 40 题得到 45 题。另见下文逐题比对实际历史消息的结果。节省比例基于相同的 46 题。另从 46 题中去掉未获判分的题，单列已判分子集。48 题和 47 题的中间结果保留在 CSV 中。排除只改变汇总范围，不重置既有反馈。",
+        note_table(["方法","通过 / 46","费用 · 46 题","相对 Medium 节省","相对 Session 节省","排除迁移题 / 45","费用 · 45 题","仅完整判分","费用 · 完整判分"],
             [[NAMES[r["arm"]],f'{r["clean_solved"]}/46',f'${r["clean_nano"]/1e9:.6f}',
               f'{r["medium_clean_saved_pct"]:+.1f}%',f'{r["session_clean_saved_pct"]:+.1f}%',
-              f'{r["common_solved"]}/45',f'${r["common_nano"]/1e9:.6f}'] for r in details["sensitivity"]]),
+              f'{r["common_solved"]}/45',f'${r["common_nano"]/1e9:.6f}',f'{r["graded_solved"]}/{r["graded_n"]}',
+              f'${r["graded_nano"]/1e9:.6f}'] for r in details["sensitivity"]]),
         "[下载单题影响和费用区间](sensitivity.csv)",
         "## 首轮消息完全一致时的结果",matching_note(details),matched_table(details),
         "节省率对应两条主要基线都一致的题。另附[逐题开局哈希](openings.csv)及[四种匹配范围和逐组胜负](matched.csv)。",
@@ -292,6 +308,8 @@ def build(final=False):
             f' 同题首次出现的通道输入 {first["n"]} 次，整次路由耗时中位 {first["p50_ms"]:.2f} 毫秒。'
             f'已有结果可复用的 {repeated["n"]} 次，中位 {repeated["p50_ms"]:.2f} 毫秒。'
             '这里复用的是路由选择结果，与主模型的提示词缓存分别统计。')
+    if details["verifier_timeouts"]:
+        info["adaptive"]["observed"]+=" "+deadline_note(details,groups)
     for control in details["controls"]:
         a=control["arm"]
         base=NAMES[control["baseline"]]
@@ -436,9 +454,9 @@ def build(final=False):
     case_names=json.loads((HERE.parent/"cases.json").read_bytes())
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
               cache_note=cache_turns.describe(details["cache"]),match_note=matching_note(details),impact=sensitivity_note(details,groups),
-              stats=details,comparisons=comparisons,seq=seq,traces=traces,cases=[x["id"] for x in case_names],
+              deadline_note=deadline_note(details,groups),stats=details,comparisons=comparisons,seq=seq,traces=traces,cases=[x["id"] for x in case_names],
               pairs={a:{p["index"]:{k:p[k] for k in ("solved","calls","nano","unpriced","prompt","output","reasoning","hit","write",
-                   "main_calls","router_calls","judge_calls","efforts","required","passed","status")}
+                   "main_calls","router_calls","judge_calls","efforts","required","passed","status","verification")}
                    for p in pairs if p["arm"]==a} for a in (*HISTORY,*ARMS)})
     html=(HERE/"web.html.in").read_text(encoding="utf8")
     for name,key in [("web.css","/*CSS*/"),("web.js","/*JS*/")]:

@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parent
+TIMEOUT_PIN = "e23051d212b9107b8eba40578a272ae0572509899cd050d4b7f96adb5ce14a24"
 HISTORY = ("none", "low", "medium", "high", "ladder", "session")
 NEW = ("mom", "task", "classifier", "stage", "dual", "catalog", "saving", "complexity", "alias", "table", "adaptive")
 LEVELS = ("low", "medium", "high")
@@ -69,8 +70,15 @@ def compare_totals(expected, record, keys, ctx):
 def sequence(pair, requests, seen):
     arm, idx = episode(pair)
     name = f"{arm}[{idx}]"
-    check(requests and pair["solved"] == str(int(int(pair["passed"]) == int(pair["required"]))), name + " verdict")
-    check(0 <= int(pair["passed"]) <= int(pair["required"]) and int(pair["required"]) > 0, name + " tests")
+    check(requests and pair.get("verify_limit_s","3000")=="3000",name+" deadline")
+    if pair.get("verification")=="verifier_timeout":
+        check((arm,idx)==("adaptive",20) and pair["solved"]=="0" and
+              all(pair[k]=="" for k in ("passed","required","official_solved","verify_s")),
+              name+" no official grade on timeout")
+    else:
+        check(pair.get("verification","official")=="official" and pair.get("official_solved",pair["solved"])==
+              pair["solved"]==str(int(int(pair["passed"])==int(pair["required"]))),name+" verdict")
+        check(0<=int(pair["passed"])<=int(pair["required"]) and int(pair["required"])>0,name+" tests")
     step = attempt = 1
     baseline = prior = committed = ""
     updates = 0
@@ -260,6 +268,55 @@ def matches(pairs, arm, indices, record, targets, context):
               context+" "+b+" contrast")
 
 
+def ungraded_indices(pairs):
+    return {i for (_,i),p in pairs.items() if p.get("verification")=="verifier_timeout"}
+
+
+def terminal_selection(decision, last):
+    fields={"sequence","index","role","incumbent_before","incumbent_after","effort",
+            "reason","tests_used_before","started","prior_hash"}
+    check(set(decision)==fields and all(str(decision[k])==last[k] for k in fields),
+          "closing selector differs from the unconfirmed workflow record")
+
+
+def check_verify_time(arm, summary, pairs, missing):
+    if arm in HISTORY:
+        check(not summary["verify_s"] and not summary["verify_s_known"],arm+" historical verifier duration")
+        return
+    times=[p["verify_s"] for (a,i),p in pairs.items() if a==arm and p["verification"]=="official"]
+    known=Decimal(summary["verify_s_known"])
+    check(len(times)==50-missing and all(t and Decimal(t)>=0 for t in times) and
+          abs(sum(map(Decimal,times))-known)<=Decimal("0.000501") and
+          summary["verify_s"]==("" if missing else summary["verify_s_known"]),arm+" verifier durations")
+
+
+def verdicts(folder,groups,pairs,summary,details):
+    pending={k for k,p in pairs.items() if p["verification"]=="verifier_timeout"}
+    check(details["graded"]==550-len(pending) and details["verifier_timeouts"]==len(pending)
+          and details["feedback_received"]==50-len(pending),"verdict counts")
+    for a,v in summary.items():
+        n=sum(k[0]==a for k in pending)
+        check_verify_time(a,v,pairs,n)
+        check(int(v["graded"])==50-n and int(v["verifier_timeouts"])==n and
+              int(v["solved_upper"])==int(v["solved"])+n,a+" grade bounds")
+    if not pending:
+        check(TIMEOUT_PIN is None and not (folder/"timeout20.json").exists(),"timeout evidence suppressed")
+        return
+    check(pending=={("adaptive",20)},"unexpected ungraded submission")
+    key="adaptive",20
+    p=pairs[key]
+    doc=json.loads((folder/"timeout20.json").read_bytes())
+    terminal_selection(doc["selection"],list(rows(folder,"workflow"))[-1])
+    replay=unique(rows(folder,"replay"),episode,"replay")[key]
+    stamp=sha256(json.dumps(doc,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    check(stamp==TIMEOUT_PIN and doc["reason"]=="verifier_timeout" and doc["limit_s"]==3000 and
+          doc["node"]==int(p["node"])==2 and (doc["arm"],doc["index"])==key and
+          doc["session"]==p["session"] and doc["feedback_received"] is False and
+          doc["files"]["model.patch"]==p["patch"] and doc["submission_digest"]==replay["evidence"] and
+          doc["files"]["traj.json"]==replay["trace_sha256"] and doc["main_nano"]==int(p["nano"]) and
+          doc["request_ids"]==[r["request_id"] for r in groups[key]],"timeout evidence mismatch")
+
+
 def compare_headers(folder,groups,pairs,details):
     headers=unique(rows(folder,"openings"),episode,"openings")
     replays=unique(rows(folder,"replay"),episode,"replay")
@@ -295,7 +352,7 @@ def compare_headers(folder,groups,pairs,details):
     exported=unique(details["matched"],lambda r:(r["scope"],r["arm"]),"matched JSON")
     check(matched.keys()==exported.keys()=={(s,a) for s,b in scopes.items() for a in b+NEW},"matched scopes")
     for (s,a),v in matched.items():
-        ids=sorted(set(range(50))-{17,18,27,32}-set(off[s]))
+        ids=sorted(set(range(50))-{17,18,27,32}-set(off[s])-ungraded_indices(pairs))
         check(details["openings"][s]==dict(n=len(ids),indices=ids,different=off[s]),s+" report scope")
         check({k:"" if t is None else str(t) for k,t in exported[s,a].items()}==v,s+" "+a+" report rows")
         matches(pairs,a,ids,v,scopes[s],s+" "+a)
@@ -306,7 +363,8 @@ def omissions(folder,pairs,details):
     published=unique(details["sensitivity"],lambda r:r["arm"],"sensitivity JSON")
     check(table.keys()==published.keys()==set(NEW+HISTORY),"sensitivity coverage")
     masks={"":{18},"exclude_both_":{17,18},"priced_":{17,18,32},
-           "clean_":{17,18,27,32},"common_":{17,18,27,32,39}}
+           "clean_":{17,18,27,32},"common_":{17,18,27,32,39},
+           "graded_":{17,18,27,32}|ungraded_indices(pairs)}
     for a,v in table.items():
         check({k:str(t) for k,t in published[a].items()}==v,a+" reported sensitivity")
         for base in ("medium","session"):
@@ -507,8 +565,11 @@ def verify(folder=ROOT):
         if arm in NEW:
             check(re.fullmatch("[0-9a-f]{32}",p["session"]) and p["session"] not in sessions, ctx+" shared session")
             sessions.add(p["session"])
+            check(p["verification"] in ("official","verifier_timeout") and p["verify_limit_s"]=="3000" and
+                  (p["verification"]!="official" or p["solved"]==p["official_solved"]),ctx+" grade type")
             sequence(p, groups[arm,idx], seen)
         else:
+            check(p["verification"]=="history" and p["solved"]==p["official_solved"],ctx+" grade type")
             before = base[arm,idx]
             check(all(p[k]==before[k] for k in (*BILL,"solved","calls","task")) and p["unpriced"]=="0",ctx+" history")
             charge(p,"",ctx)
@@ -525,6 +586,7 @@ def verify(folder=ROOT):
     details = json.loads((folder/"details.json").read_bytes())
     check(details["final"] and details["task_count"]==550 and details["total_nano"]==total["nano"] and
           details["unpriced"]==total["unpriced"],"report totals")
+    verdicts(folder,groups,pairs,summary,details)
     compare_headers(folder,groups,pairs,details)
     omissions(folder,pairs,details)
     continued(folder,groups,pairs)

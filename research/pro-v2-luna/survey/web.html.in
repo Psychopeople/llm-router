@@ -30,7 +30,8 @@
       <label>排序 <select id="sort"><option value="project">按开源项目</option><option value="solved">通过数优先</option><option value="nano">费用从低到高</option></select></label>
     </div>
   </div>
-  <div class="legend" id="legend"><span><i class="won"></i>本组独解</span><span><i class="lost"></i>对照独解</span><span><i class="both"></i>都通过</span><span><i class="neither"></i>都未通过</span><em>每格一题，点按查看这道题的实际请求</em></div>
+  <div class="legend" id="legend"><span><i class="won"></i>本组独解</span><span><i class="lost"></i>对照独解</span><span><i class="both"></i>都通过</span><span><i class="neither"></i>都未通过</span><span id="timeout-key" hidden><i class="timeout"></i>判分超时</span><em>每格一题，点按查看这道题的实际请求</em></div>
+  <p id="deadline" class="hint" hidden></p>
   <div class="scroll" tabindex="0" role="region" aria-label="同题判分图，可横向滚动">
     <table class="matrix">
       <thead><tr><th scope="col">策略</th><th scope="col">通过</th><th scope="col" class="scale"><div id="scale"></div></th><th scope="col">独解 / 漏解</th><th scope="col">总费用</th><th scope="col">节省率</th><th scope="col">换档题数</th></tr></thead>
@@ -114,9 +115,9 @@
   <details id="robust">
    <summary>去掉受中断影响的题目，结论会变吗？</summary>
    <p id="impact"></p>
-   <p>46 题同时去掉第 18、19、28、33 题，45 题再去掉第 40 题。节省列用 46 题计算。后两列把 50 题逐一各去掉一题，统计还能达到参照组通过数且费用更低的次数。有未计价请求时，下限为确定达标次数，上限包括仍有可能达标的次数。这些样本高度重叠。历史自适应组沿用实际反馈顺序。</p>
+   <p>46 题同时去掉第 18、19、28、33 题，另从这 46 题中分别去掉第 40 题，或去掉未获官方判分的题。后者称为完整判分组。节省列用 46 题计算。后两列把 50 题逐一各去掉一题，统计还能达到参照组通过数且费用更低的次数。有未计价请求时，下限为确定达标次数，上限包括仍有可能达标的次数。这些样本高度重叠。历史自适应组沿用实际反馈顺序。</p>
    <div class="scroll" tabindex="0" role="region" aria-label="逐一排除单个任务">
-    <table class="account"><thead><tr><th scope="col">方法</th><th scope="col">通过 / 46</th><th scope="col">费用 · 46 题</th><th scope="col">通过 / 45</th><th scope="col">费用 · 45 题</th><th scope="col">比 Medium 节省</th><th scope="col">比 Session 节省</th><th scope="col">达标 · Medium</th><th scope="col">达标 · Session</th></tr></thead><tbody id="omit"></tbody></table>
+    <table class="account"><thead><tr><th scope="col">方法</th><th scope="col">通过 / 46</th><th scope="col">费用 · 46 题</th><th scope="col">排除迁移题 / 45</th><th scope="col">费用 · 45 题</th><th scope="col">完整判分</th><th scope="col">费用 · 完整判分</th><th scope="col">比 Medium 节省</th><th scope="col">比 Session 节省</th><th scope="col">达标 · Medium</th><th scope="col">达标 · Session</th></tr></thead><tbody id="omit"></tbody></table>
    </div>
   </details>
   <details id="exact">

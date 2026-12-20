@@ -110,7 +110,8 @@ async function run(){
      const stats=JSON.parse(document.getElementById("data").textContent).stats.sensitivity;
      return rows.length===stats.length&&rows.every((r,i)=>{
       const p=stats[i];
-      return p.clean_n===46&&p.common_n===45&&r.children[1].innerText===p.clean_solved+"/46"&&r.children[3].innerText===p.common_solved+"/45";
+      return p.clean_n===46&&p.common_n===45&&r.children[1].innerText===p.clean_solved+"/46"&&
+             r.children[3].innerText===p.common_solved+"/45"&&r.children[5].innerText===p.graded_solved+"/"+p.graded_n;
      });
     }));
     await page.locator("#streams summary").click();
@@ -131,6 +132,25 @@ async function run(){
     }));
     await checkWidth();
     assert.equal(await page.locator("#timeline button").count(),50);
+    const reported=await page.evaluate(()=>JSON.parse(document.getElementById("data").textContent).stats.verifier_timeouts);
+    assert.equal(await page.locator("#grid button.timeout").count(),reported);
+    if(reported){
+     assert.equal(reported,1);
+     await page.selectOption("#base","high");
+     assert((await page.locator("#grid button.timeout").getAttribute("aria-label")).includes("计入本组漏解"));
+     assert((await page.locator("#deadline").innerText()).includes("549 份官方判分"));
+     assert((await page.locator("#tip").innerText()).includes("49 次判分反馈"));
+     const last=page.locator("#timeline button").last();
+     assert.equal(await last.getAttribute("data-case"),"20");
+     assert((await last.innerText()).includes("—"));
+     await last.click();
+     const text=await page.locator("#inspect").innerText();
+     assert(text.includes("判分超时")&&!text.includes("必测")&&!text.includes("null"));
+     assert.equal(await page.locator("#inspect a").getAttribute("href"),"timeout20.json");
+     await page.locator("#grid button.timeout").click();
+     assert.equal(await page.inputValue("#task"),"20");
+     await checkWidth();
+    }
     assert.equal(await page.locator("#prices tr").count(),3);
     assert.equal(await page.locator("#grid .spot:disabled").count(),0);
     const paths=await page.locator("a[href]").evaluateAll(xs=>xs.map(x=>x.getAttribute("href")).filter(h=>!h.startsWith("#")&&!h.startsWith("https:")));

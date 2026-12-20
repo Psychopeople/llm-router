@@ -177,6 +177,7 @@ def cohorts(rows,groups,new):
     new=tuple(new)
     arms=PRIOR+new
     require(new and all(set(item)==set(arms) for item in by_task.values()),"matching groups")
+    ungraded={i for a in new for i,v in groups[a].items() if v.get("verifier_timeout")}
     result=[]
     coverage={}
     for scope,match in (("medium",("medium",)),("session",("session",)),("primary",("medium","session")),
@@ -184,7 +185,7 @@ def cohorts(rows,groups,new):
         # Within the current 11 arms the opening is required to match even
         # when the Linux kernel of a historical control was different.
         mismatch=sorted(i for i,m in by_task.items() if any(m[a]!=m[new[0]] for a in match+new))
-        keep=sorted(set(by_task)-set(mismatch)-INCIDENTS)
+        keep=sorted(set(by_task)-set(mismatch)-INCIDENTS-ungraded)
         require(keep,scope+" empty cohort")
         coverage[scope]={"different":mismatch,"indices":keep,"n":len(keep)}
         for a in match+new:

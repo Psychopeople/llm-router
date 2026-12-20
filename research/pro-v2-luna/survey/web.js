@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const {top:result,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
+const {top:result,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
 const fx=(n,d=1)=>n==null?"—":Number(n).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const currency=(n,d=6)=>n==null?"—":"$"+fx(n/1e9,d);
 const mark=r=>r?.unpriced?"†":"";
@@ -15,7 +15,7 @@ const pct=(a,b)=>b?fx(a/b*100)+"%":"—";
 const cell=(s,c="")=>'<td class="'+c+'">'+s+'</td>';
 const row=(s,c="")=>'<tr class="'+c+'">'+s+'</tr>';
 const compare=(id,ref)=>comparisons.find(r=>r.arm===id&&r.baseline===ref);
-const relations={both:"都通过",won:"本组独解",lost:"对照独解",neither:"都未通过",unavailable:"等待判分"};
+const relations={both:"都通过",won:"本组独解",lost:"对照独解",neither:"都未通过",timeout:"判分超时，无官方分数",unavailable:"等待判分"};
 const directions={up:"升档",down:"降档",stay:"保持"};
 const level={low:"Low",medium:"Medium",high:"High"};
 const signed=x=>x>0?"good":x<0?"bad":"";
@@ -34,6 +34,7 @@ $("scale").innerHTML='<div class="scalebar">'+[0,10,20,30,40].map(n=>'<span>'+nr
 function relation(a,b,i){
  const x=pairs[a][i], y=pairs[b][i];
  if(!x||!y)return "unavailable";
+ if(x.verification==="verifier_timeout")return "timeout";
  return x.solved?(y.solved?"both":"won"):(y.solved?"lost":"neither");
 }
 function grid(){
@@ -47,7 +48,8 @@ function grid(){
    let bar="";
    for(let i=start;i<start+10;i++){
     const type=relation(a,ref,i);
-    const label=names[a]+" / "+nr(i)+" "+tiny(cases[i])+" / "+relations[type]+(pairs[a][i]?" / "+cost(pairs[a][i]):"");
+    const paired=type==="timeout"?(pairs[ref][i].solved?"，计入本组漏解":"，对照也未解决"):"";
+    const label=names[a]+" / "+nr(i)+" "+tiny(cases[i])+" / "+relations[type]+paired+(pairs[a][i]?" / "+cost(pairs[a][i]):"");
     bar+='<button class="spot '+type+'" type="button" data-case="'+i+'" data-method="'+a+'" title="'+label+'" aria-label="'+label+'" '+(type==="unavailable"?"disabled":"")+'></button>';
    }
    return "<span>"+bar+"</span>";
@@ -95,10 +97,11 @@ function inspect(){
  if(!v||!entries.length){$("inspect").textContent="本题仍在运行。";return;}
  const [step,attempt,lv,why,nano,p,h,o,r,n,us,idle,extra,http,turn,lastInput,gap]=entries[chosenStep];
  const continued=chosenCase===27&&((method==="task"&&step===15)||(method==="complexity"&&step===1))&&attempt===1;
- const verdict=v.solved?"通过":"未通过";
+ const verdict=v.verification==="verifier_timeout"?'判分超时，未在限时内解决，无官方分数或反馈。<a href="timeout20.json">核对超时凭据</a>':
+  "本题最终"+(v.solved?"通过":"未通过")+"，必测 "+v.passed+" / "+v.required;
  $("inspect").innerHTML='<strong>'+names[method]+'　请求 '+(chosenStep+1)+' / '+entries.length+'　'+level[lv]+'</strong>'+
  '<div><span>步骤 '+step+'，第 '+attempt+' 次尝试</span><span>路由依据 '+why+'</span><span>前一批工具 '+n+' 个</span><span>'+(method==="adaptive"?"执行机取值与取证 ":"路由 ") +fx(us/1000,2)+' 毫秒</span><span>含分类费 '+currency(nano,8)+'</span></div>'+
- '<div><span>输入 '+ln(p)+'</span><span>其中缓存读 '+ln(h)+'</span><span>输出 '+ln(o)+'</span><span>其中推理 '+ln(r)+'</span><span>本题最终'+verdict+'，必测 '+v.passed+' / '+v.required+'</span></div>'+
+ '<div><span>输入 '+ln(p)+'</span><span>其中缓存读 '+ln(h)+'</span><span>输出 '+ln(o)+'</span><span>其中推理 '+ln(r)+'</span><span>'+verdict+'</span></div>'+
  (nano==null?"<div>主请求 HTTP "+http+"，未返回用量。"+(extra?"仅能核对本步分类费 "+currency(extra,9)+"。":"中断前仅执行了只读操作，空补丁送交官方判分。")+"</div>":"")+
  (gap!=null?'<div>'+directions[turn]+'　上次输入 '+ln(lastInput)+'，减去本次缓存读取，差值 '+ln(gap)+' Token。</div>':"")+
  (continued?'<div>本地断连后沿用原请求 ID，网关收件一次。<a href="continuation27.json">核对接续记录</a></div>':"")+
@@ -117,7 +120,7 @@ function sequence(){
    const label=names[a]+" / 请求 "+(n+1)+" / "+level[l]+" / "+why+" / "+currency(amount);
    return '<button class="turn '+l+(t>1?" retry":"")+(method===a&&n===chosenStep?" selected":"")+'" type="button" data-step="'+n+'" data-method="'+a+'" title="'+label+'" aria-label="'+label+'"></button>';
   }).join("");
-  return row('<th scope="row">'+link(a)+'</th>'+cell(!v?"—":v.solved?"通过":"未通过",!v?"":v.solved?"good":"bad")+
+  return row('<th scope="row">'+link(a)+'</th>'+cell(!v?"—":v.verification==="verifier_timeout"?"判分超时":v.solved?"通过":"未通过",!v?"":v.solved?"good":"bad")+
    cell('<div class="lane" style="grid-template-columns:repeat('+max+',minmax(0,1fr))">'+lane+'</div>')+
    cell(steps.length||"—")+cell(cost(v)),a===method?"current":"");
  }).join("");
@@ -196,8 +199,10 @@ function leaveOne(r,b){
  return (lo===hi?lo:lo+"–"+hi)+"/50";
 }
 $("omit").innerHTML=stats.sensitivity.map(r=>row('<th scope="row">'+names[r.arm]+'</th>'+
- cell(r.clean_solved+"/"+r.clean_n)+cell(currency(r.clean_nano))+cell(r.common_solved+"/"+r.common_n)+cell(currency(r.common_nano))+cell(plus(r.medium_clean_saved_pct)+"%")+cell(plus(r.session_clean_saved_pct)+"%")+
+ cell(r.clean_solved+"/"+r.clean_n)+cell(currency(r.clean_nano))+cell(r.common_solved+"/"+r.common_n)+cell(currency(r.common_nano))+cell(r.graded_solved+"/"+r.graded_n)+cell(currency(r.graded_nano))+cell(plus(r.medium_clean_saved_pct)+"%")+cell(plus(r.session_clean_saved_pct)+"%")+
  cell(leaveOne(r,"medium"))+cell(leaveOne(r,"session")))).join("");
-$("total").textContent="新增正式判分 "+stats.task_count+" 份，已知 API 费用 "+currency(stats.total_nano,9)+"，另有 "+stats.unpriced+" 次请求用量未知。另有 4 份接入试跑，合计 $0.028161555，已排除。";
+$("deadline").hidden=$("timeout-key").hidden=!deadline_note;
+$("deadline").textContent=deadline_note;
+$("total").textContent="新增 "+stats.task_count+" 条轨迹，取得 "+stats.graded+" 份官方判分，已知 API 费用 "+currency(stats.total_nano,9)+"，另有 "+stats.unpriced+" 次请求用量未知。另有 4 份接入试跑，合计 $0.028161555，已排除。";
 $("print-ledger").innerHTML=Object.keys(tables).map(k=>"<table class='account'>"+ledger(k)+"</table><p class='hint'>"+tables[k].note+"</p>").join("");
 grid();article();historyLine();sequence();reprice();

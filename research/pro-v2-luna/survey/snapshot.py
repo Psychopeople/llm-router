@@ -43,7 +43,9 @@ def verifier_timeout(root,d,submission):
         return None
     if (root/"run.pid").exists() and Path("/proc",(root/"run.pid").read_text().strip()).exists():
         return None
-    cmd=rb"^subprocess\.TimeoutExpired: Command '\['docker', 'exec', '([a-f0-9]{64})', 'bash', '/tests/test\.sh'\]' timed out after 3000 seconds$"
+    # subprocess.run can show the time remaining at wait() after dispatch.
+    # Bind the full deadline and permit at most 1 ms of local bookkeeping.
+    cmd=rb"^subprocess\.TimeoutExpired: Command '\['docker', 'exec', '([a-f0-9]{64})', 'bash', '/tests/test\.sh'\]' timed out after (3000(?:\.0+)?|2999\.999[0-9]*) seconds$"
     matched=re.findall(cmd,error,re.M)
     started=re.findall(rb"^(\d+) VERIFY "+f"{i} {arm}".encode()+rb"$",scheduler,re.M)
     report=(d/"verification.log").read_bytes()
@@ -68,7 +70,8 @@ def verifier_timeout(root,d,submission):
             before[key]=[size,sha256(record[:size]).hexdigest()]
     return dict(arm=arm,index=i,node=int((root/"node-id").read_text()),session=submission["session"],
                 reason="verifier_timeout",limit_s=3000,started_scheduler_s=int(started[0]),worker_log_mtime_ns=end,
-                container_sha256=sha256(matched[0]).hexdigest(),prefixes=before,files=files)
+                container_sha256=sha256(matched[0][0]).hexdigest(),reported_wait_s=matched[0][1].decode(),
+                prefixes=before,files=files)
 
 
 def export():

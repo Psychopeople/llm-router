@@ -109,7 +109,9 @@ def sensitivity(groups):
     # Drop incidents symmetrically. Isolate the preflight replacement of case 39
     # here. Compare actual historical headers separately in openings.cohorts.
     priced={INTERRUPTED,SERVER_ERROR,ADAPTIVE_TIMEOUT}
-    omit_sets={"priced":priced,"clean":priced|{27},"common":priced|{27,39}}
+    ungraded={i for g in groups.values() for i,v in g.items() if v.get("verifier_timeout")}
+    omit_sets={"priced":priced,"clean":priced|{27},"common":priced|{27,39},
+               "graded":priced|{27}|ungraded}
     totals={a:{k:sum(v[k] for v in groups[a].values()) for k in keys} for a in ORDER}
     for arm in ORDER:
         g=groups[arm]
@@ -219,7 +221,9 @@ def summaries(groups,events,evidence,cases,queues=QUEUES):
             r.update(usd=usd(c["nano"]),router_usd=usd(c["router_nano"]),main_usd=usd(c["main_nano"]),
                      cost_basis="known_subtotal" if c["unpriced"] else "complete")
             return r
+        timeouts=sum(c.get("verifier_timeout",0) for c in g.values())
         rows.append(dict(arm=arm,origin="history" if old else "survey05n",n=len(g),solved=total["solved"],
+            graded=len(g)-timeouts,verifier_timeouts=timeouts,solved_upper=total["solved"]+timeouts,
             rate=round(total["solved"]/len(g)*100,4),**counts(total),per_case=usd(total["nano"]/len(g)),
             per_solved=usd(total["nano"]/total["solved"]) if total["solved"] else None,
             main_prompt=primary["prompt"],main_hit=primary["hit"],
@@ -227,13 +231,17 @@ def summaries(groups,events,evidence,cases,queues=QUEUES):
             hit_pct=round(100*total["hit"]/total["prompt"],3),p50_ms=qtile(times,.5),p95_ms=qtile(times,.95),
             latency_scope=latency_scope(arm) if not old else None,
             jev_p50_ms=qtile(compute,.5),agent_s=round(total["seconds"],3) if not old else None,
-            verify_s=round(total["verify_s"],3) if not old else None))
+            verify_s_known=round(total["verify_s"],3) if not old else None,
+            verify_s=round(total["verify_s"],3) if not old and not timeouts else None))
         for i,c in sorted(g.items()):
             v=evidence.get(arm,{}).get(i,{})
             row=v.get("row",{})
             owner=next((n for n,q in queues.items() if i in q),None)
             check(old or owner is not None,"缺失实际执行节点")
+            no_grade=bool(c.get("verifier_timeout"))
             pairs.append(dict(arm=arm,index=i,task=cases[i]["id"],solved=c["solved"],**counts(c),
+                verification="history" if old else "verifier_timeout" if no_grade else "official",
+                official_solved=None if no_grade else c["solved"],verify_limit_s=None if old else 3000,
                 node=owner if not old else None,session=row.get("session"),patch=row.get("sha256"),
                 passed=v.get("passed"),required=v.get("required"),agent_s=row.get("seconds"),verify_s=row.get("verify_s"),
                 status=row.get("status"),export_recovery=row.get("export_recovery"),seconds_source=row.get("seconds_source"),
@@ -423,7 +431,10 @@ def publish(final):
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
                  unpriced=sum(r["unpriced"] for r in summary[len(HISTORY):]),
                  total_nano=sum(r["nano"] for r in summary[len(HISTORY):]),
-                 task_count=sum(r["n"] for r in summary[len(HISTORY):]))
+                 task_count=sum(r["n"] for r in summary[len(HISTORY):]),
+                 graded=sum(r["graded"] for r in summary[len(HISTORY):]),
+                 verifier_timeouts=sum(r["verifier_timeouts"] for r in summary[len(HISTORY):]),
+                 feedback_received=sum(e["feedback_received"] for e in seq))
     (dest/"details.json").write_text(json.dumps(details,ensure_ascii=False,indent=2,sort_keys=True)+"\n",encoding="utf8")
     print("final" if final else "preview",details["task_count"],"episodes,",len(steps),"requests,",
           len(seq),"selections,",sum(e["feedback_received"] for e in seq),"feedback events")
