@@ -53,7 +53,7 @@
    <summary>接到同一模型上，哪些改动会影响选档？</summary>
    <p>先固定实测的消息和工具结果，每次只核对一个条件。这里的差异说明当时会选什么档，无法推算改变后整题的成绩。点按策略名可查看对应实测结果。</p>
    <p id="service-note"></p>
-   <div class="links"><a href="SOURCES.md">五项目源码与测试</a><a href="SYSTEMONE.md">Open-Jev 接口</a><a href="systemone.csv">协议复核表</a><a href="cw_native/contract_wire.md">旧接口差异</a></div>
+   <div class="links"><a href="SOURCES.md">五项目源码与测试</a><a href="SYSTEMONE.md">Open-Jev 接口</a><a href="systemone.csv">摘要输入与协议</a><a href="native_http.csv">原生输入与协议</a><a href="cw_native/contract_wire.md">旧接口差异</a></div>
    <div class="scroll" tabindex="0" role="region" aria-label="上游默认条件和实验条件对照">
     <table class="alignment"><thead><tr><th scope="col">策略</th><th scope="col">核对点</th><th scope="col">观察结果</th><th scope="col">数据</th></tr></thead>
      <tbody id="alignment-rows"></tbody></table>

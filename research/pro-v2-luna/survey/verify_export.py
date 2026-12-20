@@ -398,6 +398,9 @@ def native_transport_row(item, source, trace, repeats):
 
 
 def native_http(folder):
+    raw = (folder/"native_http.csv").read_bytes().replace(b"\r\n",b"\n")
+    check(sha256(raw).hexdigest()=="499beeaf6b2a53b83e3a546fa34c729772be6ab08be11535f50962b4919cc194",
+          "changed native HTTP evidence")
     actual = unique(rows(folder,"native_http"),lambda r:r["request_id"],"native HTTP")
     source = unique((r for t in ("direct_contrast","native_inputs") for r in rows(folder,t)
                      if r["eligible"]=="1"),lambda r:r["request_id"],"native input")

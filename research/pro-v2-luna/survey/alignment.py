@@ -13,9 +13,15 @@ def service_note(details):
     total=sum(v["n"] for v in stats.values())
     cw=sum(stats[a]["n"] for a in ("dual","saving"))
     diff=sum(v["different"] for v in stats.values())
+    direct=details["direct_stats"]["comparison"]["all"]
+    users=details["native_inputs"]
+    count=direct["scored"]+sum(v["scored"] for v in users.values())
+    inputs=direct["changed"]+sum(v["changed"] for v in users.values())
     return (f'保持判别输入和当时的模型分数不变，改走 Open-Jev 官方 HTTP 服务，'
             f'{total:,} 次回放里选档改变 {diff:,} 次。CodeWhale 的 {cw:,} 份旧回执缺少模型名与用量，'
-            '新接口返回的完整回执全部通过上游校验。这里重新生成的是分类回执，没有重新调用求解模型。')
+            '新接口返回的完整回执全部通过上游校验。'
+            f'另对照 {count} 次原生输入，{inputs} 次选档与正式摘要不同。用相同原生输入和分数走 HTTP 时，'
+            '全部保持本地选档。两个对照都没有重新调用求解模型。')
 
 
 def dispatcher_note(d):
@@ -43,16 +49,18 @@ def rows(d,groups):
     def original(name):
         h=first[name]
         if not h["n"]:return "原生用户输入的复核仍在进行。"
-        return f'直接用首条用户消息后，{h["scored"]} 个可判别开局有 {h["changed"]} 个选档改变。'
+        return (f'直接用首条用户消息后，{h["scored"]} 个开局有 {h["changed"]} 个选档改变，'
+                f'最终选出 {distribution(h["levels"])}。')
     def item(arm,aspect,finding,file):
         return dict(arm=arm,name=NAMES[arm],project=METHODS[arm]["project"],
                     aspect=aspect,finding=finding,file=file)
     direct=(f'原生窗口能放进 4,096 Token 的有 {full["scored"]}/{full["n"]} 个，'
-            f'其中 {full["changed"]} 个选档改变。超长的 {full["over"]} 个未截断打分。' if full["n"] else
+            f'其中 {full["changed"]} 个选档改变。其余 {full["over"]} 个超长，未打分。' if full["n"] else
             f'{d["direct_stats"]["over"]} 个窗口超过正式服务的请求大小限制。原生输入的判别仍在进行。')
     hook=first["complexity"]
     if hook["n"]:
         lite=(f'原生钩子有 {hook["same_as_opening"]}/{hook["calls"]} 次看到与开局相同的分类文本。'
+              f'开局选出 {distribution(hook["levels"])}。'
               f'能逐步匹配的 {hook["matched"]} 次中，{hook["matched_changes"]} 次选档改变。')
     else:
         lite=original("complexity")

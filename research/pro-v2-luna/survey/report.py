@@ -328,7 +328,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
            "### Switchyard 每个工具批次只处理一次",
            stage_session_note(details)+" [逐步对照](stage_session.csv) · [源码接入](stage_native/README.md)",
            "## 官方源码接到单模型上，什么会影响选档",
-           "[五个项目的源码与覆盖范围](SOURCES.md) · [Open-Jev 服务接口](SYSTEMONE.md) · [逐请求协议核对](systemone.csv)",
+           "[五个项目的源码与覆盖范围](SOURCES.md) · [Open-Jev 服务接口](SYSTEMONE.md) · [摘要输入协议核对](systemone.csv) · [原生输入协议核对](native_http.csv)",
            alignment.service_note(details),
            "下面把输入、阈值、候选范围分开核对。沿用正式轨迹，改变某个条件后只比较当次选档。回放结果不能换算成新的通过率或整题节省。",
            note_table(["项目","策略","核对点","结果","数据"],[
@@ -374,7 +374,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
             f'${v["nano"]["median"]/1e9:.6f}',f'{v["all_after_first_low"]:,}/1,000',f'{v["medium_meets"]:,}/1,000']
            for k,v in details["price_levels"].items()]),
         "另有一次发送前的输入校验中止。第 40 题迁移到不同内核后，按实际首轮消息重新运行原版 Vela，原始尝试没有到达主模型。全题 11 组独立运行。见[补充信号](vela39.json)和[处置记录](INCIDENT.md)。",
-        "## 两道中断任务的影响",
+        "## 四道中断任务对比较结果的影响",
         "第 18 题的清单组第 30 次主请求返回 HTTP 500。保留这次中断及全部已知费用。工作区根据原写入命令恢复并核对 9 项证据，未重新请求模型。没有原始完整补丁可逐字节对照，保留原样本。",
         "4 号机出现内存等待并长时间失联。两次判分在产生结果前超时，恢复后沿用原补丁判分。另有两组生成超时，保留原轨迹，其中直接分类组从完整工具输出恢复补丁并在两个干净容器中逐字节核对。恢复未重新请求模型。见[处置和证据](INCIDENT.md)。",
         "第 28 题迁移时过早写入停止标记，导致任务分流和复杂度分类各有一次本地连接失败，两个请求均未到达网关。按原 ID、消息、工具记录和先前用量接续，两次各有一条实际回执。任务分流复建了两批文件写入，无法核对超时前的完整工作区快照。两组延续原计时上限。见[接续证据](continuation27.json)与[后续批次的停止保护测试](DRAIN.md)。",
@@ -408,6 +408,9 @@ def markdown(dest,details,groups,vs,info,top,seq):
 
 def build(final=False):
     dest,details,summary,pairs,comparisons,seq=publish(final)
+    if final:
+        from . import verify_export
+        verify_export.verify(dest)
     groups={r["arm"]:r for r in summary}
     vs={(r["arm"],r["baseline"]):r for r in comparisons}
     observed={a:outcome(a,groups[a],details["behavior"][a],vs,seq)
@@ -485,7 +488,7 @@ def build(final=False):
             first,tools=comparison["opening"],comparison["tools"]
             info["classifier"]["observed"]+=(
                 f' 另以同一 Open-Jev 重新判别原生结构化输入。{full["scored"]}/{full["n"]} 个原生窗口能完整放进 4096 Token，'
-                f'其中 {full["over_http"]} 个超出在线传输限制。其余 {full["over"]} 个窗口超过判别器长度上限，未额外截断打分。'
+                f'其中 {full["over_http"]} 个超过旧接口的传输限制。其余 {full["over"]} 个窗口超出模型长度上限，未打分。'
                 f'开局 {first["changed"]}/{first["scored"]} 次、工具返回后 {tools["changed"]}/{tools["scored"]} 次选档不同。'
                 f'相对摘要，原生输入升档 {full["higher"]} 次，降档 {full["lower"]} 次。'
                 '只比较同一前缀的选择，未重新执行解题或判分。')
@@ -506,7 +509,8 @@ def build(final=False):
             info[a]["observed"]+=(f' 另在本机复核 {n} 个请求前缀。在模拟中，真实模型名走 Responses，逻辑档位名走 Chat Completions。核对消息、工具与推理设置，未调用外部模型。')
     for a,m in details["native_inputs"].items():
         if not m["n"]:continue
-        scope=f'原生输入有 {m["scored"]}/{m["n"]} 个开局可重新判别，{m["changed"]} 次选档与实验摘要不同。'
+        scope=(f'原生输入有 {m["scored"]}/{m["n"]} 个开局可重新判别，{m["changed"]} 次选档与实验摘要不同。'
+               f'开局选出 {alignment.distribution(m["levels"])}。')
         if a=="complexity":
             text=(f' 另把原始消息列表交给 LiteLLM 原生预路由钩子。{m["calls"]} 次调用中，'
                   f'{m["same_as_opening"]} 次送进分类器的内容与本题开局完全相同。'+scope+

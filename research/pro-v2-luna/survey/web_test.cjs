@@ -52,11 +52,14 @@ async function run(){
     assert((await page.locator("#alignment-rows").innerText()).includes("默认回退造成 613 次差异"));
     if(final){
      assert((await page.locator("#service-note").innerText()).includes("2,931 次回放"));
+     assert((await page.locator("#service-note").innerText()).includes("284 次原生输入，103 次选档"));
+     assert((await page.locator("#alignment").innerText()).includes("开局选出 50 次 High"));
      assert(!(await page.locator("#alignment").innerText()).includes("仍在进行"));
      assert((await page.locator("#alignment").innerText()).includes("134/636"));
      assert((await page.locator("#alignment").innerText()).includes("从 767 次降为 50 次"));
      assert((await page.locator("#alignment").innerText()).includes("最终采纳 14 份"));
      assert.equal(await page.locator('#alignment a[href="lite_sessions.csv"]').count(),1);
+     assert.equal(await page.locator('#alignment a[href="native_http.csv"]').count(),1);
     }
     await page.locator("#alignment").evaluate(el=>el.scrollIntoView({block:"start"}));
     await checkWidth();

@@ -27,7 +27,11 @@ let shown=methods.filter(a=>groups[a]);
 $("base").innerHTML=opts(["medium","session","low","high"].map(a=>[a,names[a]]));
 $("method").innerHTML=opts(shown.map(a=>[a,info[a].project+" / "+names[a]]));
 $("task").innerHTML=opts(cases.map((id,i)=>[i,nr(i)+"  "+tiny(id)]));
-$("title").textContent=result.title;
+for(const phrase of result.title.split(/(?<=，)/)){
+ const part=document.createElement("span");
+ part.textContent=phrase;
+ $("title").append(part);
+}
 $("conclusion").textContent=result.text;
 $("economy").textContent=result.economy;
 $("utility").hidden=!utility_rows.length;
