@@ -214,7 +214,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
                  f'{r["gap_min"]} 至 {r["gap_max"]}'] for r in details["cache"]["directions"]]),
            "本次输入包括新增工具输出，直接比较读占比会混入新增文本长度的影响。[按方法和方向检查](cache_turns.csv) · [逐请求核对](steps.csv)",
            "## 复用原版程序能缩短多少本地等待",
-           "同一执行机用原来的调用方式与常驻子进程各回放一遍。每次都重新构造可见状态并核对正式决策。单位为毫秒。整题保持和格式重试不计时。两种模式都保留已有的特征缓存，调用程序的次数可能少于决策数。更快次数仅比较这一次配对回放。",
+           "同一执行机用原来的调用方式与常驻子进程各回放一遍。每次都重新构造可见状态并核对正式决策。单位为毫秒。整题保持和格式重试不计时。两种模式都按题和实验组清空特征缓存，保留题内复用，调用程序的次数可能少于决策数。更快次数仅比较这一次配对回放。",
            note_table(["方法","次数","调用常驻程序","原 P50","复用 P50","原 P95","复用 P95","复用更快"],
                [[NAMES[r["arm"]],r["n"],r["invoked"],*[f'{r[k]:.3f}' for k in
                  ("fresh_p50_ms","reused_p50_ms","fresh_p95_ms","reused_p95_ms")],r["faster"]] for r in details["streams"]]),
@@ -403,7 +403,7 @@ def build(final=False):
         raw=details["awf_defaults"][k]
         if raw["n"]:
             info["table"]["observed"]+=(
-                f' {label}下，保留 PR 正文，去掉外部难度让原表自行推断，{raw["difficulty"]}/{raw["n"]} 题选档改变。'
+                f' {label}下，保留 PR 正文，停用 Vela 后原版把难度记为 unknown，{raw["difficulty"]}/{raw["n"]} 题选档改变。'
                 f'同样不传难度，换成含模板的首条用户消息，{raw["text_labels"]} 题标签改变，'
                 f'{raw["text"]} 题档位改变。')
     for arm,cases in details["same_state"].items():

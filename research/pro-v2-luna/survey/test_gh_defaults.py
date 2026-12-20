@@ -47,3 +47,8 @@ class OfficialEntryPointTests(unittest.TestCase):
         self.assertEqual(source[1]["aliased_nano"],9_000_200)
         with self.assertRaisesRegex(ValueError,"order"):defaults.replay(seq[::-1],fixed)
         with self.assertRaisesRegex(ValueError,"order"):defaults.replay(seq+[dict(sequence=4,index=0)],fixed)
+        for invalid in (Counter(nano=1000),Counter(nano=1000,solved=0,unknown=1),
+                        Counter(nano=1000,solved=1,unpriced=1)):
+            fixed["medium"][1]=invalid
+            with self.assertRaisesRegex(ValueError,"incomplete historical cell"):
+                defaults.replay(seq[:1],fixed)

@@ -107,7 +107,8 @@ def replay(seq,fixed):
                 e=response["effort"]
                 check(e in gh.LEVELS and response["role"] in ("serve","test"),"unexpected history response")
                 cell=fixed[e][idx]
-                check(cell["solved"] in (0,1) and cell["nano"]>0 and not cell["unpriced"],"incomplete historical cell")
+                check("solved" in cell and cell["solved"] in (0,1) and cell["nano"]>0 and
+                      not cell.get("unknown",0) and not cell.get("unpriced",0),"incomplete historical cell")
                 history.append(dict(effort=e,solved=int(cell["solved"]),usd=cell["nano"]/1e9))
                 row.update({name:e,name+"_role":response["role"],name+"_reason":response["reason"],
                             name+"_solved":cell["solved"],name+"_nano":cell["nano"]})
