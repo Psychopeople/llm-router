@@ -1,0 +1,23 @@
+{
+  "base": {
+    "bytes": 4571198095,
+    "files": 10,
+    "sha256": "3c2f49b5a50cbb758cd188f02728a721f00caaff5f1d417bb8c19ba5af25c24e",
+    "weights": 1
+  },
+  "limit": 4096,
+  "model": "Qwen/Qwen3.5-2B",
+  "packages": {
+    "safetensors": "0.8.0",
+    "tokenizers": "0.22.2",
+    "torch": "2.9.0+cpu",
+    "transformers": "5.10.2"
+  },
+  "quantized": {
+    "bytes": 1372738207,
+    "files": 151,
+    "sha256": "80142e3c01b6f5a7ddb1b039412e5609adcc83e0ec5ad1fcd3f6c3e90e42c206",
+    "weights": 150
+  },
+  "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc"
+}

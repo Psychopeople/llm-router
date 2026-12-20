@@ -206,7 +206,8 @@ def collect(nodes,score=False,probe=False):
     if score:
         dc.check_work(work,ids,ledger,turns=True)
     rows=dc.request(3,"turn-infer" if score else "turn-measure",
-                    dict(pins=audit.PINS["jev"],judge_sha=audit.PINS["files"]["judge.py"],items=work))
+                    dict(pins=audit.PINS["jev"],judge_sha=audit.PINS["files"]["judge.py"],items=work,
+                         assets=json.loads((audit.HERE/"jev_assets.json").read_bytes()) if score else None))
     require(len(rows)==len(work)==len({k for keys in ids.values() for k in keys}),"opening coverage")
     if score or probe:
         for n,keys in ids.items():

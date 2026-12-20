@@ -70,17 +70,69 @@ def lengths(tokenizer, records, prompts, arm="classifier"):
     return sizes
 
 
-def infer_cached(cache, infer, key, text, questions, tag, arm="classifier"):
-    """A disconnect can resume only a hash-matched, independent offline forward."""
-    path = cache / (key + "-" + tag + ".json")
-    if not path.exists():
-        response = infer(arm, text, questions)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(response, allow_nan=False))
+def local_assets(root,cfg):
+    """Read the actual local backbone, tokenizer, quantized matrices and dependency versions."""
+    from importlib.metadata import version
+    hf=root/"data/hf/hub"/("models--"+cfg["model_id"].replace("/","--"))/"snapshots"/cfg["revision"]
+    quantized=root/"qbench/cache/int8"
+    results={}
+    for kind,folder in (("base",hf),("quantized",quantized)):
+        names=sorted(f for f in folder.rglob("*") if f.is_file() and f.name not in ("README.md","LICENSE"))
+        weights=[f for f in names if f.suffix==".safetensors"]
+        require(weights and (kind!="quantized" or len(weights)==150),kind+" model weights")
+        manifest=[]
+        for p in names:
+            h=sha256()
+            with p.open("rb") as source:
+                while block:=source.read(2**20):
+                    h.update(block)
+            manifest.append([p.relative_to(folder).as_posix(),p.stat().st_size,h.hexdigest()])
+        results[kind]=dict(files=len(names),weights=len(weights),bytes=sum(row[1] for row in manifest),
+                           sha256=hash_json(manifest))
+    results.update(model=cfg["model_id"],revision=cfg["revision"],limit=cfg["max_length"],
+                   packages={name:version(name) for name in ("torch","transformers","tokenizers","safetensors")})
+    return results
+
+
+def asset_manifest():
+    import judge
+    cfg=json.loads((judge.ROOT/"data/jev/package/checkpoint/model.json").read_bytes())
+    return local_assets(judge.ROOT,cfg)
+
+
+def acquire_lock(file,wait=90):
+    import fcntl,time
+    deadline=time.monotonic()+wait
+    while True:
+        try:
+            fcntl.flock(file,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            return
+        except BlockingIOError as error:
+            if time.monotonic()>=deadline:
+                raise RuntimeError("previous offline scorer still active, leave it running") from error
+            time.sleep(1)
+
+
+def infer_cached(cache, infer, key, text, questions, tag, arm, stamp):
+    """Reuse exact native forwards only. Every load must pass freshly evaluated controls."""
+    require(len(key)==32 and set(key)<=set("0123456789abcdef") and tag in ("native","summary")
+            and stamp and len(stamp)==64,"forward identity")
+    path=cache/(key+"-"+tag+".json")
+    expected=dict(id=key,arm=arm,experiment=stamp,state_hash=hash_json(text),question_hash=hash_json(questions))
+    cached=tag=="native" and path.exists()
+    if cached:
+        record=json.loads(path.read_bytes())
+        require(record.get("binding")==expected and record.get("digest")==hash_json(record["response"]),
+                "cached response identity")
+        response=record["response"]
+    else:
+        response=infer(arm,text,questions)
+    require(all(response[k]==expected[k] for k in ("state_hash","question_hash")),"forward identity")
+    if tag=="native" and not cached:
+        tmp=path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(dict(binding=expected,digest=hash_json(response),response=response),
+                                  allow_nan=False))
         tmp.replace(path)
-    response = json.loads(path.read_bytes())
-    require(response["state_hash"] == hash_json(text) and response["question_hash"] == hash_json(questions),
-            "cached response identity")
     return response
 
 
@@ -104,9 +156,12 @@ def judge_side(payload, execute, user_inputs=False):
         # Never start a second full model while formal decisions are being made.
         pid = Path("judge.pid").read_text().strip()
         require(not Path("/proc", pid).exists(), "online judge is still running")
-        import fcntl
         replay_lock=(home/"offline-model.lock").open("a")
-        fcntl.flock(replay_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        acquire_lock(replay_lock)
+        require(not Path("/proc",Path("judge.pid").read_text().strip()).exists(),"online judge restarted")
+        assets=local_assets(root,cfg)
+        require(assets==payload["assets"],"changed model, tokenizer or library version")
+        stamp=sha256(json.dumps([assets,pins,payload["judge_sha"],"native-v2"],sort_keys=True).encode()).hexdigest()
         cache.mkdir(exist_ok=True)
         with TemporaryDirectory() as tmp:
             judge.HERE = Path(tmp)
@@ -119,7 +174,7 @@ def judge_side(payload, execute, user_inputs=False):
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
     out = {}
-    for item in payload["items"]:
+    for item in sorted(payload["items"], key=lambda r:r["control"] is None):
         row, state, questions = item["row"], item["state"], item["questions"]
         key = row["request_id"]
         require(len(key) == 32 and all(ch in "0123456789abcdef" for ch in key) and key not in out, "request ID")
@@ -134,18 +189,20 @@ def judge_side(payload, execute, user_inputs=False):
         if execute:
             if item["control"] is not None:
                 require(hash_json(item["control"]) == row["summary_hash"], "summary changed")
-                probe = infer_cached(cache, infer, key, item["control"], questions, "summary", arm)
+                probe = infer_cached(cache, infer, key, item["control"], questions, "summary", arm,stamp)
                 require(all(probe[k] == old[k] for k in ("logits", "scores", "answers", "processed", "logical")),
                         "summary did not reproduce")
                 result["control"] = True
             if max(sizes) <= LIMIT:
-                result["native"] = infer_cached(cache, infer, key, state, questions, "native", arm)
+                result["native"] = infer_cached(cache, infer, key, state, questions, "native", arm,stamp)
                 require(result["native"]["logical"] == sum(sizes), "candidate token mismatch")
         out[key] = result
     return out
 
 
 def dispatch(phase, payload):
+    if phase=="assets":
+        return asset_manifest()
     if phase in ("measure", "infer", "turn-measure", "turn-infer"):
         return judge_side(payload, phase in ("infer","turn-infer"), phase.startswith("turn-"))
     if phase in ("turn-extract","turn-return"):
@@ -162,7 +219,8 @@ def request(node, phase, data):
     encoded = base64.b64encode(gzip.compress(Path(__file__).read_bytes())).decode()
     program = f'import base64,gzip;exec(compile(gzip.decompress(base64.b64decode("{encoded}")),"<direct_contrast>","exec"))'
     py = "/root/workspace/open-jev-bf16/env/bin/python" if node == 3 else PY[node]
-    raw = remote(node, f"cd {RUN};nice -n 16 {py} -B -c '{program}' {phase}",
+    seconds = 21600 if phase in ("infer","turn-infer") else 900
+    raw = remote(node, f"cd {RUN};nice -n 16 timeout --kill-after=30s {seconds}s {py} -B -c '{program}' {phase}",
                  gzip.compress(json.dumps(data, separators=(",", ":"), allow_nan=False).encode()))
     return json.loads(gzip.decompress(raw))
 
@@ -236,7 +294,8 @@ def run(execute, nodes):
     if execute:
         check_work(items,by_node,ledger)
     response = request(3, "infer" if execute else "measure",
-        dict(pins=audit.PINS["jev"], judge_sha=audit.PINS["files"]["judge.py"], items=items))
+        dict(pins=audit.PINS["jev"], judge_sha=audit.PINS["files"]["judge.py"],items=items,
+             assets=json.loads((audit.HERE/"jev_assets.json").read_bytes()) if execute else None))
     require(len(response) == len(items), "missing judge results")
     if execute:
         for n, keys in by_node.items():

@@ -64,12 +64,23 @@ class ContrastTest(unittest.TestCase):
             return dict(state_hash=dc.hash_json(value), question_hash=dc.hash_json(q))
         with TemporaryDirectory() as d:
             opts = (Path(d), predict, "e"*32, ["visible"], dict(route=1))
-            dc.infer_cached(*opts, "native")
-            dc.infer_cached(*opts, "native")
-            dc.infer_cached(*opts, "summary")
-            self.assertEqual(len(calls), 2)
-            with self.assertRaises(ValueError):
-                dc.infer_cached(*opts[:3], ["changed"], dict(route=1), "native")
+            import json
+            stamp="a"*64
+            for tag in ("native","native","summary","summary"):
+                dc.infer_cached(*opts,tag,"classifier",stamp)
+            self.assertEqual(len(calls),3)
+            self.assertEqual(len(list(Path(d).glob("*.json"))),1)
+            for raw,arm,model in ((["changed"],"classifier",stamp),(["visible"],"dual",stamp),
+                                  (["visible"],"classifier","b"*64)):
+                with self.assertRaisesRegex(ValueError,"cached response"):
+                    dc.infer_cached(*opts[:3],raw,dict(route=1),"native",arm,model)
+            path,=Path(d).glob("*.json")
+            record=json.loads(path.read_bytes())
+            record["response"]["logits"]=[1000]
+            path.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError,"cached response"):
+                dc.infer_cached(*opts,"native","classifier",stamp)
+            self.assertEqual(len(calls),3)
 
     def test_rust_return_channel_receives_only_eligible_choices(self):
         row = dict(request_id="x", kind="tools")
@@ -124,3 +135,22 @@ class ContrastTest(unittest.TestCase):
                 di.positions(row,messages,[0,1],[choices[0],dict(choices[1],**wrong)])
         messages[1]["extra"]["calibration_id"]="c"
         with self.assertRaisesRegex(ValueError,"identity"):di.positions(row,messages,[0,1],choices)
+
+    def test_assets_change_when_weight_or_tokenizer_changes(self):
+        from unittest.mock import patch
+        with TemporaryDirectory() as d,patch("importlib.metadata.version",return_value="test"):
+            root=Path(d)
+            hf=root/"data/hf/hub/models--org--model/snapshots/test"
+            matrices=root/"qbench/cache/int8"
+            hf.mkdir(parents=True)
+            matrices.mkdir(parents=True)
+            cfg=dict(model_id="org/model",revision="test",max_length=4096)
+            (hf/"base.safetensors").write_bytes(b"weights")
+            (hf/"tokenizer.json").write_bytes(b"template")
+            with self.assertRaisesRegex(ValueError,"weights"):dc.local_assets(root,cfg)
+            for n in range(150):(matrices/f"{n}.safetensors").write_bytes(bytes([n]))
+            stamp=dc.local_assets(root,cfg)
+            (hf/"tokenizer.json").write_bytes(b"Template")
+            self.assertNotEqual(dc.local_assets(root,cfg)["base"],stamp["base"])
+            (matrices/"0.safetensors").write_bytes(b"X")
+            self.assertNotEqual(dc.local_assets(root,cfg)["quantized"],stamp["quantized"])
