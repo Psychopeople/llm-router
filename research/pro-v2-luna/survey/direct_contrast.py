@@ -136,6 +136,27 @@ def infer_cached(cache, infer, key, text, questions, tag, arm, stamp):
     return response
 
 
+WARMUP_SHA = "ed65cd069666f7ffd54f1284c4852fb689f4c9cab89f731bc226bfafccf6ce13"
+
+
+def warmup(infer):
+    """Reproduce the online service startup, including the pre-flight forward."""
+    warm={"probe":{"type":"choice","instructions":"Which option fits?",
+                   "criteria":{"test":"a check","edit":"an edit"}}}
+    result=infer("classifier","Run the focused tests.",warm)
+    stable={k:v for k,v in result.items() if k!="compute_ms"}
+    stamp=sha256(json.dumps(stable,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+    require(stamp==WARMUP_SHA,"frozen judge startup result differs "+stamp)
+
+
+def same_control(key,probe,old):
+    fields=("logits","scores","answers","processed","logical","state_hash","question_hash")
+    diff=[k for k in fields if probe[k]!=old[k]]
+    if diff:
+        require(False,"summary did not reproduce "+key+" "+",".join(diff)+" "+
+                json.dumps([old["logits"],probe["logits"]],separators=(",",":")))
+
+
 def judge_side(payload, execute, user_inputs=False):
     import judge
     pins = payload["pins"]
@@ -161,12 +182,13 @@ def judge_side(payload, execute, user_inputs=False):
         require(not Path("/proc",Path("judge.pid").read_text().strip()).exists(),"online judge restarted")
         assets=local_assets(root,cfg)
         require(assets==payload["assets"],"changed model, tokenizer or library version")
-        stamp=sha256(json.dumps([assets,pins,payload["judge_sha"],"native-v2"],sort_keys=True).encode()).hexdigest()
+        stamp=sha256(json.dumps([assets,pins,payload["judge_sha"],WARMUP_SHA,"native-v3"],sort_keys=True).encode()).hexdigest()
         cache.mkdir(exist_ok=True)
         with TemporaryDirectory() as tmp:
             judge.HERE = Path(tmp)
             infer = judge.load()
             require(json.loads((judge.HERE / "judge-pins.json").read_bytes()) == pins, "fresh model changed")
+            warmup(infer)
     from jev.api import compile_request, candidate_prompts
     from transformers import AutoTokenizer
     tokenizer = AutoTokenizer.from_pretrained(cfg["model_id"], revision=cfg["revision"], local_files_only=True)
@@ -190,8 +212,7 @@ def judge_side(payload, execute, user_inputs=False):
             if item["control"] is not None:
                 require(hash_json(item["control"]) == row["summary_hash"], "summary changed")
                 probe = infer_cached(cache, infer, key, item["control"], questions, "summary", arm,stamp)
-                require(all(probe[k] == old[k] for k in ("logits", "scores", "answers", "processed", "logical")),
-                        "summary did not reproduce")
+                same_control(key,probe,old)
                 result["control"] = True
             if max(sizes) <= LIMIT:
                 result["native"] = infer_cached(cache, infer, key, state, questions, "native", arm,stamp)
@@ -220,7 +241,8 @@ def request(node, phase, data):
     program = f'import base64,gzip;exec(compile(gzip.decompress(base64.b64decode("{encoded}")),"<direct_contrast>","exec"))'
     py = "/root/workspace/open-jev-bf16/env/bin/python" if node == 3 else PY[node]
     seconds = 21600 if phase in ("infer","turn-infer") else 900
-    raw = remote(node, f"cd {RUN};nice -n 16 timeout --kill-after=30s {seconds}s {py} -B -c '{program}' {phase}",
+    prologue="env MALLOC_ARENA_MAX=2 " if phase in ("infer","turn-infer") else ""
+    raw = remote(node, f"cd {RUN};nice -n 16 timeout --kill-after=30s {seconds}s {prologue}{py} -B -c '{program}' {phase}",
                  gzip.compress(json.dumps(data, separators=(",", ":"), allow_nan=False).encode()))
     return json.loads(gzip.decompress(raw))
 

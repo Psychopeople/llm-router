@@ -10,6 +10,26 @@ from . import audit
 
 
 class ContrastTest(unittest.TestCase):
+    def test_warmup_checks_initial_logits_and_ignores_duration_only(self):
+        import json
+        from hashlib import sha256
+        from unittest.mock import patch
+        old=dict(logits={"probe":[.02,.04]},scores={},answers={},processed=9,logical=12,
+                 state_hash="state",question_hash="question")
+        stamp=sha256(json.dumps(old,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+        def startup(arm,prompt,questions):
+            self.assertEqual((arm,prompt),("classifier","Run the focused tests."))
+            self.assertEqual(list(questions["probe"]["criteria"]),["test","edit"])
+            return dict(old,compute_ms=99)
+        with patch.object(dc,"WARMUP_SHA",stamp):
+            dc.warmup(startup)
+            with self.assertRaisesRegex(ValueError,"startup"):
+                dc.warmup(lambda *args:dict(old,logical=13))
+        dc.same_control("abc",dict(old,compute_ms=20),dict(old,compute_ms=10))
+        for name in old:
+            with self.assertRaisesRegex(ValueError,"abc "+name):
+                dc.same_control("abc",dict(old,**{name:None}),old)
+
     def inputs(self):
         proofs, inputs, events = {}, [], []
         queues = {i: [i] for i in audit.WORKERS}
