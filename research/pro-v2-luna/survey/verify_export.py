@@ -202,6 +202,104 @@ def evidence(folder, groups, pairs):
                       other["summary_hash"]==r["judge_input"], f"{name} {key} native input")
 
 
+def matches(pairs, arm, indices, record, targets, context):
+    check(list(map(int,record["indices"].split("|")))==indices and int(record["n"])==len(indices),
+          context+" different task set")
+    check(all(pairs[arm,i]["unpriced"]=="0" for i in indices),context+" unknown amount")
+    for k in ("nano","solved","prompt","hit","output","reasoning","calls"):
+        check(sum(int(pairs[arm,i][k]) for i in indices)==int(record[k]),context+" "+k)
+    check(money(record["nano"])==record["usd"],context+" USD")
+    for b in ("session","medium"):
+        if b not in targets:
+            check(all(record[b+"_"+k]=="" for k in ("wins","losses","saved_pct")),context+" extra control")
+            continue
+        votes=Counter(int(pairs[arm,i]["solved"])-int(pairs[b,i]["solved"]) for i in indices)
+        baseline=sum(int(pairs[b,i]["nano"]) for i in indices)
+        check(int(record[b+"_wins"])==votes[1] and int(record[b+"_losses"])==votes[-1]
+              and abs(float(record[b+"_saved_pct"])-100*(1-int(record["nano"])/baseline))<=0.000051,
+              context+" "+b+" contrast")
+
+
+def compare_headers(folder,groups,pairs,details):
+    headers=unique(rows(folder,"openings"),episode,"openings")
+    replays=unique(rows(folder,"replay"),episode,"replay")
+    check(headers.keys()==pairs.keys() and replays.keys()==groups.keys(),"opening coverage")
+    for key in ("session","first_id","trace_sha256"):
+        check(len({x[key] for x in headers.values()})==len(headers),"openings shared "+key)
+    for key in ("system_sha256","settings_sha256"):
+        check(len({x[key] for x in headers.values()})==1,"openings inconsistent "+key)
+    pins=json.loads((folder.parent/"pins.json").read_bytes())
+    cases=json.loads((folder.parent/"cases.json").read_bytes())
+    scopes={"medium":("medium",),"session":("session",),"primary":("medium","session"),"all":HISTORY}
+    off={scope:[] for scope in scopes}
+    for i,case in enumerate(cases):
+        template=headers[NEW[0],i]
+        fingerprint=pins[case["image"].split(":")[1]].removeprefix("sha256:")
+        for a in HISTORY+NEW:
+            x=headers[a,i]
+            ctx=f"opening {a}[{i}]"
+            check(x["normalized_sha256"]==template["normalized_sha256"] and x["image_sha256"]==fingerprint,
+                  ctx+" image or task content")
+            same=x["opening_sha256"]==template["opening_sha256"]
+            check(same==(x["kernel"]==template["kernel"]),ctx+" version attribution")
+            if a in NEW:
+                first=groups[a,i][0]
+                rec=replays[a,i]
+                check(same and x["opening_sha256"]==first["opening_sha256"] and x["first_id"]==first["request_id"]
+                      and x["session"]==first["session"]==rec["session"] and x["node"]==rec["node"]==pairs[a,i]["node"]
+                      and rec["trace_sha256"]==x["trace_sha256"],ctx+" ledger")
+        for scope,base in scopes.items():
+            if any(headers[b,i]["opening_sha256"]!=template["opening_sha256"] for b in base):
+                off[scope].append(i)
+    matched=unique(rows(folder,"matched"),lambda r:(r["scope"],r["arm"]),"matched")
+    exported=unique(details["matched"],lambda r:(r["scope"],r["arm"]),"matched JSON")
+    check(matched.keys()==exported.keys()=={(s,a) for s,b in scopes.items() for a in b+NEW},"matched scopes")
+    for (s,a),v in matched.items():
+        ids=sorted(set(range(50))-{17,18,27,32}-set(off[s]))
+        check(details["openings"][s]==dict(n=len(ids),indices=ids,different=off[s]),s+" report scope")
+        check({k:"" if t is None else str(t) for k,t in exported[s,a].items()}==v,s+" "+a+" report rows")
+        matches(pairs,a,ids,v,scopes[s],s+" "+a)
+
+
+def omissions(folder,pairs,details):
+    table=unique(rows(folder,"sensitivity"),lambda r:r["arm"],"sensitivity")
+    published=unique(details["sensitivity"],lambda r:r["arm"],"sensitivity JSON")
+    check(table.keys()==published.keys()==set(NEW+HISTORY),"sensitivity coverage")
+    masks={"":{18},"exclude_both_":{17,18},"priced_":{17,18,32},
+           "clean_":{17,18,27,32},"common_":{17,18,27,32,39}}
+    for a,v in table.items():
+        check({k:str(t) for k,t in published[a].items()}==v,a+" reported sensitivity")
+        for prefix,skip in masks.items():
+            ids=sorted(set(range(50))-skip)
+            ctx=a+" "+prefix
+            check(int(v[prefix+"n"])==len(ids),ctx+" count")
+            if len(skip)>2:
+                check(v[prefix+"exclude"]=="|".join(map(str,sorted(skip))) and int(v[prefix+"unpriced"])==0 and
+                      not any(int(pairs[a,i]["unpriced"]) for i in ids),ctx+" exclusions")
+            for k in ("solved","nano","prompt","hit","output","reasoning","calls"):
+                if prefix+k in v:
+                    check(int(v[prefix+k])==sum(int(pairs[a,i][k]) for i in ids),ctx+" "+k)
+            check(money(v[prefix+"nano"])==v[prefix+"usd"],ctx+" amount")
+            for base in ("medium","session"):
+                expected=100*(1-int(v[prefix+"nano"])/sum(int(pairs[base,i]["nano"]) for i in ids))
+                check(abs(expected-float(v[base+"_"+prefix+"saved_pct"]))<=0.000051,ctx+" "+base)
+
+
+def continued(folder,groups,pairs):
+    proof=json.loads((folder/"continuation27.json").read_bytes())
+    check({k for k,x in pairs.items() if x["continued_at"]}=={("task",27),("complexity",27)},"continuation coverage")
+    for a,step in (("task",15),("complexity",1)):
+        doc=proof["arms"][a]
+        p=pairs[a,27]
+        rec=groups[a,27][step-1]
+        check(doc["arm"]==a and doc["step"]==int(rec["step"])==step and rec["attempt"]=="1" and
+              doc["session"]==p["session"] and doc["key"]==p["continued_at"]==rec["request_id"] and
+              rec["input_sha256"]==doc["request_input"] and rec["http_status"]=="200" and
+              doc["requests"]==int(p["main_calls"]) and doc["nano"]==int(p["main_nano"]) and
+              doc["elapsed_s"]==float(p["agent_s"]) and doc["final_files"]["model.patch"]==p["patch"] and
+              round(doc["cost"]*1e9)==sum(int(x["nano"]) for x in groups[a,27][:step-1]),a+" continuation proof")
+
+
 def verify(folder=ROOT):
     cases = (folder.parent/"cases.json").read_bytes().replace(b"\r\n",b"\n")
     check(sha256(cases).hexdigest()==TASK_DIGEST,"different case list")
@@ -242,6 +340,9 @@ def verify(folder=ROOT):
     details = json.loads((folder/"details.json").read_bytes())
     check(details["final"] and details["task_count"]==550 and details["total_nano"]==total["nano"] and
           details["unpriced"]==total["unpriced"],"report totals")
+    compare_headers(folder,groups,pairs,details)
+    omissions(folder,pairs,details)
+    continued(folder,groups,pairs)
     print(f"17 x 50 tasks, {len(groups)} new episodes, {len(seen)} API requests, "
           f"{total['judge_calls']} local decisions, known USD {money(total['nano'])}, {total['unpriced']} unpriced")
 

@@ -58,3 +58,43 @@ class PublicTest(unittest.TestCase):
         self.assertEqual(public.money(1),"0.000000001")
         with self.assertRaisesRegex(ValueError,"duplicate"):
             public.unique([pair,pair],public.episode,"pairs")
+
+    def test_matches_fail_closed_on_different_subset_cost_or_vote(self):
+        def row(nano,solved):
+            return dict(nano=str(nano),solved=str(solved),unpriced="0",prompt="1",hit="0",output="1",
+                        reasoning="0",calls="1")
+        pairs={("stage",0):row(10,0),("stage",2):row(20,1),
+               ("medium",0):row(30,1),("medium",2):row(30,0)}
+        result=dict(row(30,1),n="2",indices="0|2",usd=public.money(30),prompt="2",output="2",calls="2",
+                    medium_wins="1",medium_losses="1",medium_saved_pct="50",
+                    session_wins="",session_losses="",session_saved_pct="")
+        def check(rec):public.matches(pairs,"stage",[0,2],rec,("medium",),"stage")
+        check(result)
+        for v in (dict(n="3"),dict(indices="2|0"),dict(indices="0|0"),dict(medium_wins="0"),
+                  dict(session_wins="0"),dict(medium_saved_pct="51"),dict(nano="31"),dict(usd="0.00")):
+            with self.subTest(change=v),self.assertRaisesRegex(ValueError,"stage"):check(dict(result,**v))
+        pairs["stage",0]["unpriced"]="1"
+        with self.assertRaisesRegex(ValueError,"unknown amount"):check(result)
+
+    def test_sensitivity_csv_and_json_must_match_independent_totals(self):
+        from . import metrics
+        from collections import Counter
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        g={a:{i:Counter(solved=int(i%2==0),nano=1000+i,prompt=4,hit=1,output=2,reasoning=1,calls=1)
+              for i in range(50)} for a in metrics.ORDER}
+        g["saving"][32]["unpriced"]=1
+        p={(a,i):{k:str(v[k]) for k in (*public.BILL,"solved","calls","unpriced")}
+           for a,d in g.items() for i,v in d.items()}
+        with TemporaryDirectory() as scratch:
+            folder=Path(scratch)
+            table=metrics.sensitivity(g)
+            def run():
+                metrics.table(folder/"sensitivity.csv",table)
+                public.omissions(folder,p,dict(sensitivity=table))
+            run()
+            for key in ("nano","priced_solved","common_n","clean_output","medium_clean_saved_pct",
+                        "exclude_both_nano","session_exclude_both_saved_pct"):
+                table[0][key]+=1
+                with self.subTest(column=key),self.assertRaises(ValueError):run()
+                table[0][key]-=1
