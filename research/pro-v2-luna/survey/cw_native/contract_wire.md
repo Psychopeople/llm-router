@@ -18,6 +18,8 @@
 | 本地返回的完整 JSON 通过上游回执校验 | 0/937 | 0/591 | 0/1,528 |
 | Python 交给 Rust 的 JSON 通过上游回执校验 | 0/937 | 0/591 | 0/1,528 |
 
+后续用 [Open-Jev 原版服务](../SYSTEMONE.md)对同一组分数进行隔离回放。新增接口得到的 1,528 份完整回执均通过上述校验，原始记录保持不变。
+
 ## 接口差异
 
 1. [实验中的原版双问请求体](main.rs) 由 [decision_request_body](https://github.com/codewhale-hq/Codewhale/blob/c6db6999fe5a516ddb2d6a38f6fdc50e032985ab/crates/engine/src/model_routing.rs#L1618-L1669) 生成，含 `model`、`state`、`questions`。1,528 个请求均通过 [valid_decision_request](https://github.com/codewhale-hq/Codewhale/blob/c6db6999fe5a516ddb2d6a38f6fdc50e032985ab/crates/engine/src/client/system_one.rs#L413-L450)，重建 JSON 长 1,788 至 2,448 字节，均未超过上游限制。这里的 `Open-Jev-2B` 是实验请求中写明的标签，不能据此填充响应中的模型名。
@@ -42,7 +44,7 @@ python -B -m survey.cw_native.contract_requests --fetch
 
 - [请求核验](contract_requests.py) 按节点、题号、会话、请求 ID、尝试编号和前次用量匹配正式记录，并核验[已有证明](../decision_check.py)中的输入及校准摘要。
 - [只读采集](contract_worker.py) 先验证源码、Rust 二进制、整份 `traj.json` 和 `choices.jsonl` 解析内容的摘要。再按消息中的请求 ID 定位，把当前响应之前的完整前缀传给原来的 `batch` 和 `summary`。逐条比对工具调用 ID、命令摘要、输出摘要、返回码，以及原始判别输入和摘要哈希。13 次格式重试核实沿用上一档，未生成双问请求。
-- 唯一例外为 saving 索引 32 第 3 次求解请求，HTTP 500 后无助手回包。选择记录、判别 ID、尝试记录和最后一条工具结果完整，故用退出消息之前的前缀核验。表内标记 `exit_http500`，主模型的用量和费用保留缺失。
+- 唯一例外为 saving 第 33 题（从 0 起算的索引 32） 第 3 次求解请求，HTTP 500 后无助手回包。选择记录、判别 ID、尝试记录和最后一条工具结果完整，故用退出消息之前的前缀核验。表内标记 `exit_http500`，主模型的用量和费用保留缺失。
 - 每份原始双问均由执行机上的冻结 Rust 和[本机临时编译的 Rust](contract_wire.rs) 独立构造。两端的 JSON 对象逐条匹配。`state_hash` 和 `question_hash` 也与全部 1,528 份判别回复一致。统一问题摘要为 `619cc38ac869a7ef3233cef6c4d8ccdeafc42409dca2494574c5687f44148877`。还按原始 Python 调用顺序重建了 `/decide` 的请求，在发送前截获，未调用模型或本地服务。
 
 [逐请求表](contract_requests.csv) 只含已有请求 ID、哈希、数量及状态。哈希 `native_sha256`、`local_sha256` 对应各自 JSON 对象的排序键紧凑编码，空格和键顺序不参与比较。问题顺序另由原有的 `question_hash` 校验。`native_bytes` 是重建的原版请求 JSON 的 UTF-8 字节数。正文只通过 SSH 传到本机内存。此核验没有捕获原始 HTTP 字节，也不能验证真实传输重试或供应商结算。CSV 按 LF 保存的 SHA-256 为 `e90cb5c9fecade0bd429eb3f424cddf6e48e1dc48cad98ac54294948263f0771`。

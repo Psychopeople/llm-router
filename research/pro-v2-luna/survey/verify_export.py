@@ -287,6 +287,66 @@ def evidence(folder, groups, pairs, details):
                       other["summary_hash"]==r["judge_input"], f"{name} {key} native input")
 
 
+def systemone(folder,groups,details):
+    """Tie the two distinct HTTP contracts to the same archived decisions."""
+    for name,pin in (
+        ("cw_native/contract_requests","e90cb5c9fecade0bd429eb3f424cddf6e48e1dc48cad98ac54294948263f0771"),
+        ("systemone","1e2656b73662d0dc9d26f9e8eec814edfb199d4cc80fc9eb296524fa193fdad1"),
+    ):
+        raw=(folder/(name+".csv")).read_bytes().replace(b"\r\n",b"\n")
+        check(sha256(raw).hexdigest()==pin, name+" changed")
+    traces=unique(rows(folder,"replay"),lambda r:r["session"],"replay")
+    controls=unique(rows(folder,"cw_native/contract_requests"),lambda r:r["request_id"],"CodeWhale contract")
+    fresh=unique(rows(folder,"systemone"),lambda r:r["request_id"],"System One")
+    steps={r["request_id"]:r for (arm,_),events in groups.items() if arm in JEV for r in events}
+    cw=("dual","saving")
+    check(set(controls)=={k for k,v in steps.items() if v["arm"] in cw},"CodeWhale contract coverage")
+    check(set(fresh)=={k for k,v in steps.items() if v["kind"]!="retry"},"System One coverage")
+    totals={a:dict(n=0,different=0,answers=0,max_probability=0,max_confidence=0,logical=0) for a in JEV}
+    for key,r in steps.items():
+        trace=traces[r["session"]]
+        ctx="System One "+r["arm"]+"["+r["index"]+"] "+key
+        check(episode(trace)==episode(r),ctx+" source")
+        if key in controls:
+            c=controls[key]
+            check(c["trace_sha256"]==trace["trace_sha256"] and c["kind"]==r["kind"] and
+                  c["tool_calls"]==r["tools"] and c["input_sha256"]==r["input_sha256"] and
+                  c["summary_sha256"]==r["state_sha256"] and c["state_sha256"]==r["judge_input"] and
+                  c["question_sha256"]==r["judge_question"],ctx+" local input")
+            verdict=tuple(c[v] for v in ("native_request","local_request","answer_pair","judge_response"))
+            check(verdict==( ("",)*4 if r["kind"]=="retry" else
+                  ("valid","incompatible","valid","missing_model_usage")),ctx+" local contract")
+        if r["kind"]=="retry":
+            check(not r["judge_answers"],ctx+" duplicate judgement")
+            continue
+        f=fresh[key]
+        check(all(f[k]==r[k] for k in ("arm","session","step","attempt","index")) and
+              f["node"]==trace["node"] and f["trace_sha256"]==trace["trace_sha256"] and
+              f["state_sha256"]==r["judge_input"] and f["question_sha256"]==r["judge_question"] and
+              f["actual"]==r["effort"] and f["native"] in LEVELS and
+              f["cw_valid"]==("1" if key in controls else "") and
+              f["model"]=="Qwen/Qwen3.5-2B" and f["input_tokens"]==r["logical"] and
+              f["output_tokens"]=="0",ctx+" HTTP contract")
+        a=json.loads(r["judge_answers"])
+        b=json.loads(f["native_answers"])
+        check(a.keys()==b.keys() and all(v["probabilities"].keys()==b[k]["probabilities"].keys()
+                                         for k,v in a.items()),ctx+" options")
+        dp=max(abs(p-b[k]["probabilities"][label]) for k,v in a.items() for label,p in v["probabilities"].items())
+        dc=max(abs(v["confidence"]-b[k]["confidence"]) for k,v in a.items())
+        changed=sum(v["choice"]!=b[k]["choice"] for k,v in a.items())
+        diff=int(f["actual"]!=f["native"])
+        check(changed==int(f["answer_changes"]) and diff==int(f["different"]) and
+              dp==float(f["probability_gap"]) and dc==float(f["confidence_gap"]),ctx+" deltas")
+        item=totals[r["arm"]]
+        item["n"]+=1
+        item["logical"]+=int(r["logical"])
+        item["different"]+=diff
+        item["answers"]+=changed
+        item["max_probability"]=max(item["max_probability"],dp)
+        item["max_confidence"]=max(item["max_confidence"],dc)
+    check(totals==details["systemone"],"System One totals")
+
+
 def matches(pairs, arm, indices, record, targets, context):
     check(list(map(int,record["indices"].split("|")))==indices and int(record["n"])==len(indices),
           context+" different task set")
@@ -691,6 +751,7 @@ def verify(folder=ROOT):
     check(details["final"] and details["task_count"]==550 and details["total_nano"]==total["nano"] and
           details["unpriced"]==total["unpriced"],"report totals")
     evidence(folder,groups,pairs,details)
+    systemone(folder,groups,details)
     verdicts(folder,groups,pairs,summary,details)
     compare_headers(folder,groups,pairs,details)
     omissions(folder,pairs,details)
