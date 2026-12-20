@@ -212,6 +212,8 @@ $("cache-rows").innerHTML=stats.cache.directions.map(r=>row('<th scope="row">'+d
  cell(ln(r.n))+cell(ln(r.positive))+cell(ln(r.previous_prompt))+cell(ln(r.prompt))+cell(ln(r.hit))+
  cell(fx(r.hit_pct,2)+"%")+cell(r.gap_min===r.gap_max?ln(r.gap_min):ln(r.gap_min)+" – "+ln(r.gap_max)))).join("");
 $("match-note").textContent=match_note;
+$("subset-note").textContent=stats.adaptive_subsets;
+$("subset-note").hidden=!stats.adaptive_subsets;
 $("matches").innerHTML=stats.matched.filter(r=>r.scope==="primary").map(r=>{
  const all=stats.matched.find(v=>v.scope==="all"&&v.arm===r.arm);
  return row('<th scope="row">'+names[r.arm]+'</th>'+cell(r.solved+"/"+r.n)+cell(cost(r))+

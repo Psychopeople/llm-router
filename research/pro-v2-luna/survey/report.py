@@ -159,6 +159,37 @@ def sensitivity_note(details,groups):
         notes.append(desc+"，"+"，".join(parts)+"。")
     return "以下达标名单只包含能确认完整费用的组。"+"".join(notes)
 
+def adaptive_subsets(details,pairs):
+    """Explain the small subset where the order-dependent method ties the control."""
+    if not details.get("matched"):return ""
+    by={(v["scope"],v["arm"]):v for v in details["matched"]}
+    outcomes={(r["arm"],r["index"]):r["official_solved"] for r in pairs}
+    def ids(scope):
+        return set(details["openings"][scope]["indices"])
+    def exclusive(group,arm,base):
+        return sorted(i+1 for i in group if outcomes[arm,i] and not outcomes[base,i])
+    def label(values):return "第 "+"、".join(map(str,values))+" 题" if values else "无"
+    strict=ids("all")
+    primary=ids("primary")
+    if not strict<=primary or any(outcomes[a,i] not in (0,1) for i in primary for a in ("adaptive","session")):
+        raise ValueError("unmatched or ungraded subset")
+    a,b=(by["all",k] for k in ("adaptive","session"))
+    c,d=(by["primary",k] for k in ("adaptive","session"))
+    achieved=exclusive(strict,"adaptive","session")
+    missed=exclusive(strict,"session","adaptive")
+    extra=exclusive(primary-strict,"session","adaptive")
+    if a["solved"]!=b["solved"] or not a["session_saved_pct"]>0 or c["solved"]>=d["solved"]:
+        return ""
+    if (a["session_wins"],a["session_losses"])!=(len(achieved),len(missed)):
+        raise ValueError("inconsistent matched wins")
+    return (f'有一个受样本范围影响的结果。开局完全相同的 {len(strict)} 题里，历史自适应和 Session Policy '
+            f'都通过 {b["solved"]} 题，费用分别为 {cash(a)} 和 {cash(b)}，前者少花 {a["session_saved_pct"]:.2f}%。'
+            f'对比两组，历史自适应独解{label(achieved)}，Session Policy 独解{label(missed)}。'
+            f'放宽到两条主要基线一致的 {len(primary)} 题后，两组分别通过 {c["solved"]} 和 {d["solved"]} 题。'
+            f'新增的 {len(primary-strict)} 题中，Session Policy 比历史自适应多解出了{label(extra)}。'
+            '这是事后筛选的子集，历史自适应沿用实际反馈顺序。')
+
+
 def matching_note(details):
     if not details["openings"]:
         return "全部 17 组判分后再进行首轮消息的严格配对。"
@@ -327,7 +358,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
               f'{r["common_solved"]}/45',f'${r["common_nano"]/1e9:.6f}',f'{r["graded_solved"]}/{r["graded_n"]}',
               f'${r["graded_nano"]/1e9:.6f}'] for r in details["sensitivity"]]),
         "[下载单题影响和费用区间](sensitivity.csv)",
-        "## 首轮消息完全一致时的结果",matching_note(details),matched_table(details),
+        "## 首轮消息完全一致时的结果",matching_note(details),details["adaptive_subsets"],matched_table(details),
         "节省率对应两条主要基线都一致的题。另附[逐题开局哈希](openings.csv)及[四种匹配范围和逐组胜负](matched.csv)。",
         "## 复现与限制",
         "从 `research/pro-v2-luna` 运行 `python -I -B survey/verify_export.py`，可用仓库内的公开表复核 Token 计费、请求顺序、原版选档对照与配对结果。仅需 Python 标准库。原始回执与官方判分的审计另见[运行手册](RUNBOOK.md)。",
@@ -493,6 +524,7 @@ def build(final=False):
         text="本地排版核验。各组当前任务不齐，禁止横向比较。",economy="统计表只列已核实部分。",arm="stage",cheapest="stage")
     if complete and not final:
         top["economy"]+=" 真实运行已结束。预览暂缺部分离线复核和下载文件。"
+    details={**details,"adaptive_subsets":adaptive_subsets(details,pairs)}
     if final:markdown(dest,details,groups,vs,info,top,seq)
     # Columns in traces are kept compact for local file:// access. Full receipts remain private.
     traces={}

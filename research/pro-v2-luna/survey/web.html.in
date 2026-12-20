@@ -162,6 +162,7 @@
   <details id="exact">
    <summary>只看首轮消息完全一致的任务</summary>
    <p id="match-note"></p>
+   <p id="subset-note"></p>
    <p>两列节省率均按与两条基线一致的题计算。<a href="openings.csv">逐题消息哈希</a> · <a href="matched.csv">各范围的配对结果</a></p>
    <div class="scroll" tabindex="0" role="region" aria-label="原始消息相同的任务对比">
     <table class="account"><thead><tr><th scope="col">方法</th><th scope="col">两条基线一致</th><th scope="col">费用</th><th scope="col">比 Medium 节省</th><th scope="col">比 Session 节省</th><th scope="col">17 组一致</th><th scope="col">费用</th></tr></thead><tbody id="matches"></tbody></table>

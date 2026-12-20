@@ -96,3 +96,21 @@ class OpeningTests(unittest.TestCase):
         self.assertEqual((p["medium_wins"],p["medium_losses"],p["session_wins"],p["session_losses"]),(0,1,1,1))
         g["task"][4]["unpriced"]=1
         with self.assertRaisesRegex(ValueError,"unpriced"):o.cohorts(rows,g,("task","alias"))
+
+class MatchedOutcomeTest(unittest.TestCase):
+    def test_tied_subset_does_not_imply_equal_tasks(self):
+        from .report import adaptive_subsets
+        pairs=[dict(index=i,arm=a,official_solved=b) for a,v in (("session",[1,0,1]),("adaptive",[0,1,0]))
+               for i,b in enumerate(v)]
+        d=dict(openings={"all":{"indices":[0,1]},"primary":{"indices":[0,1,2]}},
+               matched=[dict(scope=scope,arm=arm,solved=solved,nano=nano,session_saved_pct=10,
+                             session_wins=1,session_losses=1)
+                        for scope in ("all","primary")
+                        for arm,solved,nano in (("adaptive",1,900),("session",1+int(scope=="primary"),1000))])
+        text=adaptive_subsets(d,pairs)
+        for val in ("10.00%","历史自适应独解第 2 题","Session Policy 独解第 1 题","第 3 题"):self.assertIn(val,text)
+        pairs[-1]["official_solved"]=None
+        with self.assertRaisesRegex(ValueError,"ungraded"):adaptive_subsets(d,pairs)
+        pairs[-1]["official_solved"]=0
+        d["matched"][0]["session_wins"]=0
+        with self.assertRaisesRegex(ValueError,"matched wins"):adaptive_subsets(d,pairs)

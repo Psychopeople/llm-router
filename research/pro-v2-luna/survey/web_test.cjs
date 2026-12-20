@@ -159,6 +159,8 @@ async function run(){
     await checkWidth();
     await page.locator("#exact summary").click();
     assert((await page.locator("#match-note").innerText()).includes("Linux"));
+    const subset=await page.locator("#subset-note").innerText();
+    for(const term of ["16.21%","第 34 题","第 32 题","第 2、43、46 题"])assert(subset.includes(term),term);
     assert.equal(await page.locator("#matches tr").count(),13);
     assert(await page.locator("#matches tr").evaluateAll(rows=>{
      const {stats}=JSON.parse(document.getElementById("data").textContent);
