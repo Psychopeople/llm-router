@@ -13,6 +13,7 @@ from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
 from . import stream_replay, cache_turns, gh_defaults, openings, direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
+from . import cost_components
 from . import gh_controller, stage_session_replay, paired_outcomes, jev_systemone_replay, direct_windows, session_probe, lite_sessions
 
 from .recovery import INDEX as INTERRUPTED
@@ -309,6 +310,8 @@ def publish(final):
     cases=json.loads((ROOT/"cases.json").read_bytes())
     queues={n:s["queue"] for n,s in enumerate(data)}
     summary,pairs=summaries(groups,events,evidence,cases,queues)
+    invoices,components=cost_components.split(pairs,summary)
+    table(dest/"cost_components.csv",invoices)
     overlap={}
     if final or len(pairs)==850:
         cells,overlap=paired_outcomes.summarize(pairs,ORDER)
@@ -443,7 +446,7 @@ def publish(final):
     lite={a:sum(r["arm"]==a for r in native) for a in ("alias","complexity")}
     for name,rs in (("summary",summary),("pairs",pairs),("steps",steps),("paired",compare_rows),("workflow",seq)):
         if rs:table(dest/(name+".csv"),rs)
-    details=dict(streams=streams,cache=cache,task_lookups=task_lookups,overlap=overlap,
+    details=dict(streams=streams,cache=cache,task_lookups=task_lookups,overlap=overlap,components=components,
                  stage_session=stage_session_replay.stats(incremental) if incremental else {},
                  systemone=jev_systemone_replay.stats(systemone),
                  session_probe=session_probe.stats(probes) if probes else {},

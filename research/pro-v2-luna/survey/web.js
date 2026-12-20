@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const {top:result,alignment,service_note,utility_note,utility_rows,overlap_note,stage_note,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
+const {top:result,spending_note,alignment,service_note,utility_note,utility_rows,overlap_note,stage_note,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
 const fx=(n,d=1)=>n==null?"—":Number(n).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const currency=(n,d=6)=>n==null?"—":"$"+fx(n/1e9,d);
 const mark=r=>r?.unpriced?"†":"";
@@ -145,11 +145,22 @@ function sequence(){
  inspect();
 }
 
+const components=["ordinary","cache_read","cache_write","other_output","reasoning"];
+const componentNames=["普通输入","缓存读","缓存写","其他输出","推理输出"];
+const maxFee=Math.max(1,...Object.values(groups).map(r=>r.nano));
+function costCells(r){
+ const amounts=components.map(k=>stats.components[r.arm][k]);
+ const graph=amounts.map((v,i)=>'<i class="segment c'+i+'" title="'+componentNames[i]+' '+currency(v,9)+'" style="width:'+v/maxFee*100+'%"></i>').join("");
+ return ['<div class="spend" aria-hidden="true">'+graph+'</div>',cost(r),...amounts.map((n,i)=>
+  '<span class="mob-label"><i class="fee-key c'+i+'" aria-hidden="true"></i>'+componentNames[i]+'</span>'+currency(n))];
+}
 const tables={
  usd:{cols:["通过率","总费用","执行费用","分类 API","平均每题","每解决一题","主请求","分类请求"],
   fmt:r=>[fx(r.rate,0)+"%",cost(r),currency(r.main_nano),currency(r.router_nano),
    currency(r.nano/r.n),r.solved?currency(r.nano/r.solved):"—",ln(r.main_calls),ln(r.router_calls)],
   note:"每解决一题的成本包含所有未解出任务的消耗。清单的分类请求费用已并入总价。本地判别器不产生 API 账单。"},
+ components:{cols:["按总费用等比例", "总费用",...componentNames.map((v,i)=>'<i class="fee-key c'+i+'" aria-hidden="true"></i>'+v)],
+  fmt:costCells, note:spending_note+" 分项均含付费分类，缓存读写从普通输入中扣除，其他输出包含工具调用。各项独立四舍五入。"},
  tokens:{cols:["输入","缓存读","缓存写","全部 API 读占比","主请求读占比","输出","其中推理","Open-Jev 处理量"],
   fmt:r=>[ln(r.prompt),ln(r.hit),ln(r.write),fx(r.hit_pct,2)+"%",fx(r.main_hit_pct,2)+"%",ln(r.output),ln(r.reasoning),r.jev_tokens?ln(r.jev_tokens):"—"],
   note:"模型输入含缓存读、写。输出含推理。清单组含独立分类用量。Open-Jev 单列为本地处理 Token，未重复计入 API。"},
@@ -163,6 +174,7 @@ function ledger(view){
  [...prior,...shown].map(a=>row("<th>"+names[a]+mark(groups[a])+"</th>"+t.fmt(groups[a]).map(s=>cell(s)).join(""),a===shown[0]?"newrow":"")).join("")+"</tbody>";
 }
 function reprice(){
+ $("ledger").classList.toggle("split-bill",mode==="components");
  $("ledger").innerHTML=ledger(mode);
  $("ledger-note").textContent=tables[mode].note+" † 表示缺少请求用量。费用与 Token 仅计可核对部分。";
  document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===mode)));

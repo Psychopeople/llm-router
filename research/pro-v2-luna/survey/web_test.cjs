@@ -93,9 +93,22 @@ async function run(){
    assert.equal(await page.inputValue("#method"),"adaptive");
    assert((await page.locator("#inspect").innerText()).includes("执行机取值"));
    if(final)assert((await page.locator("#article").innerText()).includes("原版 JS 并取中位数"));
-   for(const id of ["route","tokens","usd"]){
+   for(const id of ["route","tokens","components","usd"]){
     await page.locator('[data-view="'+id+'"]').click();
     assert.equal(await page.locator('[data-view="'+id+'"]').getAttribute("aria-pressed"),"true");
+    if(id==="components"){
+     assert.equal(await page.locator(".switch [aria-pressed=true]").count(),1);
+     assert.equal(await page.locator("#ledger .spend").count(),count+6);
+     const values=await page.locator("#ledger tbody tr").evaluateAll(rs=>rs.map(tr=>
+       [...tr.querySelectorAll("td")].slice(1).map(td=>Number(td.innerText.replace(/[^.0-9]/g,"")))));
+     for(const [sum,...cells] of values){
+      assert.equal(cells.length,5);
+      assert(Math.abs(sum-cells.reduce((x,y)=>x+y,0))<=.0000031);
+     }
+     if(final)assert((await page.locator("#ledger-note").innerText()).includes("54.1%"));
+     await page.locator("#costs").evaluate(el=>el.scrollIntoView({block:"start"}));
+     await page.screenshot({path:path.join(home,"components-"+width+".png")});
+    }
     if(id==="route"){
      const times=await page.locator("#ledger tbody tr").filter({hasText:"历史自适应"}).locator("td").allTextContents();
      assert.deepEqual(times.slice(-3),["—","—","—"]);

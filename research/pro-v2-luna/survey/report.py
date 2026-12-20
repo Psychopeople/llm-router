@@ -5,7 +5,7 @@ import sys
 
 from .metrics import ARMS, HISTORY, HERE, LEVELS, publish
 from .methods import METHODS, NAMES
-from . import alignment, cache_turns, paired_outcomes
+from . import alignment, cache_turns, paired_outcomes, cost_components
 
 def cash(r):
     return f'${r["nano"]/1e9:.6f}'+("†" if r.get("unpriced") else "")
@@ -270,6 +270,14 @@ def markdown(dest,details,groups,vs,info,top,seq):
            note_table(["方法","输入","缓存读","缓存写","全部 API 读占比","主请求读占比","输出","其中推理","执行费用","分类费用"],
                [[NAMES[r["arm"]],f'{r["prompt"]:,}',f'{r["hit"]:,}',f'{r["write"]:,}',f'{r["hit_pct"]:.2f}%',f'{r["main_hit_pct"]:.2f}%',
                  f'{r["output"]:,}',f'{r["reasoning"]:,}',f'${float(r["main_usd"]):.6f}',f'${float(r["router_usd"]):.6f}']for r in summary]),
+           "### 哪一部分花费最多",
+           cost_components.gap(details["components"]),
+           note_table(["方法",*cost_components.LABELS,"合计"],
+                      [[NAMES[a]+("†" if groups[a]["unpriced"] else ""),
+                        *[f'${details["components"][a][k]/1e9:.6f}' for k in cost_components.FIELDS],
+                        cash(groups[a])] for a in (*HISTORY,*ARMS)]),
+           "上表分项互斥，按美元显示，四舍五入后可能与合计有微小差异。其他输出包含工具调用。"
+           "[逐题费用拆分](cost_components.csv) 使用十亿分之一美元计量。",
            "## 固定 Medium 配对对照",
            "胜与负分别表示本组单独解出的题数和只有对照解出的题数。正节省率表示费用更低。区间按同题配对重抽 20,000 次，随机种子 20261219。在线自适应组有顺序依赖，区间只能描述本次序列。多组比较和单次生成均不足以证明稳定非劣。三组带 † 的费用区间只反映已知部分的抽样波动，不包含缺失金额的不确定性。",
            note_table(["方法","胜 / 负","通过差（百分点）","95% 区间","费用节省","95% 区间","相对 Session 节省"],
@@ -551,6 +559,7 @@ def build(final=False):
                  row["cache_turn"],amount("previous_prompt"),amount("cache_gap")])
     case_names=json.loads((HERE.parent/"cases.json").read_bytes())
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
+              spending_note=cost_components.gap(details["components"]) if complete else "",
               alignment=alignment.rows(details,groups),service_note=alignment.service_note(details),
               utility_note=alignment.session_note(details["session_probe"]),
               utility_rows=alignment.session_rows(details["session_probe"]),

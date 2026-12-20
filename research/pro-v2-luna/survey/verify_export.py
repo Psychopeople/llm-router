@@ -288,6 +288,23 @@ def evidence(folder, groups, pairs, details):
                       other["summary_hash"]==r["judge_input"], f"{name} {key} native input")
 
 
+def component_totals(folder, pairs, details):
+    rec = unique(rows(folder,"cost_components"), episode, "component invoice")
+    check(pairs.keys()==rec.keys(), "component coverage")
+    by_arm = defaultdict(Counter)
+    for key, r in rec.items():
+        p = pairs[key]
+        fee = charge(p, "", str(key))
+        expected = dict(ordinary=100*(fee["prompt"]-fee["hit"]-fee["write"]),
+                        cache_read=10*fee["hit"], cache_write=125*(fee["write"]+fee["long"]),
+                        other_output=500*(fee["output"]-fee["reasoning"]), reasoning=500*fee["reasoning"])
+        check(all(int(r[k+"_nano"])==v for k,v in expected.items()) and
+              int(r["known_nano"])==sum(expected.values())==fee["nano"] and r["cost_basis"]==p["cost_basis"],
+              f"{key} component amounts")
+        by_arm[key[0]].update(expected)
+    check(details["components"]==dict(by_arm), "component group amounts")
+
+
 def pin_effects(folder, groups, details):
     """Reconstruct all four paths without importing LiteLLM or internal audit helpers."""
     wire = unique((r for r in rows(folder,"lite_transport") if r["arm"]=="complexity"),
@@ -892,6 +909,7 @@ def verify(folder=ROOT):
     systemone(folder,groups,details)
     session_effects(folder,groups,details)
     pin_effects(folder,groups,details)
+    component_totals(folder,pairs,details)
     verdicts(folder,groups,pairs,summary,details)
     compare_headers(folder,groups,pairs,details)
     omissions(folder,pairs,details)
