@@ -80,3 +80,47 @@ class ContrastTest(unittest.TestCase):
             return [dict(row, selected="low"), dict(probe, selected="high")]
         vals = {"x": dict(row=row, native="response"), "y": dict(row=probe, native=None)}
         self.assertEqual(dc.worker(measured, vals, "return"), {"x":"low"})
+
+    def test_inputs_must_cover_all_confirmed_ids_and_trace_sources(self):
+        key="1"*32
+        h=dc.hash_json
+        q={"route":"prompt"}
+        record=dict(question_hash=h(q),state_hash=h("summary"))
+        c=dict(judge=record,session="s",opening_sha256="x",evidence=dict(kind="opening"))
+        event=dict(arm="classifier",choice=c,key=key,step=1,attempt=1,index=9)
+        queues={1:[9],3:[]}
+        item=dict(row=dict(request_id=key,step=1,attempt=1,index=9,kind="opening",
+                           question_hash=h(q),summary_hash=h("summary"),native_hash=h("raw")),
+                  questions=q,control="summary",state="raw")
+        ledger=([event],queues,{"s":"trace"})
+        ids={1:[key]}
+        dc.check_work([item],ids,ledger)
+        for items,owners in (([],ids),([item],{3:[key]}),([item,item],ids),([item],{1:[key,key]}),
+                             ([dict(item,state="replaced")],ids),([dict(item,control=None)],ids),
+                             ([dict(item,row=dict(item["row"],attempt=2))],ids)):
+            with self.subTest(owners=owners),self.assertRaises(ValueError):
+                dc.check_work(items,owners,ledger)
+        items=[]
+        by_arm=[]
+        for a,k in (("dual","2"*32),("complexity","3"*32)):
+            items.append(dict(item,row=dict(item["row"],request_id=k,arm=a,opening="x",trace="trace")))
+            by_arm.append(dict(event,arm=a,key=k))
+        ids={1:[e["key"] for e in by_arm]}
+        dc.check_work(items,ids,(by_arm,*ledger[1:]),True)
+        items[-1]["row"]["trace"]="other"
+        with self.assertRaisesRegex(ValueError,"trajectory"):
+            dc.check_work(items,ids,(by_arm,*ledger[1:]),True)
+
+    def test_format_retry_has_to_match_before_skipping(self):
+        from . import direct_input as di
+        row=dict(ids=["a","b"],session="s")
+        choices=[dict(calibration_id=k,session="s",reason=reason)
+                 for k,reason in zip(row["ids"],("classifier","format_retry"))]
+        messages=[dict(extra=dict(calibration_id=k)) for k in row["ids"]]
+        self.assertEqual(len(list(di.positions(row,messages,[0,1],choices))),2)
+        with self.assertRaisesRegex(ValueError,"count"):di.positions(row,messages,[0],choices)
+        for wrong in (dict(calibration_id="c"),dict(session="other")):
+            with self.assertRaisesRegex(ValueError,"identity"):
+                di.positions(row,messages,[0,1],[choices[0],dict(choices[1],**wrong)])
+        messages[1]["extra"]["calibration_id"]="c"
+        with self.assertRaisesRegex(ValueError,"identity"):di.positions(row,messages,[0,1],choices)

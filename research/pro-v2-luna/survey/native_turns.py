@@ -194,8 +194,8 @@ def collect(nodes,score=False,probe=False):
     from .submissions import remote_source
     args=dict(module=remote_source(__file__),litellm=lite_boundary.PINS)
     if score:
-        audit.audit(audit.load(),True)
         require(not probe,"cannot save a probe")
+        ledger=dc.closed_ledger()
     work=[]
     ids={}
     for n in nodes:
@@ -203,6 +203,8 @@ def collect(nodes,score=False,probe=False):
         ids[n]=[v["row"]["request_id"] for v in block]
         work.extend(block)
         print(n,len(block),"openings",sum(v["row"].get("calls",0) for v in block),"native hooks",flush=True)
+    if score:
+        dc.check_work(work,ids,ledger,turns=True)
     rows=dc.request(3,"turn-infer" if score else "turn-measure",
                     dict(pins=audit.PINS["jev"],judge_sha=audit.PINS["files"]["judge.py"],items=work))
     require(len(rows)==len(work)==len({k for keys in ids.values() for k in keys}),"opening coverage")
@@ -218,6 +220,7 @@ def collect(nodes,score=False,probe=False):
         print(arm,len(subset),"openings",sum(max(v["sizes"])<=dc.LIMIT for v in subset),"within limit",
               sum(v["row"].get("same_as_opening",0) for v in subset),"same as first",flush=True)
     if score:
+        validate(rows,*ledger,True)
         out=audit.CACHE/"native-turns.json"
         tmp=out.with_suffix(".tmp")
         tmp.write_text(json.dumps(rows,allow_nan=False))

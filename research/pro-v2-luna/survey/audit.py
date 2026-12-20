@@ -327,7 +327,8 @@ def audit(data,final=False):
                     rep=replays.pop(v["row"]["session"],{})
                     check(rep.get("evidence")==digest([before_grading(v["row"]),v["choices"],v["attempts"]]) and
                           rep["calls"]==len(steps) and rep["arm"]==arm and rep["index"]==i and
-                          SHA.fullmatch(rep["trace_sha256"]),ctx+" 原生回放错误")
+                          SHA.fullmatch(rep["trace_sha256"]) and rep["trace_sha256"]==v["trace_sha256"],
+                          ctx+" 原生回放错误")
                 groups[arm][i]=counts
                 evidence[arm][i]=v
                 events.extend(steps)

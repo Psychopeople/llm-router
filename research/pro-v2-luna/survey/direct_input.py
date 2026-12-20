@@ -38,6 +38,17 @@ def size_of(state,questions,key):
     return dict(chars=length,body=size,fits=(0<length<=12000 and 0<size<20000))
 
 
+def positions(row,messages,indices,choices):
+    """Bind all attempts before omitting format retries from the classifier workload."""
+    if len(row["ids"])!=len(choices) or len(choices)!=len(indices):
+        raise ValueError("classifier request count")
+    for key,pos,c in zip(row["ids"],indices,choices,strict=True):
+        if (messages[pos]["extra"]["calibration_id"]!=key or c["calibration_id"]!=key
+                or c["session"]!=row["session"]):
+            raise ValueError("classifier request identity")
+    return zip(indices,choices,strict=True)
+
+
 def measure(inspect=None):
     import routing as r
     rows=[]
@@ -48,12 +59,11 @@ def measure(inspect=None):
         messages=json.loads((path.parent/"traj.json").read_bytes())["messages"]
         choices=read(path.parent/"choices.jsonl")
         idx=[i for i,m in enumerate(messages) if m.get("extra",{}).get("calibration_id")]
-        for pos,c in zip(idx,choices,strict=True):
+        for pos,c in positions(row,messages,idx,choices):
             if c["reason"]=="format_retry":
                 if c.get("judge"):raise ValueError("retry")
                 continue
             key=c["calibration_id"]
-            if messages[pos]["extra"]["calibration_id"]!=key:raise ValueError("identity")
             visible=messages[:pos]
             info=r.batch(visible)
             clipped=r.summary(visible,info)

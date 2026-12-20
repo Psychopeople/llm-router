@@ -142,6 +142,7 @@ def export():
             if pattern.startswith("runs"):
                 if data["generated"]:
                     data["submission"]=submitted(d/"generated.json")
+                    data["trace_sha256"]=sha256((d/"traj.json").read_bytes()).hexdigest()
                     data["patch"]=sha256((d/"model.patch").read_bytes()).hexdigest()
                     if not done.exists():
                         proof=verifier_timeout(Path.cwd(),d,data["submission"])

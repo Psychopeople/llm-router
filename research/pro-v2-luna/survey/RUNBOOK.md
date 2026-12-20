@@ -56,7 +56,7 @@ python -B -m survey.report --final
 
 [判别器离线校验](decision_check.py) 在第一台指定执行机调用上游选择器，在 3 号机使用原 Open-Jev 的题型编译、温度和 format_response。只传递已保存的分数、哈希和选档字段。用不含真实任务的占位状态检查问题形式，直接读取原始 logits，验证概率、置信度、答案和选档是否逐项相同。没有二次执行神经网络前向推理。完整报告要求每条正式本地判别都有 [对应凭据](decision_check.csv)。若只是预览，另列已完成校验的数量。
 
-[原生输入配对](direct_contrast.py) 复用 DirectClassifier 的 input 与 questions。默认只用冻结的分词器测量每个选项，检查包括聊天模板在内的最长候选。需要重新判别时先执行 `python -B -m survey.fleet snapshot` 和 `python -B -m survey.decision_check 1 --submissions`。后者要求 550 条轨迹已生成，主请求、分类请求、判别记录和计费回执逐条对应，不需要读取未完成的判分。确认已结束正式调用，再关闭本轮的在线 judge.py。独立的判分容器可继续运行，正式成绩仍由最终审计复核。运行 `python -B -m survey.direct_contrast --score`。重放进程发现正式判别器仍在运行会直接退出。离线重新加载相同权重、INT8 算子、模型头和温度，指纹不符即停止。每台执行机各取一个开局摘要验证原来分数，再处理所有能完整放入 4096 Token 的原版结构化输入。超限只报数量，不通过截断或摘要替代。最后将可用选择传回原执行机，逐一交给 Rust 选择器核对。
+[原生输入配对](direct_contrast.py) 复用 DirectClassifier 的 input 与 questions。默认只用冻结的分词器测量每个选项，检查包括聊天模板在内的最长候选。需要重新判别时先执行 `python -B -m survey.fleet snapshot` 和 `python -B -m survey.decision_check 1 --submissions`。后者要求 550 条轨迹已生成，主请求、分类请求、判别记录和计费回执逐条对应，不需要读取未完成的判分。确认已结束正式调用，再关闭本轮的在线 judge.py。独立的判分容器可继续运行，正式成绩仍由最终审计复核。运行 `python -B -m survey.direct_contrast --score`。重放进程发现正式判别器仍在运行会直接退出。离线重新加载相同权重、INT8 算子、模型头和温度，指纹不符即停止。每台执行机各取一个开局摘要验证原来分数，再处理所有能完整放入 4096 Token 的原版结构化输入。两条 `--score` 入口先核对 550 个生成会话、全部本地判别凭据、预期请求集合和对照输入，完整回传后再核对一次，核验通过后才会原子替换离线结果。Direct 和 Stage 先对齐所有请求，包括不调用判别器的格式重试。超限只报数量，不通过截断或摘要替代。最后将可用选择传回原执行机，逐一交给 Rust 选择器核对。
 
 结构化状态仅通过实验主机之间的 SSH 通道在内存传输，不写入报告。3 号机离线分数单独存放在 structured-prefix-v1，按请求 ID、内容和问题摘要核验，不进入正式 scores 目录、费用账本或工作流。完整回放生成 [direct_contrast.csv](direct_contrast.csv)，记录模型限制与在线 HTTP 限制、原生概率和实际档位之差。只回答输入形式是否改变选择，不产生新答案或新通过率。
 

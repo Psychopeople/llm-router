@@ -167,9 +167,64 @@ def request(node, phase, data):
     return json.loads(gzip.decompress(raw))
 
 
+def closed_ledger():
+    """Check every generation and judge receipt. No grade is needed to score original inputs."""
+    from . import audit, decision_check
+    data=audit.load()
+    events=audit.generation_events(data)
+    proof=json.loads((audit.CACHE/"decision-check.json").read_bytes())
+    decision_check.validate(proof,events,True)
+    queues={n:s["queue"] for n,s in enumerate(data)}
+    traces={v["submission"]["session"]:v["trace_sha256"] for s in data for g in s["exported"].values()
+            for v in g.values()}
+    require(len(traces)==len(audit.ARMS)*50 and all(audit.SHA.fullmatch(t) for t in traces.values()),
+            "missing trajectory hashes")
+    return events,queues,traces
+
+
+def check_work(items,by_node,ledger,turns=False):
+    """Reject dropped workers, replaced inputs, grade contamination and duplicate rows before inference."""
+    events,queues,traces=ledger
+    arms=("dual","complexity") if turns else ("classifier",)
+    def needed(e):
+        return (e["arm"] in arms and "judge" in e["choice"]
+                and (not turns or e["choice"]["evidence"]["kind"]=="opening"))
+    expected={e["key"]:e for e in events if needed(e)}
+    owners={k:n for n,keys in by_node.items() for k in keys}
+    require(len(expected)==len(items)==sum(map(len,by_node.values()))==len(owners) and
+            owners.keys()==expected.keys()=={item["row"]["request_id"] for item in items},
+            "incomplete input ledger")
+    controls=Counter()
+    for item in items:
+        row=item["row"]
+        key=row["request_id"]
+        e=expected[key]
+        arm=e["arm"]
+        owner=owners[key]
+        c=e["choice"]
+        j=c["judge"]
+        require(e["index"]==row["index"] and row["index"] in queues[owner] and
+                row.get("arm","classifier")==arm and row["summary_hash"]==j["state_hash"] and
+                row["question_hash"]==j["question_hash"]==hash_json(item["questions"]) and
+                row["native_hash"]==hash_json(item["state"]), "different inputs "+key)
+        if turns:
+            require(row["trace"]==traces[c["session"]] and row["opening"]==c["opening_sha256"],
+                    "trajectory drift "+key)
+        else:
+            require((row["step"],row["attempt"],row["kind"])==(e["step"],e["attempt"],c["evidence"]["kind"]),
+                    "attempt drift "+key)
+        if item["control"] is not None:
+            controls[owner,arm]+=1
+            require(c["evidence"]["kind"]=="opening" and hash_json(item["control"])==j["state_hash"],
+                    "different positive control")
+    require(controls==Counter({(n,arm):1 for n,indices in queues.items() if indices for arm in arms}),
+            "positive control coverage")
+
+
 def run(execute, nodes):
     from . import direct_input, audit
     from .submissions import remote_source
+    ledger=closed_ledger() if execute else None
     src = remote_source(direct_input.__file__)
     items = []
     by_node = {}
@@ -178,6 +233,8 @@ def run(execute, nodes):
         by_node[n] = [d["row"]["request_id"] for d in data]
         items.extend(data)
         print(n, len(data), "native prefixes", flush=True)
+    if execute:
+        check_work(items,by_node,ledger)
     response = request(3, "infer" if execute else "measure",
         dict(pins=audit.PINS["jev"], judge_sha=audit.PINS["files"]["judge.py"], items=items))
     require(len(response) == len(items), "missing judge results")
@@ -193,6 +250,7 @@ def run(execute, nodes):
         print(kind, len(results), "within 4096", sum(max(d["sizes"]) <= LIMIT for d in results),
               "scored", sum(d["native"] is not None for d in results), flush=True)
     if execute:
+        compare(response,[v["row"] for v in items],ledger[0],ledger[1],True)
         name = audit.CACHE / "direct-contrast.json"
         partial = name.with_suffix(".partial")
         partial.write_text(json.dumps(response, allow_nan=False))

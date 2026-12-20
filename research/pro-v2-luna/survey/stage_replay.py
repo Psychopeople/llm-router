@@ -63,6 +63,8 @@ def remote_rows():
         msgs=json.loads(raw)["messages"]
         choices=[json.loads(line) for line in (d/"choices.jsonl").read_bytes().splitlines()]
         positions=[i for i,m in enumerate(msgs) if m.get("extra",{}).get("calibration_id")]
+        if [c["calibration_id"] for c in choices]!=row["ids"]:
+            raise ValueError("stage submission request order")
         for c,j in zip(choices,positions,strict=True):
             key=c["calibration_id"]
             if row["session"]!=c["session"] or msgs[j]["extra"]["calibration_id"]!=key:
