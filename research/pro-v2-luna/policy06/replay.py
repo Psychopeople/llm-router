@@ -74,6 +74,6 @@ def check(directory, arm):
 
 if __name__ == "__main__":
     out = []
-    for entry in sorted(ROOT.glob("runs/*/*/done.json")):
+    for entry in sorted(ROOT.glob("runs/*/*/generated.json")):
         out.extend(check(entry.parent, entry.parent.parent.name))
     json.dump(out, sys.stdout, separators=(",", ":"))

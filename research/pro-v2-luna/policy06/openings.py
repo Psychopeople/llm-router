@@ -17,8 +17,10 @@ def fetch(i):
     for fn in (openings.require, openings.digest, openings.kernel_line, openings.settings, openings.extract):
         parts.append(inspect.getsource(fn))
     parts.append("""out=[]
-for d in sorted(Path("runs").glob("*/*/done.json")):
+for d in sorted(Path("runs").glob("*/*/generated.json")):
     row=json.loads(d.read_bytes())
+    row["index"]=[t["id"] for t in json.loads(Path("../cases.json").read_bytes())].index(row["id"])
+    row["ids"]=[json.loads(b)["calibration_id"] for b in (d.parent/"attempts.jsonl").read_bytes().splitlines()]
     out.append(extract(d.parent.parent.name,row,(d.parent/"traj.json").read_bytes(),NODE))
 print(json.dumps(out))""".replace("NODE",str(i)))
     blob=base.remote(i, f"cd {RUN};python3 -B -", "\n".join(parts).encode())
