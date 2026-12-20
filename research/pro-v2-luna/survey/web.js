@@ -176,6 +176,10 @@ $("prices").innerHTML=Object.entries(stats.price_levels).map(([k,s])=>row('<th s
  cell("$"+fx(s.price_usd,3))+cell(s.solved.median+"/50")+cell(s.solved.p05+"–"+s.solved.p95)+
  cell(currency(s.nano.median))+cell(ln(s.all_after_first_low)+" / "+ln(s.samples))+
  cell(ln(s.medium_meets)+" / "+ln(s.samples)),k==="balanced"?"current":"")).join("");
+$("stream-rows").innerHTML=stats.streams.map(r=>row('<th scope="row">'+names[r.arm]+'</th>'+
+ cell(ln(r.n))+cell(r.invoked?ln(r.invoked):"原样复测")+cell(fx(r.fresh_p50_ms,3))+cell(fx(r.reused_p50_ms,3))+
+ cell(fx(r.fresh_p95_ms,3))+cell(fx(r.reused_p95_ms,3))+cell(ln(r.faster)))).join("");
+$("streams").hidden=!stats.streams.length;
 $("cache-note").textContent=cache_note;
 $("cache-rows").innerHTML=stats.cache.directions.map(r=>row('<th scope="row">'+directions[r.turn]+'</th>'+
  cell(ln(r.n))+cell(ln(r.positive))+cell(ln(r.previous_prompt))+cell(ln(r.prompt))+cell(ln(r.hit))+

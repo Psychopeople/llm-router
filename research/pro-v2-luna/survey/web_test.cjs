@@ -113,6 +113,10 @@ async function run(){
       return p.clean_n===46&&p.common_n===45&&r.children[1].innerText===p.clean_solved+"/46"&&r.children[3].innerText===p.common_solved+"/45";
      });
     }));
+    await page.locator("#streams summary").click();
+    assert.equal(await page.locator("#stream-rows tr").count(),11);
+    assert.equal(await page.locator("#stream-rows tr").filter({hasText:"原样复测"}).count(),2);
+    await checkWidth();
     await page.locator("#exact summary").click();
     assert((await page.locator("#match-note").innerText()).includes("Linux"));
     assert.equal(await page.locator("#matches tr").count(),13);

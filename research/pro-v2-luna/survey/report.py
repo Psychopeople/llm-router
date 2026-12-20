@@ -213,6 +213,12 @@ def markdown(dest,details,groups,vs,info,top,seq):
                  f'{r["hit"]:,}',f'{r["hit_pct"]:.2f}%',str(r["gap_min"]) if r["gap_min"]==r["gap_max"] else
                  f'{r["gap_min"]} 至 {r["gap_max"]}'] for r in details["cache"]["directions"]]),
            "本次输入包括新增工具输出，直接比较读占比会混入新增文本长度的影响。[按方法和方向检查](cache_turns.csv) · [逐请求核对](steps.csv)",
+           "## 复用原版程序能缩短多少本地等待",
+           "同一执行机用原来的调用方式与常驻子进程各回放一遍。每次都重新构造可见状态并核对正式决策。单位为毫秒。整题保持和格式重试不计时。两种模式都保留已有的特征缓存，调用程序的次数可能少于决策数。更快次数仅比较这一次配对回放。",
+           note_table(["方法","次数","调用常驻程序","原 P50","复用 P50","原 P95","复用 P95","复用更快"],
+               [[NAMES[r["arm"]],r["n"],r["invoked"],*[f'{r[k]:.3f}' for k in
+                 ("fresh_p50_ms","reused_p50_ms","fresh_p95_ms","reused_p95_ms")],r["faster"]] for r in details["streams"]]),
+           "复用的仅是 Go、Rust、Node 进程。LiteLLM 两组的调用方式没有变化，用于观察两次测量之间的波动。历史自适应单独在控制机运行原版 JS，原模式与复用模式都取三次中位数。模拟分类传输复用正式记录，不含神经网络前向、API 或排队。三档、历史和主实验费用均保持不变。[分项用时](streams.csv) · [调用说明](STREAMS.md)",
            "## 逐项解释"]
 
     for arm in ARMS:

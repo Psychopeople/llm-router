@@ -367,6 +367,41 @@ def check_cache(folder,groups,details):
             check({k:str(t) for k,t in summary[key[1]].items()}==v,str(key)+" cache summary")
 
 
+def timings(folder,groups,details):
+    table=unique(rows(folder,"streams"),lambda r:r["arm"],"streams")
+    stats=unique(details["streams"],lambda r:r["arm"],"stream JSON")
+    check(stats.keys()==table.keys()==set(NEW),"paired timing coverage")
+    buckets=defaultdict(list)
+    for (a,i),batch in groups.items():
+        for v in batch:
+            x,y,j=[int(v[k]) for k in ("replay_fresh_ns","replay_reused_ns","replay_frames")]
+            active=v["reason"] not in ("task_hold","format_retry")
+            check(min(x,y)>0 and j>=0 and (not j or active and a not in ("adaptive","alias","complexity")),
+                  f"{a}[{i}] transport")
+            if a!="adaptive" and active:buckets[a].append((x/1e6,y/1e6,j))
+    for r in rows(folder,"workflow"):
+        values=[]
+        for prefix in ("offline","reused"):
+            samples=[int(r[f"{prefix}_ns_{k}"]) for k in (1,2,3)]
+            med=sorted(samples)[1]/1e6
+            check(min(samples)>0 and float(r[prefix+"_median_ms"])==med,"controller median")
+            values.append(med)
+        buckets["adaptive"].append((*values,1))
+    for a,v in table.items():
+        check({k:str(t) for k,t in stats[a].items()}==v,a+" stream report")
+        data=buckets[a]
+        check(len(data)==int(v["n"]) and sum(j for x,y,j in data)==int(v["frames"]) and
+              sum(j>0 for x,y,j in data)==int(v["invoked"]) and
+              sum(x>y for x,y,j in data)==int(v["faster"]),a+" timing counts")
+        for column,prefix in enumerate(("fresh","reused")):
+            vals=sorted(row[column] for row in data)
+            for percent in (50,95):
+                pos=(len(vals)-1)*percent/100
+                lo=int(pos)
+                q=vals[lo]+(pos-lo)*(vals[min(lo+1,len(vals)-1)]-vals[lo])
+                check(abs(float(v[f"{prefix}_p{percent}_ms"])-q)<=0.000051,a+" timing quantile")
+
+
 def verify(folder=ROOT):
     cases = (folder.parent/"cases.json").read_bytes().replace(b"\r\n",b"\n")
     check(sha256(cases).hexdigest()==TASK_DIGEST,"different case list")
@@ -411,6 +446,7 @@ def verify(folder=ROOT):
     omissions(folder,pairs,details)
     continued(folder,groups,pairs)
     check_cache(folder,groups,details)
+    timings(folder,groups,details)
     print(f"17 x 50 tasks, {len(groups)} new episodes, {len(seen)} API requests, "
           f"{total['judge_calls']} local decisions, known USD {money(total['nano'])}, {total['unpriced']} unpriced")
 

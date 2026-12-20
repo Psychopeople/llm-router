@@ -73,6 +73,14 @@
   <div class="bar"><h2>17 组费用与用量</h2><div class="switch" role="group" aria-label="计量视角"><button data-view="usd" aria-pressed="true">费用</button><button data-view="tokens" aria-pressed="false">Token</button><button data-view="route" aria-pressed="false">路由</button></div></div>
   <div class="scroll" role="region" aria-label="费用及用量表" tabindex="0"><table class="account" id="ledger"></table></div>
   <p class="hint" id="ledger-note"></p>
+  <details id="streams">
+   <summary>复用原版程序能节省多少本地等待？</summary>
+   <p>同一执行机回放相同决策前缀，单位为毫秒。保留原有特征缓存。调用次数统计实际进入常驻程序的决策数。LiteLLM 两组没有更改调用方式，用于观察重复测量的波动。</p>
+   <div class="scroll" tabindex="0" role="region" aria-label="原始进程与常驻进程的配对耗时">
+    <table class="account"><thead><tr><th scope="col">方法</th><th scope="col">决策数</th><th scope="col">调用次数</th><th scope="col">原 P50</th><th scope="col">复用 P50</th><th scope="col">原 P95</th><th scope="col">复用 P95</th><th scope="col">复用更快</th></tr></thead><tbody id="stream-rows"></tbody></table>
+   </div>
+   <p>历史自适应单独计时，其他组只测本地决策和传输适配。复用已记录的分类答复，不含模型推理、分类 API 和排队。<a href="STREAMS.md">如何接入与复核</a> · <a href="streams.csv">下载结果</a></p>
+  </details>
   <details id="cache">
    <summary>换档后还读到了多少缓存？</summary>
    <p id="cache-note"></p>
