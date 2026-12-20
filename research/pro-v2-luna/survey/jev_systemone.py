@@ -82,7 +82,18 @@ class SystemOne:
     def codewhale(self,cw,summary,saving=False):
         """The summary and ternary effort projection belong to the frozen experiment."""
         check(type(saving) is bool,"saving flag")
-        response=self.decide(cw.state(summary),cw.questions())
+        return self._codewhale_state(cw,cw.state(summary),saving)
+
+    def codewhale_user(self,cw,latest_request,*,recent_context="",saving=False):
+        """Original Rust request fields, even for multiline text prefixed by 'Coding task:'."""
+        check(type(saving) is bool,"saving flag")
+        check(isinstance(latest_request,str) and latest_request.strip() and
+              isinstance(recent_context,str),"CodeWhale user and context")
+        state=cw._call("request",latest_request=latest_request,recent_context=recent_context)["state"]
+        return self._codewhale_state(cw,state,saving)
+
+    def _codewhale_state(self,cw,state,saving):
+        response=self.decide(state,cw.questions())
         output=cw._call("select",saving=saving,response=response)
         tier=output["tier"] or ("fast" if saving else "strong")
         thinking=output["decision"].get("thinking",output["default_thinking"])

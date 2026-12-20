@@ -77,6 +77,30 @@ class Client(unittest.TestCase):
             target[parts[-1]]=value
             with self.subTest(key=key),self.assertRaises(ValueError):api.receipt(bad,request["questions"])
 
+    def test_multiline_user_does_not_go_through_summary_parser(self):
+        svc=api.SystemOne(32123)
+        cw=Mock()
+        cw.JOINT={"strong":{"high":"high"}}
+        raw="Coding task: keep the literal prefix\nsecond line\n"
+        body={"latest_request":raw,"recent_context":"earlier"}
+        def call(name, **kwargs):
+            if name=="request":
+                self.assertEqual(kwargs,body)
+                return dict(state=body)
+            self.assertEqual(name,"select")
+            return dict(tier="strong",default_thinking="high",decision={})
+        cw._call.side_effect=call
+        with patch.object(svc,"decide",return_value={"answers":{}}) as decide:
+            self.assertEqual(svc.codewhale_user(cw,raw,recent_context="earlier")[0],"high")
+            decide.assert_called_once_with(body,cw.questions())
+            cw.state.assert_not_called()
+            for arg in ({"latest_request":None}, {"latest_request":" "}, {"latest_request":raw,"saving":1},
+                        {"latest_request":raw,"recent_context":[]}, {"latest_request":raw,"recent_context":None}):
+                with self.subTest(arg=arg),self.assertRaises(ValueError):
+                    svc.codewhale_user(cw,**arg)
+            self.assertEqual(cw._call.call_count,2)
+            self.assertEqual(decide.call_count,1)
+
     def test_codewhale_native_select_and_default(self):
         svc=api.SystemOne(32123)
         cw=Mock()
