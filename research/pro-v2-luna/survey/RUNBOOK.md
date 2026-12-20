@@ -41,6 +41,10 @@ python -B -m survey.vllm_openings
 python -B -m survey.openings
 python -B -m survey.session_probe
 python -B -m survey.stream_replay 0 1 2 4 workflow
+# 上面的两个长度检查只量输入。未留存原生离线分数时，先在正式判别进程退出后按顺序执行下列命令。
+if (-not (Test-Path local/survey05n/direct-contrast.json)) { python -B -m survey.direct_contrast --score }
+if (-not (Test-Path local/survey05n/native-turns.json)) { python -B -m survey.native_turns --score }
+python -B -m survey.lite_sessions
 python -B -m survey.metrics --final
 python -B -m survey.report --final
 ~~~

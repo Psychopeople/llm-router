@@ -100,15 +100,22 @@ def interpretation(rows,vs):
         title=f'{NAMES[arm]}达到 {leader["solved"]}/50，比固定 Medium {saving(c)}'
         text=f'{len(matched)} 组可确认本轮至少通过 {base["solved"]} 题，且费用低于固定 Medium。其中{NAMES[arm]}花费最低，为 {cash(leader)}。'
     else:
-        title="本轮未能确认有新方案达到固定 Medium 的通过数并降低费用"
-        text=(f'固定 Medium 通过 {base["solved"]}/50，花费 {cash(base)}。'
-              f'新策略最高通过 {best["solved"]}/50。{NAMES[arm]}达到这一通过数，'
-              +("已知" if leader["unpriced"] else "")+f'费用 {cash(leader)}。')
+        same=[r for r in new if r["solved"]==base["solved"]]
+        if best["solved"]==base["solved"] and all(r["nano"]>base["nano"] for r in same) and not leader["unpriced"]:
+            title=f'同样通过 {base["solved"]} 题，固定 Medium 成本最低'
+            text=(f'新增 {len(new)} 组里，{len(same)} 组追平固定 Medium，没有一组超过它。'
+                  f'固定 Medium 的 50 题总费用为 {cash(base)}。追平它的方案中，'
+                  f'{NAMES[arm]}最省，花费 {cash(leader)}，')
+        else:
+            title="本轮未能确认有新方案达到固定 Medium 的通过数并降低费用"
+            text=(f'固定 Medium 通过 {base["solved"]}/50，花费 {cash(base)}。'
+                  f'新策略最高通过 {best["solved"]}/50。{NAMES[arm]}达到这一通过数，'
+                  +("已知" if leader["unpriced"] else "")+f'费用 {cash(leader)}。')
         if not leader["unpriced"] and leader["nano"]>base["nano"]>0:
             text+=f'比固定 Medium 贵 {100*(leader["nano"]/base["nano"]-1):.2f}%。'
     text+=("两组解出的题完全相同。" if not c["wins"] and not c["losses"] else
            f'与固定 Medium 逐题对照，它多解出 {c["wins"]} 题，同时漏掉对方解出的 {c["losses"]} 题。')+pending(base)
-    inexpensive=f'账单完整的 {len(exact)} 个新组里，{NAMES[cheapest["arm"]]}费用最低，通过 {cheapest["solved"]}/50，费用 {cash(cheapest)}。'
+    inexpensive=f'账单完整的 {len(exact)} 个新组里，{NAMES[cheapest["arm"]]}最便宜，花费 {cash(cheapest)}，通过 {cheapest["solved"]}/50。'
     session=rows["session"]
     above=[r for r in qualifying(session) if not r["unpriced"]]
     inexpensive+=f'上次 Session Policy 通过 {session["solved"]}/50，花费 {cash(session)}。'
@@ -370,7 +377,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
         "## 两道中断任务的影响",
         "第 18 题的清单组第 30 次主请求返回 HTTP 500。保留这次中断及全部已知费用。工作区根据原写入命令恢复并核对 9 项证据，未重新请求模型。没有原始完整补丁可逐字节对照，保留原样本。",
         "4 号机出现内存等待并长时间失联。两次判分在产生结果前超时，恢复后沿用原补丁判分。另有两组生成超时，保留原轨迹，其中直接分类组从完整工具输出恢复补丁并在两个干净容器中逐字节核对。恢复未重新请求模型。见[处置和证据](INCIDENT.md)。",
-        "第 28 题的任务分流和复杂度分类各有一次本地连接失败，两个请求均未到达网关。按原 ID、消息、工具记录和先前用量接续，两次各有一条实际回执。任务分流复建了两批文件写入，无法核对超时前的完整工作区快照。两组延续原计时上限。见[接续证据](continuation27.json)。",
+        "第 28 题迁移时过早写入停止标记，导致任务分流和复杂度分类各有一次本地连接失败，两个请求均未到达网关。按原 ID、消息、工具记录和先前用量接续，两次各有一条实际回执。任务分流复建了两批文件写入，无法核对超时前的完整工作区快照。两组延续原计时上限。见[接续证据](continuation27.json)与[后续批次的停止保护测试](DRAIN.md)。",
         "第 33 题的历史自适应组在第 5 次主请求收到 HTTP 504。此前仅检查文件与搜索源码，原镜像两次导出均为空补丁。保留这次超时，反馈采用实际判分和前四次已知费用。同一题的节费组第 3 次主请求返回 HTTP 500，前两步只读。保留原有三次 Jev 决策，独立验证空补丁。第 40 题迁移后仅首轮 Linux 版本行变化，三个依赖 Vela 的组使用对应实际输入重算的原模型信号。",
         "单独检查缺一笔费用对历史自适应的影响。使用原版 JS 调整第 43 次反馈中的费用，在第一次选档变化处停止。加价只用于压力测试，实际账单保留未知。逐步记录见 [feedback_cost.csv](feedback_cost.csv)。",
         note_table(["假设额外费用","核对的后续选择","首次选档分歧（序列位置）"],
@@ -417,9 +424,10 @@ def build(final=False):
     for control in details["controls"]:
         a=control["arm"]
         base=NAMES[control["baseline"]]
+        change="多花" if control["main_difference"]>0 else "少花"
         info[a]["conclusion"]+=(
-            f' 另与{base}对照，新增解出 {control["wins"]} 题，同时漏掉 {control["losses"]} 题。'
-            f'主请求费用差为 ${control["main_difference"]/1e9:+.6f}，独立分类费为 ${control["router_nano"]/1e9:.6f}。'
+            f' 与 {base} 对照，新增解出 {control["wins"]} 题，同时漏掉 {control["losses"]} 题。'
+            f'主请求{change} ${abs(control["main_difference"])/1e9:.6f}，另计分类费 ${control["router_nano"]/1e9:.6f}。'
             '重新生成引入的差异也会影响这两个数字。')
     timing=details["gh_selector"]
     if timing["n"]:
