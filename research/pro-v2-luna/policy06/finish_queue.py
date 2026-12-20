@@ -17,7 +17,7 @@ def tasks(i):
 
 
 item = int(sys.argv[3]) if len(sys.argv) > 3 else 39
-assert item in (39,47) and node in (4,0 if item == 39 else 2)
+assert item in (39,47) and node in (4,0 if item == 39 else 1)
 assert not any(p.exists() for p in tasks(item))
 if node == 4:
     assert Path("stop").exists()
