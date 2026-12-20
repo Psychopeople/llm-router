@@ -6,13 +6,12 @@ and applyRun are loaded from the frozen JS artifacts for all levels.
 """
 from contextlib import contextmanager
 import json
-import os
 from pathlib import Path
 import sys
 import tempfile
 
 from audit_tests import check
-from . import order_replay as replay, gh_native as gh
+from . import order_replay as replay, gh_native as gh, gh_runtime
 
 LEVELS=("economy","balanced","robust")
 EXPECTED={"economy":100,"balanced":500,"robust":2500}
@@ -37,7 +36,7 @@ def selector(level):
     with tempfile.TemporaryDirectory(prefix="gh-aw-level-") as td:
         path=Path(td)/"gh_driver.cjs"
         path.write_bytes(driver(level))
-        args=[os.environ.get("GH_NODE") or "node",path,folder]
+        args=[gh_runtime.node(),path,folder]
         yield lambda histories:gh._call(args,histories)
 
 
@@ -48,7 +47,7 @@ def boundary(groups):
     evolving=[[] for _ in schedule]
     with selector("balanced") as select:
         for j in range(10):
-            expected=gh._adaptives(evolving)
+            expected=gh_runtime.decisions(evolving)
             check(select(evolving)==expected,"balanced driver diverged")
             for i,(d,h) in enumerate(zip(expected,evolving,strict=True)):
                 a=d["effort"]

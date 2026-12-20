@@ -6,11 +6,11 @@
 
 ## 1 · 只读复核
 
-PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命令不会调用付费 API 或更新工作流反馈。带 `--final` 的 005 命令需要 550 份判分、所有工作节点的回放文件及历史账本。完整对照还需要 Go 1.27 和原生构建目录。在新环境按 [vLLM 说明](VLLM.md) 预先编译两份 Go 二进制。本次 Windows 构建物按 SHA-256 校验。
+PowerShell 使用 Python 3.12、NumPy、[Node 22.16.0](gh_native.md#冻结工作流的运行时) 和实验构建产物。以下命令不会调用付费 API 或更新工作流反馈。带 `--final` 的 005 命令需要 550 份判分、所有工作节点的回放文件及历史账本。完整对照还需要 Go 1.27 和原生构建目录。在新环境按 [vLLM 说明](VLLM.md) 预先编译两份 Go 二进制。本次 Windows 构建物按 SHA-256 校验。
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_gh_clock survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -60,7 +60,7 @@ python -B -m survey.report --final
 | [Switchyard](stage_native/README.md) | libsy 原版 StageRouter 和直接分类 | 按链接用 Rust 1.96.1 和 musl 构建，运行自检。去符号后的 Linux 产物放在 `local/survey05/stage05`。 |
 | [CodeWhale](cw_native/README.md) | 上游两问、阈值、清单、解析器 | 运行 `python -B survey/cw_native/prepare.py`。Windows 原生构建用于单测，静态 Linux 产物为 `local/survey05/cw-native-linux`。未复制客户端的鉴权、持久化和工具循环。 |
 | [LiteLLM](https://github.com/BerriAI/litellm/tree/v1.113.2/litellm/router_strategy/complexity_router) | [native_adapters.py](native_adapters.py)、[routing.py](routing.py) | 复用执行环境中的 1.113.2。注册三个模型别名。复杂度路由用原版 Jev 客户端接口连接冻结服务，旧 Session Policy 使用实验 004 的 Go 程序和先验。 |
-| [gh-aw 和 AWF](gh_native.md) | `gh_native.table`、`gh_native.adaptive` | 运行 `python -B -m survey.gh_build --fetch`。网关端需要 Node 18 及以上，本次为 22.16.0。仅控制端运行 JS。 |
+| [gh-aw 和 AWF](gh_native.md) | `gh_native.table`、`gh_native.adaptive` | 运行 `python -B -m survey.gh_build --fetch`。选择器部署和离线证据复核都使用 Node 22.16.0。正式调用时仅控制端运行 JS。 |
 | [Open-Jev](https://huggingface.co/ZefanCai/Open-Jev-2B) | [judge.py](judge.py) | llm-router-3 的既有 Open-Jev 冻结环境，2B 权重、INT8 加速、官方 compile_request 和 format_response。校验 `versions.json` 中温度、模型头、分数及接口摘要。不读取判分、补丁或其他组的结果。 |
 
 源代码的固定版本、独立适配边界和各自验收用例见链接。原先的 [stage.py](stage.py)、[cw.py](cw.py)、[gh_routes.py](gh_routes.py) 仅作离线差异对照。正式启动使用部署后的 `cw.py`，该文件来自 `cw_native/__init__.py`，内容哈希已冻结。任何上游库或工具不可用都会阻止对应正式调用。

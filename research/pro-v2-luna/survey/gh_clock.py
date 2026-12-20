@@ -72,6 +72,8 @@ if __name__ == "__main__":
         require(gh_native.root() == Path.cwd() and gh_native.digest(Path("gh_native.py")) == sys.argv[2]
                 and gh_native.digest(Path("gh_driver.cjs")) == sys.argv[3], "source")
         node = Path("node").resolve() if Path("node").is_file() else "node"
+        require(isinstance(node,Path) and gh_native.digest(node)
+                == "8142d37c6f2f372ef040419e7a111a6baf17df89f8078d02447d6c639ae20c1d", "Node executable")
         require(subprocess.check_output([node, "--version"]).strip() == b"v22.16.0", "Node version")
         path = Path("adaptive.json")
         before = path.read_bytes()

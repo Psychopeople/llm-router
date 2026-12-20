@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 
 from audit_tests import check
-from . import gh_native as gh
+from . import gh_native as gh, gh_runtime
 from .plan import LEVELS
 
 SEED=20261220
@@ -52,7 +52,7 @@ def assemble(g,trial,order,levels,roles):
                 **{a:levels.count(s) for a,s in SYMBOL.items()})
 
 
-def play(g,schedule,offset=0,selector=gh._adaptives):
+def play(g,schedule,offset=0,selector=gh_runtime.decisions):
     # Read the selected cell only after the unmodified JS has decided.
     history=[[] for _ in schedule]
     levels=[""]*len(history)

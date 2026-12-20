@@ -20,7 +20,7 @@ class LevelTest(unittest.TestCase):
             prior=prior+[dict(effort=d["effort"],usd=.003+j*.0001,solved=int(j!=2))]
             sample.append(prior)
         with m.selector("balanced") as choose:
-            self.assertEqual(choose(sample),m.gh._adaptives(sample))
+            self.assertEqual(choose(sample),m.gh_runtime.decisions(sample))
         for k in ("economy","robust"):
             with m.selector(k) as choose:
                 [d]=choose([[]])

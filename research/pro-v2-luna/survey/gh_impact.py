@@ -5,7 +5,7 @@ no paired outcome at that position, so never feed a later grade into that run.
 """
 from hashlib import sha256
 import json
-from . import gh_native, readonly_timeout as timeout
+from . import gh_runtime, readonly_timeout as timeout
 
 POSITION = 42  # zero-based, confirmed by the lease in the authenticated trace
 
@@ -32,7 +32,7 @@ def scenarios(sequence, events):
             ("plus_025", 25_000_000), ("plus_100", 100_000_000), ("plus_3000", 3_000_000_000)]
 
 
-def replay(sequence, events, *, final=False, choose=gh_native._adaptives):
+def replay(sequence, events, *, final=False, choose=gh_runtime.decisions):
     if not final and len(sequence) <= POSITION+1:
         return []
     require(POSITION+1 < len(sequence) <= 50 and (not final or len(sequence)==50), "sequence length")

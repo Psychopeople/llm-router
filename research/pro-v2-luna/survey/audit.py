@@ -10,7 +10,7 @@ import sys
 
 from audit_tests import check, required_counts, unique
 from dynamic.audit import bill, unique_id
-from . import allocation, gh_native, recovery, vela_extra
+from . import allocation, gh_runtime, recovery, vela_extra
 from .plan import ARMS, WORKERS, LEVELS, JEV, RUN
 from .replay import digest
 
@@ -244,7 +244,8 @@ def verify_workflow(sequence,episodes,final):
                   and e["patch"]==v["patch"],ctx+" 判分或成本")
     if final:
         check(len(sequence)==50 and len(history)==50,"工作流未完成")
-        rebuilt=gh_native._adaptives(inputs)
+    if inputs:
+        rebuilt=gh_runtime.decisions(inputs)
         for e,decision in zip(sequence,rebuilt,strict=True):
             check(e["decision"]==decision,f'adaptive #{e["index"]} 上游 JS 决策不一致')
 
