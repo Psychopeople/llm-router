@@ -55,10 +55,11 @@ def report(groups, requests, findings):
     rows = []
     for a, t in totals.items():
         rows.append([LABELS[a], f"{t['solved']}/{len(INDICES)}", ratio(t["solved"],len(INDICES)),
-                     price(t["nano"]), price(t["nano"]/len(INDICES)), t["calls"],
+                     price(t["nano"]), price(t["nano"]/len(INDICES)),
+                     price(t["nano"]/t["solved"]) if t["solved"] else "—", t["calls"],
                      f"{100*(t['nano']/totals['bidir']['nano']-1):+.1f}%" if a!="bidir" else "基准"])
-    table("方法 通过 通过率 总费用（美元） 平均每题 请求数 较双向费用变化", rows)
-    p("费用按原实验单价和回执复算。通过表示官方要求的测试全部通过。所有组都计入失败题开销。"
+    table("方法 通过 通过率 总费用（美元） 平均每题 每通过一题 请求数 较双向费用变化", rows)
+    p("费用按原实验单价和回执复算。通过表示官方要求的测试全部通过。每通过一题的费用为组内总费用除以通过数，包含失败题开销。"
       "每组每题只生成一次，一题就能影响 10 个百分点，无法用这组结果证明通过率等价。")
     section("四组做法")
     table("方法 选档方法 想验证的问题", [
@@ -96,6 +97,11 @@ def report(groups, requests, findings):
     table("前者对后者 仅前者过 仅后者过 前者更便宜的题数 总费用变化 95%重采样区间",rows)
     p("变化按两组总费用之比计算，负值表示前者更便宜。以题为单位做 20,000 次配对 Bootstrap，"
       "按 2.5% 和 97.5% 分位数给出探索性区间。它没有计入模型重复生成和种子变化带来的额外不确定性。")
+    common = [i for i in INDICES if all(groups[a][i]["solved"] for a in ARMS)]
+    if common:
+        values = "、".join(LABELS[a]+" "+price(sum(groups[a][i]["nano"] for i in common)) for a in ARMS)
+        p(f"四组均通过的 {len(common)} 题（{tasks(common)}），各组总费用为 {values} 美元。"
+          "这个子集按判分结果选出，仅用于查看共同完成的任务，不替代全量比较。")
     section("Token 与缓存")
     rows = []
     for a,t in totals.items():
