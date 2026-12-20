@@ -342,8 +342,22 @@ def continued(folder,groups,pairs):
               round(doc["cost"]*1e9)==sum(int(x["nano"]) for x in groups[a,27][:step-1]),a+" continuation proof")
 
 
+def check_reads(summary,totals,groups):
+    main=defaultdict(Counter)
+    for (arm,_),requests in groups.items():
+        for r in requests:
+            main[arm].update({k:int(r[k] or 0) for k in ("hit","prompt")})
+    for arm,v in summary.items():
+        for label,t in (("",totals[arm]),("main_",totals[arm] if arm in HISTORY else main[arm])):
+            check(t["prompt"]>0 and int(v[label+"hit"])==t["hit"] and int(v[label+"prompt"])==t["prompt"]
+                  and abs(float(v[label+"hit_pct"])-100*t["hit"]/t["prompt"])<=0.000501,
+                  arm+" "+label+"cache read share")
+
+
 def check_cache(folder,groups,details):
     scope=Counter()
+    warm=defaultdict(lambda:defaultdict(list))
+    zeros=set()
     profiles=defaultdict(Counter)
     gaps=defaultdict(Counter)
     for (arm,i),group in groups.items():
@@ -365,11 +379,26 @@ def check_cache(folder,groups,details):
             gap=int(before["prompt"])-hit
             check(int(r["cache_gap"])==gap and r["previous_prompt"]==before["prompt"],ctx+" cache gap")
             prior_cold=int(before["hit"])+int(before["write"])==0
+            if turn=="stay" and hit==0:
+                zeros.add((i,int(r["step"]),int(before["prompt"])))
+            if not prior_cold:
+                warm[arm,i]["stay" if turn=="stay" else "switch"].append((gap,hit,int(r["prompt"])))
             for a in (arm,"all"):
                 profiles[a,turn].update(n=1,prompt=int(r["prompt"]),previous_prompt=int(before["prompt"]),
                    hit=hit,writes=int(r["write"]),zero=int(hit==0),positive=int(hit>0),
                    previous_no_cache=int(prior_cold),no_read_after_uncached=int(prior_cold and not hit))
                 gaps[a,turn][gap]+=1
+    check([list(z) for z in sorted(zeros)]==details["cache"]["zero_stay"],"zero cache reads")
+    mixed=unique(rows(folder,"cache_within"),episode,"cache_within")
+    matched=unique(details["cache"]["within"],episode,"warm JSON")
+    check(mixed.keys()==matched.keys()=={k for k,v in warm.items() if len(v)==2},"within-trajectory coverage")
+    for key,v in mixed.items():
+        check({k:str(t) for k,t in matched[key].items()}==v,str(key)+" warm JSON")
+        for mode,batch in warm[key].items():
+            values=[x[0] for x in batch]
+            expected=(len(batch),min(values),max(values),sum(values),sum(x[1] for x in batch),sum(x[2] for x in batch))
+            check(tuple(int(v[mode+"_"+k]) for k in ("n","min","max","gap","hit","prompt"))==expected,
+                  str(key)+" warm "+mode)
     table=unique(rows(folder,"cache_turns"),lambda r:(r["arm"],r["turn"]),"cache_turns")
     summary=unique(details["cache"]["directions"],lambda r:r["turn"],"cache summary")
     check(profiles.keys()==table.keys() and details["cache"]["counts"]==dict(scope)
@@ -463,6 +492,7 @@ def verify(folder=ROOT):
     compare_headers(folder,groups,pairs,details)
     omissions(folder,pairs,details)
     continued(folder,groups,pairs)
+    check_reads(summary,totals,groups)
     check_cache(folder,groups,details)
     timings(folder,groups,details)
     print(f"17 x 50 tasks, {len(groups)} new episodes, {len(seen)} API requests, "

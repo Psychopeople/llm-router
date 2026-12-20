@@ -207,6 +207,7 @@ def summaries(groups,events,evidence,cases,queues=QUEUES):
                and e["choice"]["reason"] not in ("task_hold","format_retry")]
         compute=[e["judge"]["compute_us"]/1000 for e in selected if e["judge"]]
         total=compare.aggregate(g,g.keys())
+        primary={k:total[k]-sum(e["extra"][k] for e in selected) for k in ("hit","prompt")}
         def counts(c):
             r={k:c[k] for k in COUNTS+MOVES+DYNAMIC}
             if old:
@@ -221,6 +222,8 @@ def summaries(groups,events,evidence,cases,queues=QUEUES):
         rows.append(dict(arm=arm,origin="history" if old else "survey05n",n=len(g),solved=total["solved"],
             rate=round(total["solved"]/len(g)*100,4),**counts(total),per_case=usd(total["nano"]/len(g)),
             per_solved=usd(total["nano"]/total["solved"]) if total["solved"] else None,
+            main_prompt=primary["prompt"],main_hit=primary["hit"],
+            main_hit_pct=round(100*primary["hit"]/primary["prompt"],3),
             hit_pct=round(100*total["hit"]/total["prompt"],3),p50_ms=qtile(times,.5),p95_ms=qtile(times,.95),
             latency_scope=latency_scope(arm) if not old else None,
             jev_p50_ms=qtile(compute,.5),agent_s=round(total["seconds"],3) if not old else None,
@@ -302,6 +305,7 @@ def publish(final):
     steps=[step_row(e) for e in order]
     cache_rows,cache=cache_turns.annotate(steps)
     if cache_rows:table(dest/"cache_turns.csv",cache_rows)
+    if cache["within"]:table(dest/"cache_within.csv",cache["within"])
     channels=vllm_openings.checked_rows(vllm_openings.native_rows(),order,final)
     if channels:table(dest/"vllm_routes.csv",channels)
     controls=replicates.contrasts(groups)

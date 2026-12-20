@@ -87,7 +87,7 @@
    <div class="scroll" tabindex="0" role="region" aria-label="相邻主请求的缓存读数">
     <table class="account"><thead><tr><th scope="col">方向</th><th scope="col">请求</th><th scope="col">有缓存读</th><th scope="col">上次输入</th><th scope="col">本次输入</th><th scope="col">本次缓存读</th><th scope="col">占本次输入</th><th scope="col">单次差值范围</th></tr></thead><tbody id="cache-rows"></tbody></table>
    </div>
-   <p>本次输入含新增工具输出，读占比也会受新增文本长度影响。<a href="cache_turns.csv">分组读数与差值分布</a></p>
+   <p>本次输入含新增工具输出，读占比也会受新增文本长度影响。<a href="cache_turns.csv">分组读数与差值分布</a> · <a href="cache_within.csv">同一轨迹内对照</a></p>
   </details>
   <div class="print" id="print-ledger"></div>
  </section>

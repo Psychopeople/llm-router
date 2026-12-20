@@ -141,6 +141,8 @@ python -B -m survey.report --final
 
 [逐请求记录](steps.csv) 的 cache_turn 将开局、格式重试、没有回执、网关已过期、上一步未完成的情况单列。其余工具轮比较同一会话中相邻主请求，核对上次提交档位和 configuration_update 数量。previous_prompt 是上一主请求的全部输入，cache_gap 等于该数减去本次 hit，保留正负号。清单分类不插入主请求序列。分组和累计值见 [cache_turns.csv](cache_turns.csv)，gap_counts 以 `差值=出现次数` 表示。previous_no_cache 表示前一次用量完全没有缓存读和写。读数来自用量回执，无法确认服务端缓存位于哪台机器或某个 Token 的来源。不能把总输入减缓存读当成换档损失。公开脚本会从逐请求表独立复算。
 
+[同轨迹比较](cache_within.csv) 只包含上一主请求有缓存读或写，而且同一组同一道题内同时出现保持和换档的轨迹。每行分别给出换档和保持时的次数、差值范围与总和、读取及输入总量。`summary.csv` 中 `main_hit_pct` 只算主请求，`hit_pct` 另外包含 CodeWhale 清单分类。没有用量的主请求不参与这两个比值，相关分类调用有回执时仍计入总量。
+
 ### 核对缺少用量的请求
 
 [逐步记录](steps.csv) 用 unpriced 标明未收到用量的主请求，known_usd 只计能核对的部分。汇总、逐题与配对 CSV 的 cost_basis 为 complete 或 known_subtotal。前者有完整计量，后者是费用下限。配对表的 reference_nano 与 known_nano 均只取同题交集，参照必须有完整用量。若已知部分较省，missing_to_parity_usd 给出还差多少美元就与参照持平。该列留空代表已完整计价或已知小计已达参照价格。节省率的抽样区间不会估计缺失金额。在可确认的低价排名与达标数中只采用有完整账目的组，所有判分照常保留。

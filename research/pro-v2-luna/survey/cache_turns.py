@@ -36,6 +36,8 @@ def annotate(steps):
     buckets=defaultdict(Counter)
     gaps=defaultdict(Counter)
     counts=Counter()
+    paired=defaultdict(list)
+    zeros=set()
     for cur in steps:
         key=(cur["arm"],cur["index"])
         before=previous.get(key)
@@ -46,6 +48,10 @@ def annotate(steps):
         if name not in DIRECTIONS:continue
         gap=before["prompt"]-cur["hit"]
         cur.update(previous_prompt=before["prompt"],cache_gap=gap)
+        if before["hit"]+before["write"]>0:
+            paired[key].append((name,gap,cur["hit"],cur["prompt"]))
+        if name=="stay" and not cur["hit"]:
+            zeros.add((cur["index"],cur.get("step"),before["prompt"]))
         for k in (("all",name),(cur["arm"],name)):
             gaps[k][gap]+=1
             buckets[k].update(n=1,hit=cur["hit"],prompt=cur["prompt"],previous_prompt=before["prompt"],
@@ -60,7 +66,18 @@ def annotate(steps):
                          hit_pct=round(100*c["hit"]/c["prompt"],4),gap_min=min(hist),gap_max=max(hist),
                          gap_counts="|".join(f"{k}={v}" for k,v in sorted(hist.items()))))
     overall=[v for v in rows if v["arm"]=="all"]
-    return rows,dict(counts=dict(counts),directions=overall)
+    mixed=[]
+    for (arm,i),items in sorted(paired.items()):
+        stay=[item for item in items if item[0]=="stay"]
+        switch=[item for item in items if item[0]!="stay"]
+        if not stay or not switch:continue
+        record=dict(arm=arm,index=i)
+        for label,group in (("switch",switch),("stay",stay)):
+            _,values,reads,prompts=zip(*group,strict=True)
+            record.update({label+"_n":len(group),label+"_min":min(values),label+"_max":max(values),
+                           label+"_gap":sum(values),label+"_hit":sum(reads),label+"_prompt":sum(prompts)})
+        mixed.append(record)
+    return rows,dict(counts=dict(counts),directions=overall,within=mixed,zero_stay=sorted(zeros))
 
 
 def describe(stats):
@@ -81,6 +98,18 @@ def describe(stats):
         comparison+=f'保持档位时，{same} / {keep["n"]} 次也有相同差值。'
         if keep["zero"] and keep["no_read_after_uncached"]==keep["zero"]:
             comparison+=f'保持档位的 {keep["zero"]} 次零命中，前一请求均未报告缓存读写。'
+    if keep and len(stats["zero_stay"])==1 and keep["zero"]:
+        i,step,p=stats["zero_stay"][0]
+        comparison+=f'这些零命中都出现在第 {i+1} 题第 {step} 步，上次输入为 {p:,} Token。'
+    paired=stats["within"]
+    if paired:
+        def detail(k):
+            n=sum(r[k+"_n"] for r in paired)
+            lo=min(r[k+"_min"] for r in paired)
+            hi=max(r[k+"_max"] for r in paired)
+            return f"{n:,} 次，差值"+(f"均为 {lo}" if lo==hi else f"为 {lo} 到 {hi}")
+        comparison+=(f'只看前次有缓存读写且既有保持又有换档的 {len(paired)} 条同组同题轨迹，'
+                     f'换档 {detail("switch")}，保持 {detail("stay")}。')
     return (f'新组有 {n} 次可比较的工具轮换档，其中 {positive} 次有缓存读取。'
             '差值用上一主请求的输入量减去本次缓存读取量。'+comparison+
             f'另列 {counts["expired"]} 次会话过期、{counts["incomplete"]} 次上一步未完成和 '
