@@ -192,7 +192,7 @@ def markdown(dest,details,groups,vs,info,top,seq):
            [[NAMES[a],v["n"],v["extra_calls"],f'${v["extra_nano"]/1e9:.9f}',f'{v["extra_compute_us"]/1e6:.1f}',
              v["different_steps"],v["different_cases"]] for a,v in details["turn_stats"].items()]),
         "另用 gh-aw 上游 Go 路由表只提供 Luna 三档，按每一条原始开局重新选档，仅比决策。历史固定 High 的 50 个首轮输入也单独核对。不同候选池的回放没有额外判分。",
-        "[CodeWhale 逐题额外调用](turns.csv) · [gh-aw 两种候选池](offers.csv) · [vLLM 信号对照](VLLM.md) · [逐题通道复核](vllm_routes.csv) · [Switchyard 前缀](stage_native/prefix_check.md) · [状态行对照](stage_observations.csv) · [结构化请求长度](direct_inputs.csv) · [原始输入换档对照](direct_contrast.csv) · [节点迁移](allocation.csv) · [CodeWhale 清单边界](cw_native/CATALOG.md) · [LiteLLM 传输](LITELLM.md) · [逐请求本机复核](lite_transport.csv) · [档位覆盖检查](lite_precedence.csv) · [gh-aw 顺序回放](orders.csv)",
+        "[CodeWhale 逐题额外调用](turns.csv) · [gh-aw 两种候选池](offers.csv) · [vLLM 信号对照](VLLM.md) · [逐题通道复核](vllm_routes.csv) · [Switchyard 前缀](stage_native/prefix_check.md) · [状态行对照](stage_observations.csv) · [结构化请求长度](direct_inputs.csv) · [Switchyard 原始输入](direct_contrast.csv) · [CodeWhale 与 LiteLLM 原始输入](native_inputs.csv) · [节点迁移](allocation.csv) · [CodeWhale 清单边界](cw_native/CATALOG.md) · [LiteLLM 传输](LITELLM.md) · [逐请求本机复核](lite_transport.csv) · [档位覆盖检查](lite_precedence.csv) · [gh-aw 顺序回放](orders.csv)",
         "## gh-aw 如果改变答题顺序或失败代价",
         "以下只用固定档历史成绩。每次先执行原版 JS，再查所选档位的历史成败和费用。每种失败代价使用相同的 1,000 个排列。三档的美元换算比例固定，正式实验仅使用 balanced。表中为排列分布，不能解读成新题通过率或 1,000 次独立模型实验。",
         note_table(["设置","一次失败代价","通过数中位","通过数 P5–P95","费用中位","49 次 Low 的序列","达到 Medium 通过数且更省"],
@@ -312,6 +312,19 @@ def build(final=False):
     for a,n in details["lite_transport"].items():
         if n:
             info[a]["observed"]+=(f' 另在本机模拟接口复核 {n} 个请求前缀。实际部署名走 Responses，实验的逻辑档位名走 Chat Completions。核对消息、工具与推理设置，未调用外部模型。')
+    for a,m in details["native_inputs"].items():
+        if not m["n"]:continue
+        scope=f'原生输入有 {m["scored"]}/{m["n"]} 个开局可重新判别，{m["changed"]} 次选档与实验摘要不同。'
+        if a=="complexity":
+            text=(f' 另把原始消息列表交给 LiteLLM 原生预路由钩子。{m["calls"]} 次调用中，'
+                  f'{m["same_as_opening"]} 次送进分类器的内容与本题开局完全相同。'+scope+
+                  f'重放其中能配对的 {m["matched"]} 个请求，与实测档位不同 {m["matched_changes"]} 次。')
+        else:
+            text=(' 另由 CodeWhale 原版 Rust 直接处理首条用户消息，两组复用同一次两问判别。'
+                  f'其中 {m["cutoff"]} 条触发原生 4,000 字符限制。'+scope+
+                  f'有 {m["accepted"]} 次达到层级采纳门槛。')
+            if a=="saving":text+=f'节费门槛拦截了 {m["gate"]} 次 Strong。'
+        info[a]["observed"]+=text+'这里只复核选档，无法推断换用原始输入后的通过率。'
     channels=details["vllm_openings"]
     if channels["n"]:
         info["mom"]["observed"]+=(f' 匹配的 {channels["n"]} 个开局得分为 {channels["min_score"]:.3f} 至 '

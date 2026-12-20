@@ -53,3 +53,7 @@ decision = cw.parse(classifier_text)
 ```
 
 正式使用应传入 Open-Jev 原生 confidence。为兼容仅含分布的历史离线接口，省略 confidence 时采用最大选项概率并记录 `confidence_source=winning_probability`。两种定义下的回退次数不可直接比较。单测检查原始模板指纹、4,000 字符截断、双维投影、弃权和置信度、清单解析、10,001 个整数基点的节费判断。
+
+### 首次用户请求的输入对照
+
+[原始消息复核](../native_turns.py) 将同一题真实的首条用户消息交给上游 `decision_request_body`，包括所有换行。程序检查该函数是否按 4,000 个 Unicode 字符截断和追加省略号。统一摘要只作配对参照，不附加到原生输入。分别用关、开节费门槛的 Rust 选择器处理相同的原生两问分数。见 [逐题表](../native_inputs.csv) 中的 dual、saving 行和 [复核流程](../RUNBOOK.md)。

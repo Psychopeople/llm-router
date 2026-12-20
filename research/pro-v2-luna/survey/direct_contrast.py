@@ -55,23 +55,26 @@ def worker(inspect_prefix, payload, phase):
             and payload[r["request_id"]]["native"] is not None}
 
 
-def lengths(tokenizer, records, prompts):
-    require(len(records) == 1 and records[0]["id"] == "route" and
-            set(records[0]["answer_keys"]) == set(LEVELS), "route question")
+def lengths(tokenizer, records, prompts, arm="classifier"):
+    expected = {"classifier":{"route":set(LEVELS)},
+                "complexity":{"tier":{"SIMPLE","MEDIUM","COMPLEX","REASONING"}},
+                "dual":{"tier":{"fast","strong"}, "thinking":{"off","high","max"}}}[arm]
+    require(len(records)==len(expected) and {r["id"]:set(r["answer_keys"]) for r in records}==expected,
+            "wrong classifier options")
     rendered = [tokenizer.apply_chat_template([{"role": "user", "content": x}],
                 tokenize=False, add_generation_prompt=True, enable_thinking=False)
-                for x in prompts(records[0])]
+                for record in records for x in prompts(record)]
     encoded = tokenizer(rendered, padding=False, truncation=False)["input_ids"]
     sizes = list(map(len, encoded))
-    require(len(sizes) == 3 and min(sizes) > 0, "candidate lengths")
+    require(len(sizes)==sum(map(len,expected.values())) and min(sizes)>0, "candidate lengths")
     return sizes
 
 
-def infer_cached(cache, infer, key, text, questions, tag):
+def infer_cached(cache, infer, key, text, questions, tag, arm="classifier"):
     """A disconnect can resume only a hash-matched, independent offline forward."""
     path = cache / (key + "-" + tag + ".json")
     if not path.exists():
-        response = infer("classifier", text, questions)
+        response = infer(arm, text, questions)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(response, allow_nan=False))
         tmp.replace(path)
@@ -81,7 +84,7 @@ def infer_cached(cache, infer, key, text, questions, tag):
     return response
 
 
-def judge_side(payload, execute):
+def judge_side(payload, execute, user_inputs=False):
     import judge
     pins = payload["pins"]
     root = judge.ROOT
@@ -96,11 +99,14 @@ def judge_side(payload, execute):
                       HF_HUB_DISABLE_TELEMETRY="1", TOKENIZERS_PARALLELISM="false",
                       OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
     sys.path.insert(0, str(root / "open-jev"))
-    cache = home / EPOCH
+    cache = home / ("user-inputs-v1" if user_inputs else EPOCH)
     if execute:
         # Never start a second full model while formal decisions are being made.
         pid = Path("judge.pid").read_text().strip()
         require(not Path("/proc", pid).exists(), "online judge is still running")
+        import fcntl
+        replay_lock=(home/"offline-model.lock").open("a")
+        fcntl.flock(replay_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         cache.mkdir(exist_ok=True)
         with TemporaryDirectory() as tmp:
             judge.HERE = Path(tmp)
@@ -118,28 +124,34 @@ def judge_side(payload, execute):
         key = row["request_id"]
         require(len(key) == 32 and all(ch in "0123456789abcdef" for ch in key) and key not in out, "request ID")
         old = json.loads((home / "scores" / (key + ".json")).read_bytes())
-        require(old["id"] == key and old["arm"] == "classifier" and old["state_hash"] == row["summary_hash"]
+        arm=row["arm"] if user_inputs else "classifier"
+        require(not user_inputs or arm in ("dual","complexity"), "unexpected user input")
+        require(old["id"] == key and old["arm"] == arm and old["state_hash"] == row["summary_hash"]
                 and hash_json(state) == row["native_hash"] and hash_json(questions) ==
                 row["question_hash"] == old["question_hash"], "unaligned state")
-        sizes = lengths(tokenizer, compile_request(state, questions), candidate_prompts)
+        sizes = lengths(tokenizer, compile_request(state, questions), candidate_prompts, arm)
         result = dict(row=row, sizes=sizes, native=None, control=False)
         if execute:
             if item["control"] is not None:
                 require(hash_json(item["control"]) == row["summary_hash"], "summary changed")
-                probe = infer_cached(cache, infer, key, item["control"], questions, "summary")
+                probe = infer_cached(cache, infer, key, item["control"], questions, "summary", arm)
                 require(all(probe[k] == old[k] for k in ("logits", "scores", "answers", "processed", "logical")),
                         "summary did not reproduce")
                 result["control"] = True
             if max(sizes) <= LIMIT:
-                result["native"] = infer_cached(cache, infer, key, state, questions, "native")
+                result["native"] = infer_cached(cache, infer, key, state, questions, "native", arm)
                 require(result["native"]["logical"] == sum(sizes), "candidate token mismatch")
         out[key] = result
     return out
 
 
 def dispatch(phase, payload):
-    if phase in ("measure", "infer"):
-        return judge_side(payload, phase == "infer")
+    if phase in ("measure", "infer", "turn-measure", "turn-infer"):
+        return judge_side(payload, phase in ("infer","turn-infer"), phase.startswith("turn-"))
+    if phase in ("turn-extract","turn-return"):
+        env=dict(__name__="native_turns",__package__=None)
+        exec(compile(payload["module"],"<survey.native_turns>","exec"),env)
+        return env["worker"](payload,phase)
     env = dict(__name__="direct_input", __package__=None)
     exec(compile(payload["module"], "<survey.direct_input>", "exec"), env)
     return worker(env["measure"], payload["responses"], phase)

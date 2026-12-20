@@ -11,7 +11,7 @@ from audit_tests import check
 import compare
 from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
-from . import direct_contrast, gh_clock, gh_impact, lite_precedence, vllm_openings
+from . import direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
@@ -347,6 +347,10 @@ def publish(final):
             for sess,v in rep.items():proofs.append(dict(node=n,session=sess,**v))
         table(dest/"replay.csv",sorted(proofs,key=lambda r:(r["arm"],r["index"])))
         traces={r["session"]:r["trace_sha256"] for r in proofs}
+    turn_file=audit.CACHE/"native-turns.json"
+    raw_turns=json.loads(turn_file.read_bytes()) if turn_file.exists() else {}
+    native_inputs=native_turns.validate(raw_turns,order,queues,traces,final)
+    if native_inputs:table(dest/"native_inputs.csv",native_inputs)
     stage=[]
     forms=[]
     for n in WORKERS:
@@ -367,7 +371,7 @@ def publish(final):
                  gh_selector=dict(n=len(elapsed),p50_ms=qtile(elapsed,.5),p95_ms=qtile(elapsed,.95)),
                  feedback_cost=gh_impact.summary(fee_rows),price_levels=prices,order_replay=order_replay.summarize(randomized,groups),
                  precedence=dict(n=len(overrides),overridden=sum(o["override"] for o in overrides)),
-                 vllm_openings=vllm_openings.summary(channels),
+                 native_inputs=native_turns.summarize(native_inputs),vllm_openings=vllm_openings.summary(channels),
                  stage_observations=stage_replay.stats(paired_stage),lite_transport=lite,sensitivity=robust,turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
                  unpriced=sum(r["unpriced"] for r in summary[len(HISTORY):]),

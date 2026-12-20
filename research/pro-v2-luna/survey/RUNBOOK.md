@@ -10,7 +10,7 @@ PowerShell 使用 Python 3.12、NumPy、[Node 22.16.0](gh_native.md#冻结工作
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -51,6 +51,12 @@ python -B -m survey.report --final
 [原生输入配对](direct_contrast.py) 复用 DirectClassifier 的 input 与 questions。默认只用冻结的分词器测量每个选项，检查包括聊天模板在内的最长候选。需要重新判别时先完成全量审计和 decision_check，确认已结束正式调用，再关闭本轮的在线 judge.py。运行 `python -B -m survey.direct_contrast --score`。重放进程发现正式判别器仍在运行会直接退出。离线重新加载相同权重、INT8 算子、模型头和温度，指纹不符即停止。每台执行机各取一个开局摘要验证原来分数，再处理所有能完整放入 4096 Token 的原版结构化输入。超限只报数量，不通过截断或摘要替代。最后将可用选择传回原执行机，逐一交给 Rust 选择器核对。
 
 结构化状态仅通过实验主机之间的 SSH 通道在内存传输，不写入报告。3 号机离线分数单独存放在 structured-prefix-v1，按请求 ID、内容和问题摘要核验，不进入正式 scores 目录、费用账本或工作流。完整回放生成 [direct_contrast.csv](direct_contrast.csv)，记录模型限制与在线 HTTP 限制、原生概率和实际档位之差。只回答输入形式是否改变选择，不产生新答案或新通过率。
+
+[首条用户消息与原生预路由](native_turns.py) 检查另外两种输入路径。用 `python -B -m survey.native_turns --probe 1` 可在已有部分轨迹时检查 1 号节点的取数、分词和传回路径。探针借用存档答案，只检查调用协议，不作为原生分数，也不写入结果。完整判分后，等 DirectClassifier 的本地推理退出，再执行 `python -B -m survey.native_turns --score`。两者共用排他锁，第二批使用独立的 user-inputs-v1 离线目录。
+
+- CodeWhale 的 dual 和 saving 每题核对首条用户消息与两问内容一致。把未做实验摘要的消息原样交给 Rust，保留其 4,000 字符截断和省略号。对输入只推理一次，再由原选择器分别应用两组设置，报告截断数、采纳、拦截和所选档位。未模拟用户在整段工具循环中再次发言。
+- LiteLLM 的 complexity 逐次将当时的消息列表交给原生 `async_pre_routing_hook`。无网络的传输替身只采集 Jev 收到的状态与问题。逐题保存状态哈希序列，单独计数格式重试和绕开分类器的请求。只在输入与本题开局完全相同时复用原生开局的新分数，再交给同一钩子，按请求 ID 对比正式档位。
+- 每台执行机、每种输入都先核验一个摘要的原始打分，校验八个对照和 100 份独立开局。生成 [native_inputs.csv](native_inputs.csv) 的 150 行，包含两组共享的 50 份 CodeWhale 判别。不会据此重算通过率、正式费用或计入新的 API 请求。
 
 ## 2 · 上游构建
 
@@ -105,6 +111,7 @@ python -B -m survey.gh_levels
 python -B -m survey.gh_clock
 # 确认在线 550 份判分和判别核验均已完成，按下文说明关闭本批次的 judge.py
 python -B -m survey.direct_contrast --score
+python -B -m survey.native_turns --score
 python -B -m survey.report --final
 ~~~
 
