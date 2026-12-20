@@ -25,6 +25,15 @@ def example():
 
 
 class PublicTest(unittest.TestCase):
+    def test_task_digest_locks_windows_and_git_copy_without_tolerating_edits(self):
+        original = (public.ROOT.parent/"cases.json").read_bytes()
+        unix = original.replace(b"\r\n",b"\n")
+        windows = unix.replace(b"\n",b"\r\n")
+        self.assertEqual(public.frozen_tasks(windows),public.frozen_tasks(unix))
+        for changed in (unix+b" ",unix.replace(b"\n",b"\r\n",1),windows.replace(b'"id"',b'"ID"',1)):
+            with self.assertRaisesRegex(ValueError,"case list"):
+                public.frozen_tasks(changed)
+
     def test_recompute_native_effort_and_reject_malformed_choices(self):
         direct={"route":{"low":.2,"medium":.3,"high":.5}}
         self.assertEqual(public.native_choice("classifier",direct,"x")["native"],"high")

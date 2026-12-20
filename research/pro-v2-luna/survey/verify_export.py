@@ -1075,11 +1075,18 @@ def timings(folder,groups,details):
                 check(abs(float(v[f"{prefix}_p{percent}_ms"])-q)<=0.000051,a+" timing quantile")
 
 
-def verify(folder=ROOT):
-    cases = (folder.parent/"cases.json").read_bytes().replace(b"\r\n",b"\n")
-    check(sha256(cases).hexdigest()==TASK_DIGEST,"different case list")
+def frozen_tasks(raw):
+    # The deployed copy was locked on Windows. Git stores exactly the same list with LF.
+    git = raw.replace(b"\r\n",b"\n")
+    cases = git.replace(b"\n",b"\r\n")
+    check(raw in (git,cases) and sha256(cases).hexdigest()==TASK_DIGEST,"different case list")
     tasks = [x["id"] for x in json.loads(cases)]
     check(len(tasks)==len(set(tasks))==50,"task count")
+    return tasks
+
+
+def verify(folder=ROOT):
+    tasks = frozen_tasks((folder.parent/"cases.json").read_bytes())
     base = unique(rows(folder.parent/"dynamic","pairs"),episode,"historical pairs")
     summary = unique(rows(folder,"summary"),lambda r:r["arm"],"summary")
     pairs = unique(rows(folder,"pairs"),episode,"pairs")
