@@ -1,0 +1,81 @@
+{
+  "arms": {
+    "complexity": {
+      "arm": "complexity",
+      "cost": 0.0,
+      "elapsed_s": 688.86,
+      "end": 1797731148.2093852,
+      "final_files": {
+        "attempts.jsonl": "52bbe3abe7528456d08c460694c7265453c398e799c215aa66f88452a6cf13e3",
+        "choices.jsonl": "db024d06d3fcadaf97611d0fb8b08aca136a64ea5c8256f20a0c371bf44c73cf",
+        "generated.json": "43767d0306c2fb0a27f57d11401faa75528d3ef04077a42f3f54104e4d577e7b",
+        "model.patch": "0de1b4ed6f1db6fc0fb16f7069afb01ea7f2b12a80f5f10a8ea54af78565eef4",
+        "traj.json": "c9dbed66a4bec368ba34ca29806a3501a3e0571cc8534351870f7e61e18c09cf"
+      },
+      "history": "221745a5f15c0f5197b79cabc04ff95eecfac098f5cfe478d1f031c7848b0ba4",
+      "image": "ghcr.1ms.run/scaleapi/swe-bench_pro-v2@sha256:274f56d5284cf366328d6d8ccc4055aa096fd128dffc062e77d40535a3845c24",
+      "key": "2a28cd06b77c4e74a0fc696e1dd6663a",
+      "nano": 5264240,
+      "prefix_messages": 2,
+      "prior_files": [
+        "62c7c7eb8b362c176930f34e87f28d05ec5a53f7598c5c74c98419a94b857685",
+        "ebd485bc7a2c6d11ae64287a06d7e5214f28e4c43b8071feb5b290106e9d4918",
+        "2daf3f0599118209e461fed145f031422ffc20ec9285a2355db1102ac17dff52"
+      ],
+      "request_input": "aa594d5320c57e0fcc4e4217eb4a57da5bbea16bc70a745c929e3f9cb51a8208",
+      "requests": 11,
+      "resumed": 1797730884.9936917,
+      "segment_s": 260.4,
+      "session": "217e7bcf7b9edde44a7009a4805fa94e",
+      "start": 1797730459.3472536,
+      "step": 1,
+      "workspace": null
+    },
+    "task": {
+      "arm": "task",
+      "cost": 0.00854646,
+      "elapsed_s": 1199.04,
+      "end": 1797731420.5219045,
+      "final_files": {
+        "attempts.jsonl": "d9647438368fd6f6bc035b494aebd4419313d05c05097a63a707b5d8f776c51b",
+        "choices.jsonl": "b5956220cd1eb9e162a0acd1afcebe9610023b9c90cea9a6318e8ad27e27a805",
+        "generated.json": "7e43e72ce4c79768e479485b9f0c7b1db0518f5db2ab36b0abda161c5f9c4ee3",
+        "model.patch": "b6a7b36e8cf2fbf587af5fa03da4604711464ce0e4f6cd6d4532cfafd6a9ce26",
+        "traj.json": "0df5c87fadc7ba644decc127d9afd1f0ee05b67524f9f229235001dcecf03c7c"
+      },
+      "history": "0c5e41d6ac1d95af4730205c2fe34c3b407bbe0564a133de616dd1d0d825f2ef",
+      "image": "ghcr.1ms.run/scaleapi/swe-bench_pro-v2@sha256:274f56d5284cf366328d6d8ccc4055aa096fd128dffc062e77d40535a3845c24",
+      "key": "625f1dea5f94434484feed15bd8a4c77",
+      "nano": 21339230,
+      "prefix_messages": 40,
+      "prior_files": [
+        "bc4f9ebbf51d77cf8e9cad8d37171d79d41697045ad6b27e79d57ac5c3d9ca41",
+        "ea50126ae78a8786a1a67209dd871d357d6b64c4f7024c22876f6ed7413b1cad",
+        "94f67d08ca3bb71bb70305514c1f761078112fbca32d16fc372df3c69ccc38f6"
+      ],
+      "request_input": "dba68b357ca8a11279c1ac8b7d729292ad23b0bf4eed9f1b5b105e7b2afb18b9",
+      "requests": 38,
+      "resumed": 1797730883.8510973,
+      "segment_s": 531.91,
+      "session": "49f763eaccecacb8bf0bd4a7342d3626",
+      "start": 1797730221.4814558,
+      "step": 15,
+      "workspace": "b6a7b36e8cf2fbf587af5fa03da4604711464ce0e4f6cd6d4532cfafd6a9ce26"
+    }
+  },
+  "preflight": {
+    "redeliveries": [
+      559,
+      "8b9197ada623597cf6736aa858b44e863e2b3fc6d6d4885b05078ce2f4262ed2"
+    ],
+    "routing": [
+      11269078,
+      "8e6e8a314bd6134cace99ed2237a819b147940a8c0d7ed2a88c01741af78d0dd"
+    ],
+    "wire": [
+      2445034,
+      "92df324a9d33382b58969a8e37558d6392fe95dc0cc78ff2a8849d2fd8c1e95c"
+    ]
+  },
+  "program": "4c0d60cd618a6143ba2e20d25fa96468800bfacd9f9cafe115f686583da70f15"
+}

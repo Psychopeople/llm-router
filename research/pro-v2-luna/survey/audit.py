@@ -10,7 +10,7 @@ import sys
 
 from audit_tests import check, required_counts, unique
 from dynamic.audit import bill, unique_id
-from . import allocation, gh_runtime, recovery, vela_extra
+from . import allocation, continuation, gh_runtime, recovery, vela_extra
 from .plan import ARMS, WORKERS, LEVELS, JEV, RUN
 from .replay import digest
 
@@ -292,6 +292,7 @@ def audit(data,final=False):
                 evidence[arm][i]=v
                 events.extend(steps)
         check(not replays,f"多余的回放 {node}")
+    continuation.verify(data,evidence,final)
     verify_workflow(data[0].get("adaptive",[]),evidence["adaptive"],final)
     if final:
         check(all(len(g)==50 for g in groups.values()),"缺少官方判分")

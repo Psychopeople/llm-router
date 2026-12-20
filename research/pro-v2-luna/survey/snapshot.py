@@ -43,6 +43,35 @@ def export():
         if len(prefix)!=move["bytes"] or sha256(prefix).hexdigest()!=move["sha256"]:
             raise ValueError("scheduler log changed after queue handoff")
         meta[field]=move
+    # Verify local-only failures against the gateway byte prefixes recorded
+    # immediately before the two unsent requests were continued.
+    if Path("wire.jsonl").exists():
+        sizes={"wire":2445034,"routing":11269078,"redeliveries":559}
+        keys=(b"625f1dea5f94434484feed15bd8a4c77",b"2a28cd06b77c4e74a0fc696e1dd6663a")
+        before={}
+        for name,size in sizes.items():
+            p=Path(name+".jsonl")
+            if p.exists() and p.stat().st_size>=size:
+                with p.open("rb") as f: b=f.read(size)
+                if any(k in b for k in keys) or not b.endswith(b"\n"):
+                    raise ValueError("nonempty earlier relay receipt")
+                before[name]=[len(b),sha256(b).hexdigest()]
+        meta["relay_before"]=before
+    if Path("review-27/proof.json").exists():
+        root=Path("review-27")
+        proof=json.loads((root/"proof.json").read_bytes())
+        task=json.loads(Path("../cases.json").read_bytes())[27]["id"]
+        if sha256((root/"continuation.py").read_bytes()).hexdigest()!=proof["program"]:
+            raise ValueError("changed recovery adapter")
+        for arm in ("task","complexity"):
+            a=proof["arms"][arm]
+            initial=root/"initial"/arm/task
+            d=Path("runs")/arm/task
+            old=[sha256((initial/f).read_bytes()).hexdigest() for f in ("attempts.jsonl","choices.jsonl","traj.json")]
+            new={f:sha256((d/f).read_bytes()).hexdigest() for f in ("attempts.jsonl","choices.jsonl","traj.json","model.patch","generated.json")}
+            if old!=a["prior_files"] or new!=a["final_files"]:
+                raise ValueError("changed original or resumed evidence")
+        meta["continued"]=proof
     if Path("review-39").exists():
         import vela_extra
         vela_extra.feature()
