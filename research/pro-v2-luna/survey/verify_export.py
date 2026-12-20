@@ -288,6 +288,47 @@ def evidence(folder, groups, pairs, details):
                       other["summary_hash"]==r["judge_input"], f"{name} {key} native input")
 
 
+def judge_clock(folder, groups, details, summary):
+    pieces = defaultdict(Counter)
+    stats = details["judge_time"]
+    for (arm, i), series in groups.items():
+        if arm not in JEV:
+            continue
+        for r in series:
+            if r["kind"]=="retry":
+                check(not r["judge_input"] and not r["judge_compute_ms"] and not r["queue_ms"],
+                      "retry unexpectedly classified")
+                continue
+            tag = "opening" if r["kind"]=="opening" else "switch" if int(r["change"]) else "hold"
+            c, q = [Decimal(r[k])*1000 for k in ("judge_compute_ms","queue_ms")]
+            total = int(r["latency_us"])
+            check(c==int(c) and q==int(q) and min(c,q,total-c-q)>=0, r["request_id"]+" classifier time")
+            split = dict(n=1, total_us=total, compute_us=int(c), queue_us=int(q), other_us=int(total-c-q))
+            for label in (arm,"all"):
+                pieces[label,tag].update(split)
+                peak = stats[label]["peak"]
+                check(peak["other_us"]>=split["other_us"],"larger time residual")
+                if peak["request_id"]==r["request_id"]:
+                    check(peak==dict(arm=arm,index=i,step=int(r["step"]),attempt=int(r["attempt"]),
+                                     request_id=r["request_id"],**split),"largest delay")
+                    pieces[label,"peak"].update(n=1)
+    published = unique(rows(folder,"judge_time"),lambda r:(r["arm"],r["phase"]),"timing records")
+    check(set(published)=={k for k in pieces if k[1]!="peak"} and set(stats)==set(JEV)|{"all"},"timer coverage")
+    for key,row in published.items():
+        check(all(count==int(row[k]) for k,count in pieces[key].items()), str(key)+" timer")
+    for arm,record in stats.items():
+        all_times = Counter()
+        for phase in ("opening","hold","switch"):
+            all_times.update(pieces[arm,phase])
+            check(pieces[arm,phase]["n"]==record[phase],arm+" phase counts")
+        check(pieces[arm,"peak"]["n"]==1 and all(record[k]==v for k,v in all_times.items()) and
+              record["tool_compute_us"]==record["compute_us"]-pieces[arm,"opening"]["compute_us"],
+              arm+" classifier totals")
+        if arm!="all":
+            check(int(summary[arm]["judge_calls"])==record["n"] and
+                  all(int(summary[arm][k])==record[k] for k in ("compute_us","queue_us")), arm+" service totals")
+
+
 def component_totals(folder, pairs, details):
     rec = unique(rows(folder,"cost_components"), episode, "component invoice")
     check(pairs.keys()==rec.keys(), "component coverage")
@@ -910,6 +951,7 @@ def verify(folder=ROOT):
     session_effects(folder,groups,details)
     pin_effects(folder,groups,details)
     component_totals(folder,pairs,details)
+    judge_clock(folder,groups,details,summary)
     verdicts(folder,groups,pairs,summary,details)
     compare_headers(folder,groups,pairs,details)
     omissions(folder,pairs,details)

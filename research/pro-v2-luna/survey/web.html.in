@@ -111,6 +111,14 @@
   <div class="bar"><h2>17 组费用与用量</h2><div class="switch" role="group" aria-label="计量视角"><button data-view="usd" aria-pressed="true">费用</button><button data-view="components" aria-pressed="false">费用构成</button><button data-view="tokens" aria-pressed="false">Token</button><button data-view="route" aria-pressed="false">路由</button></div></div>
   <div class="scroll" role="region" aria-label="费用及用量表" tabindex="0"><table class="account" id="ledger"></table></div>
   <p class="hint" id="ledger-note"></p>
+  <details id="time">
+   <summary>Open-Jev 的等待时间里，有多少在计算？</summary>
+   <p id="time-note"></p>
+   <div class="scroll" tabindex="0" role="region" aria-label="本地分类的累计秒数">
+    <table class="account"><thead><tr><th scope="col">方法</th><th scope="col">开局</th><th scope="col">续用原档</th><th scope="col">换档</th><th scope="col">计算（秒）</th><th scope="col">等锁（秒）</th><th scope="col">其余（秒）</th><th scope="col">工具后计算（秒）</th></tr></thead><tbody id="time-rows"></tbody></table>
+   </div>
+   <p>工具后计算属于计算列。每批工具后先完成一次分类，才知道是否会换档。不能直接把续用原档的次数当作可省掉的调用。<a href="judge_time.csv">按阶段拆分</a> · <a href="INCIDENT.md">中断记录</a></p>
+  </details>
   <details id="streams">
    <summary>复用原版程序能节省多少本地等待？</summary>
    <p>同一执行机回放相同决策前缀，单位为毫秒。保留原有特征缓存。调用次数统计实际进入常驻程序的决策数。LiteLLM 两组没有更改调用方式，用于观察重复测量的波动。</p>

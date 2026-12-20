@@ -5,7 +5,7 @@ import sys
 
 from .metrics import ARMS, HISTORY, HERE, LEVELS, publish
 from .methods import METHODS, NAMES
-from . import alignment, cache_turns, paired_outcomes, cost_components
+from . import alignment, cache_turns, paired_outcomes, cost_components, judge_time
 
 def cash(r):
     return f'${r["nano"]/1e9:.6f}'+("†" if r.get("unpriced") else "")
@@ -297,6 +297,15 @@ def markdown(dest,details,groups,vs,info,top,seq):
            note_table(["方法","Low","Medium","High","换档题数","升 / 降","路由 P50 毫秒","路由 P95 毫秒","Jev P50 毫秒"],
                [[NAMES[r["arm"]],r["low"],r["medium"],r["high"],r["changed"],f'{r["up"]} / {r["down"]}',
                 *(f'{r[key]:,.2f}' if r[key] is not None else "—" for key in ("p50_ms","p95_ms","jev_p50_ms"))]for r in new]),
+           "### 逐请求判别的时间花在哪里",
+           judge_time.note(details["judge_time"]),
+           note_table(["方法","开局","续用原档","换档","计算（秒）","等锁（秒）","其余（秒）","工具后计算（秒）"],
+                      [[NAMES[a],r["opening"],r["hold"],r["switch"],
+                        *[f'{r[k]/1e6:,.1f}' for k in ("compute_us","queue_us","other_us","tool_compute_us")]]
+                       for a,r in details["judge_time"].items() if a!="all"]),
+           "只统计有本地判别器回执的请求。一次工具批次只做一次判别。工具后计算是计算列的子集。"
+           "续用原档需要先完成判别，不能事后将全部续用当作可以省去的调用。"
+           "[按阶段拆分](judge_time.csv) · [第 19 题中断记录](INCIDENT.md)",
            "## 换档后的缓存读数",cache_turns.describe(details["cache"]),
            note_table(["方向","主请求","缓存读取大于零","上次总输入","本次总输入","本次缓存读取","读占本次输入","单次差值范围"],
                [[cache_turns.LABELS[r["turn"]],r["n"],r["positive"],f'{r["previous_prompt"]:,}',f'{r["prompt"]:,}',
@@ -560,6 +569,7 @@ def build(final=False):
     case_names=json.loads((HERE.parent/"cases.json").read_bytes())
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
               spending_note=cost_components.gap(details["components"]) if complete else "",
+              time_note=judge_time.note(details["judge_time"]),
               alignment=alignment.rows(details,groups),service_note=alignment.service_note(details),
               utility_note=alignment.session_note(details["session_probe"]),
               utility_rows=alignment.session_rows(details["session_probe"]),

@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const {top:result,spending_note,alignment,service_note,utility_note,utility_rows,overlap_note,stage_note,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
+const {top:result,spending_note,time_note,alignment,service_note,utility_note,utility_rows,overlap_note,stage_note,deadline_note,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
 const fx=(n,d=1)=>n==null?"—":Number(n).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const currency=(n,d=6)=>n==null?"—":"$"+fx(n/1e9,d);
 const mark=r=>r?.unpriced?"†":"";
@@ -219,6 +219,13 @@ $("stream-rows").innerHTML=stats.streams.map(r=>row('<th scope="row">'+names[r.a
  cell(fx(r.fresh_p95_ms,3))+cell(fx(r.reused_p95_ms,3))+cell(ln(r.faster)))).join("");
 $("stage-session").textContent=stage_note;
 $("streams").hidden=!stats.streams.length;
+$("time").hidden=!time_note;
+$("time-note").textContent=time_note;
+$("time-rows").innerHTML=[...shown,"all"].filter(a=>stats.judge_time[a]).map(a=>{
+ const t=stats.judge_time[a];
+ return row('<th scope="row">'+(a==="all"?"合计":names[a])+"</th>"+[t.opening,t.hold,t.switch].map(n=>cell(ln(n))).join("")+
+  [t.compute_us,t.queue_us,t.other_us,t.tool_compute_us].map(n=>cell(fx(n/1e6,1))).join(""),a==="all"?"newrow":"");
+}).join("");
 $("cache-note").textContent=cache_note;
 $("cache-rows").innerHTML=stats.cache.directions.map(r=>row('<th scope="row">'+directions[r.turn]+'</th>'+
  cell(ln(r.n))+cell(ln(r.positive))+cell(ln(r.previous_prompt))+cell(ln(r.prompt))+cell(ln(r.hit))+

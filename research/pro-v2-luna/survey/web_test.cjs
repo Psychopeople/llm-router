@@ -115,6 +115,14 @@ async function run(){
     }
     await checkWidth();
    }
+   if(final){
+    await page.locator("#time summary").click();
+    assert.equal(await page.locator("#time-rows tr").count(),5);
+    assert((await page.locator("#time-note").innerText()).includes("44.6%"));
+    assert.deepEqual((await page.locator("#time-rows tr").last().locator("td").allTextContents()).slice(0,3),
+                     ["200","2,298","433"]);
+    await checkWidth();
+   }
    await page.evaluate(()=>document.querySelector("#cases").scrollIntoView());
    await page.screenshot({path:path.join(home,"case-"+width+".png")});
    for(const [a,i,n,term] of [["catalog",17,30,"HTTP 500"],["adaptive",32,5,"HTTP 504"],["saving",32,3,"HTTP 500"],["classifier",18,13,"网关会话过期"]]){

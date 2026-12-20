@@ -13,7 +13,7 @@ from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
 from . import stream_replay, cache_turns, gh_defaults, openings, direct_contrast, gh_clock, gh_impact, lite_precedence, native_turns, vllm_openings
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
-from . import cost_components
+from . import cost_components, judge_time
 from . import gh_controller, stage_session_replay, paired_outcomes, jev_systemone_replay, direct_windows, session_probe, lite_sessions
 
 from .recovery import INDEX as INTERRUPTED
@@ -321,6 +321,8 @@ def publish(final):
     if handoffs:table(dest/"allocation.csv",handoffs)
     order=sorted(events,key=lambda e:(ARMS.index(e["arm"]),e["index"],e["step"],e["attempt"]))
     steps=[step_row(e) for e in order]
+    durations,time_parts=judge_time.summarize(steps)
+    if durations:table(dest/"judge_time.csv",durations)
     cache_rows,cache=cache_turns.annotate(steps)
     if cache_rows:table(dest/"cache_turns.csv",cache_rows)
     if cache["within"]:table(dest/"cache_within.csv",cache["within"])
@@ -450,7 +452,7 @@ def publish(final):
                  stage_session=stage_session_replay.stats(incremental) if incremental else {},
                  systemone=jev_systemone_replay.stats(systemone),
                  session_probe=session_probe.stats(probes) if probes else {},
-                 lite_sessions=lite_sessions.stats(pins) if pins else {},
+                 lite_sessions=lite_sessions.stats(pins) if pins else {},judge_time=time_parts,
                  awf_controller=gh_controller.stats(pipeline) if pipeline else {},
                  awf_defaults=gh_defaults.pool_summary(defaults),awf_identity=gh_defaults.identity_summary(identity),
                  openings=headers,matched=exact,controls=controls,final=final,run=audit.RUN,behavior=outcomes,same_state=crosscheck.summary(cross),prior_extra=extras,seed=SEED,draws=RESAMPLES,
