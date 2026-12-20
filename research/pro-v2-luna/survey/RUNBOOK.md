@@ -17,7 +17,7 @@ PowerShell 使用 Python 3.12、NumPy、[Node 22.16.0](gh_native.md#冻结工作
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
 python -B -m survey.gh_pipeline_build
-python -B -m unittest survey.test_audit survey.test_submissions survey.test_verifier_timeout survey.test_metrics survey.test_cost_components survey.test_judge_time survey.test_paired_outcomes survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.test_gh_controller survey.test_gh_upstream survey.cw_native.test_catalog_contract survey.cw_native.test_dispatch_replay survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_upstream survey.test_lite_sessions survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_stage_session survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_session_probe survey.test_jev_systemone survey.test_verify_export survey.test_continuation survey.test_openings survey.test_cache_turns survey.test_native_stream survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
+python -B -m unittest survey.test_audit survey.test_submissions survey.test_verifier_timeout survey.test_metrics survey.test_cost_components survey.test_judge_time survey.test_paired_outcomes survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.test_gh_controller survey.test_gh_upstream survey.cw_native.test_catalog_contract survey.cw_native.test_dispatch_replay survey.test_native_paths survey.test_defer survey.test_safe_drain survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_upstream survey.test_lite_sessions survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_stage_session survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_session_probe survey.test_jev_systemone survey.test_verify_export survey.test_continuation survey.test_openings survey.test_cache_turns survey.test_native_stream survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -202,7 +202,7 @@ python -B -m survey.report --final
 
 ## 6 · 中断处理
 
-**先写 `pause` 暂停新生成。** 在执行节点运行目录等待所有现有生成、请求、判分和已发起的反馈完成，核对没有未闭合的尝试。确认工作进程退出或空闲，再用 `stop` 退出调度器。`stop` 也会关闭 `channel.py`，提前写入会中断在途执行。严禁把 `stop` 用作暂停标记。
+**先写 `pause` 暂停新生成。** 在执行节点运行目录等待所有现有生成、请求、判分和已发起的反馈完成，核对没有未闭合的尝试。确认工作进程退出或空闲，再用 `stop` 退出调度器。`stop` 也会关闭 `channel.py`，提前写入会中断在途执行。严禁把 `stop` 用作暂停标记。后续实验可单独构建[等待在途任务完成的版本](DRAIN.md)。它不改变本轮已冻结的文件。
 
 第 28 题的两次连接拒绝发生在本地转发阶段。原始记录、接续位置和摘要见[接续证据](continuation27.json)。[核验模块](continuation.py) 已集成到 `survey.audit`，复核时只运行审计命令。该次接续已完成，不要重新运行接续、安装或重发命令。
 
