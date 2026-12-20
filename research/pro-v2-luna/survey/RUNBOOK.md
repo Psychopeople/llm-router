@@ -8,7 +8,17 @@
 
 ### 只用公开导出表复算
 
-在 `research/pro-v2-luna` 里运行 `python -I -B survey/verify_export.py`。只用 Python 标准库和仓库内的题单、镜像清单、历史 [pairs.csv](../dynamic/pairs.csv)、本轮导出的 CSV、details.json、第 21 题的判分超时凭据及第 28 题的接续凭据。无需 API、运行容器、原始轨迹、Node 或远程机器。该命令不启动模型，也不写入文件。它独立按 Token 单价重算请求费用，核对 850 个组题对、550 条新轨迹的排序与重试、缓存更新次数、判分计数、五个项目的选档对照及 45 组配对汇总。还会核对第 28 题的接续 ID、之前的账单与最终补丁摘要，按开局哈希独立匹配四种比较范围，重算移除中断题后的费用和通过数。对 [outcomes.csv](outcomes.csv) 还会重新计算每题的通过组、未通过组、缺判分组及与固定 Medium 完全相同的解题集合。它只能检查导出表之间的一致性。若要认证上游实际请求、补丁和官方判分，请用下面的原始记录审计。
+在 `research/pro-v2-luna` 里运行 `python -I -B survey/verify_export.py`。只用 Python 标准库和仓库内的题单、镜像清单、历史 [pairs.csv](../dynamic/pairs.csv) 和 [steps.csv](../dynamic/steps.csv)、本轮导出的 CSV、details.json、第 21 题的判分超时凭据及第 28 题的接续凭据。无需 API、运行容器、原始轨迹、Node 或远程机器。该命令不启动模型，也不写入文件。它独立按 Token 单价重算请求费用，核对 850 个组题对、550 条新轨迹的排序与重试、缓存更新次数、判分计数、五个项目的选档对照及 45 组配对汇总。还会核对第 28 题的接续 ID、之前的账单与最终补丁摘要，按开局哈希独立匹配四种比较范围，重算移除中断题后的费用和通过数。对 [outcomes.csv](outcomes.csv) 还会重新计算每题的通过组、未通过组、缺判分组及与固定 Medium 完全相同的解题集合。它只能检查导出表之间的一致性。若要认证上游实际请求、补丁和官方判分，请用下面的原始记录审计。
+
+### 在独立目录复核
+
+在 `research/pro-v2-luna` 里用以下命令打包已提交的文件。解压到独立目录后，在包含 `cases.json` 的那一层运行上面的复算命令。这个文件集覆盖本轮报告、复算和本地适配源码。更早的 RouteFM 页面、100 题画像及其他归档链接需完整仓库。
+
+~~~powershell
+git -c core.autocrlf=false archive --format=zip --output=pro-v2-public.zip HEAD -- survey cases.json pins.json dynamic vsr experiments.html COMPARISON.md EXPERIMENT.md
+~~~
+
+已在没有 `local` 的 Git 导出目录验证。Git 的 LF 文件和转换成 Windows CRLF 的表格均得到 9,367 次请求、2,931 次本地分类、可核费用 $5.234510060 和 3 次费用未知。在三个独立副本中，给首条请求费用增加十亿分之一美元、改写原生 HTTP 选档、改写原生输入选档的测试都触发了错误。反例只改临时副本。题单仅接受完整 LF 或完整 CRLF 两种换行，其他编辑仍按原始摘要校验。
 
 ### 验证原始轨迹
 
