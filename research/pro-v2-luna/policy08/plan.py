@@ -12,7 +12,9 @@ ROOT = HERE.parent
 CACHE = ROOT / "local" / RUN
 SEED = 808
 ARMS = ("bidir", "argmin", "sample", "stable")
-QUEUES = [[41, 24], [15, 23], [28, 48], [8, 22], [18, 31]]
+INITIAL = [[41, 24], [15, 23], [28, 48], [8, 22], [18, 31]]
+# Before its first generation, move the whole #48 block to the freed node.
+QUEUES = [[41, 24], [15, 23, 48], [28], [8, 22], [18, 31]]
 INDICES = sorted(random.Random(SEED).sample(range(50), 10))
 assert sorted(sum(QUEUES, [])) == INDICES
 assert sha256((ROOT/"cases.json").read_bytes()).hexdigest() == CASES_SHA

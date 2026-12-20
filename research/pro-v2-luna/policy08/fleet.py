@@ -7,7 +7,7 @@ import sys
 from dynamic import fleet as base
 from policy06 import fleet as prev
 from policy07 import bundle
-from .plan import ARMS, CACHE, HERE, QUEUES, RUN
+from .plan import ARMS, CACHE, CASES, HERE, QUEUES, RUN
 
 
 def package(node):
@@ -66,7 +66,9 @@ def job(i, stage, packages):
         if i != 0:
             raise ValueError("Only node 0 hosts the gateway")
         for node in range(5):
-            base.remote(node, root + f"grep -q '^COMPLETE {node}$' run.log;test ! -d /proc/$(cat run.pid)")
+            checks = "".join(f"test -s runs/{arm}/{CASES[index]['id']}/done.json;"
+                             for index in QUEUES[node] for arm in ARMS)
+            base.remote(node, root + "test ! -d /proc/$(cat run.pid);" + checks)
         out = base.remote(0, root + 'pid=$(cat gateway.pid);test "$(readlink /proc/$pid/cwd)" = '
                           f"'{base.BASE}';tr '\\0' ' ' </proc/$pid/cmdline | grep -q 'gateway04.py live';"
                           "kill -TERM $pid;echo stopped")
