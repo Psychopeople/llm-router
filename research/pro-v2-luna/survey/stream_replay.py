@@ -58,6 +58,9 @@ def remote_run(payload,mode):
     records={}
     decide=rt.Survey.decide
     def timed(router,messages,previous,key):
+        # Real run05 uses a new Python worker for every method and problem.
+        # Do not let mom prime task/table or dual prime saving across episodes.
+        if not previous:transport.begin_episode(rt)
         n=0 if fresh else wrapper.frames
         begin=time.perf_counter_ns()
         outcome=decide(router,messages,previous,key)
@@ -72,7 +75,7 @@ def remote_run(payload,mode):
         output.flush()
         proof=json.loads(gzip.decompress(raw.getvalue()))
         n=0 if fresh else len(wrapper.pipes)
-        return dict(rows=records,proof=proof,processes=n)
+        return dict(rows=records,proof=proof,processes=n,cache_scope="episode")
 
 
 def launch(n,mode):
@@ -88,7 +91,7 @@ def launch(n,mode):
     import base64
     source=base64.b64encode(Path(__file__).read_bytes()).decode()
     program='import base64;exec(compile(base64.b64decode("'+source+'"),"stream_replay.py","exec"))'
-    cmd=f"cd {RUN};nice -n 10 {PY[n]} -B -c '{program}' {mode}"
+    cmd=f"cd {RUN};nice -n 10 timeout --kill-after=20s 900s {PY[n]} -B -c '{program}' {mode}"
     raw=remote(n,cmd,gzip.compress(json.dumps(payload).encode()))
     return json.loads(gzip.decompress(raw))
 
@@ -104,10 +107,10 @@ def collect(arg):
         n=int(arg)
         expected=json.loads((cache/f"replay-{n}.json").read_bytes())
         order=("fresh","persistent") if n in (0,2) else ("persistent","fresh")
-        data={}
+        data=dict(cache_scope="episode")
         for mode in order:
             rec=launch(n,mode)
-            require(rec["proof"]==expected,"archived evidence differs on node "+str(n))
+            require(rec["cache_scope"]=="episode" and rec["proof"]==expected,"archived evidence differs on node "+str(n))
             require(rec["processes"]==(0 if mode=="fresh" else 5),"unexpected process count")
             require(sum(v["calls"] for v in expected.values())==len(rec["rows"]),"missing requests")
             print(n,mode,len(rec["rows"]),"requests",rec["processes"],"persistent processes",flush=True)
@@ -123,6 +126,7 @@ def collect(arg):
 def worker_times(cache,n,steps):
     proof=json.loads((cache/f"replay-{n}.json").read_bytes())
     data=json.loads((cache/f"stream-{n}.json").read_bytes())
+    require(data.get("cache_scope")=="episode","invalid cache scope")
     require(data["evidence"]==sha256(json.dumps(proof,sort_keys=True).encode()).hexdigest(),"archive mismatch")
     relevant=[r for r in steps if r["session"] in proof]
     require({r["request_id"] for r in relevant}==data["fresh"].keys()==data["persistent"].keys(),"worker coverage")
@@ -137,11 +141,12 @@ def worker_times(cache,n,steps):
                 and type(frames) is int and frames>=0,key+" worker evidence")
         if not active or a in ("alias","complexity","adaptive"):
             require(not frames,key+" unexpected process")
-        elif a=="task":require(frames<=1,key+" Go balance frames")
+        elif a=="task":require(frames<=1 and (r["kind"]!="opening" or frames==1),key+" Go balance frames")
         elif a=="catalog":require(frames==(1 if r["reason"]=="invalid_catalog" else 2),key+" catalog frames")
+        elif a in ("dual","saving"):
+            require(frames==(3 if r["kind"]=="opening" else 2),key+" question memoization")
         else:
-            require(frames in {"mom":(1,), "classifier":(2,), "stage":(1,), "table":(1,),
-                               "dual":(2,3),"saving":(2,3)}[a],key+" "+a+" frames "+str(frames))
+            require(frames in {"mom":(1,), "classifier":(2,), "stage":(1,), "table":(2,)}[a],key+" "+a+" frames "+str(frames))
         r.update(replay_fresh_ns=fresh,replay_reused_ns=reuse,replay_frames=frames)
 
 

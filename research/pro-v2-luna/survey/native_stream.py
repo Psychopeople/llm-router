@@ -27,6 +27,7 @@ def require(value,why):
 class Pipe:
     """One process, one writer, bounded request/response pairs, no retries."""
     def __init__(self,args):
+        self.cw=Path(args[0]).stem=="cw-native"
         self.io=ThreadPoolExecutor(max_workers=1,thread_name_prefix="native-stdio")
         self.p=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
         self.closed=False
@@ -40,6 +41,11 @@ class Pipe:
         # Do not log a malformed upstream payload that could contain user text.
         try:doc=json.loads(line)
         except ValueError:raise ValueError("invalid JSON reply") from None
+        # A rejected recommendation is a complete, valid protocol response.
+        # Let cw._call raise the normal domain error caught by routing.catalog.
+        if (self.cw and doc=={"error":"Unknown inventory selection"} and
+                json.loads(frame).get("op")=="parse"):
+            return line
         require(isinstance(doc,dict) and "error" not in doc,"unexpected error response")
         return line
 
@@ -99,7 +105,9 @@ class Transport:
     def run(self,args,*,input,timeout,capture_output,check=False):
         """Same narrow signature used by the three existing noninteractive wrappers."""
         require(capture_output and isinstance(check,bool) and input,"unsupported CLI")
-        raw=b"".join(self.request(args,input.splitlines(),timeout))
+        try:raw=b"".join(self.request(args,input.splitlines(),timeout))
+        except ValueError as exc:
+            raise RuntimeError("native request framing failed: "+str(exc)) from exc
         return subprocess.CompletedProcess(args,0,stdout=raw,stderr=b"")
 
     def libsy(self,adapter,messages,mode,answer=None):
@@ -122,6 +130,12 @@ class Transport:
             # A classifier waiting for the second frame cannot be reused.
             self.close(True)
             raise
+
+
+def begin_episode(module):
+    """Reset the exact Python memoization scopes used by the per-task worker."""
+    module.upstream.project.cache_clear()
+    module.cw._questions.cache_clear()
 
 
 def verify(base,pins,names):
@@ -154,10 +168,8 @@ def installed(module,pins,*,history=False):
                                   "routing.py","cw.py","gh_native.py"))
                 require(adapter.BIN==base and module.cw.binary()==base/"cw-native" and
                         module.gh_routes.root()==base,"unexpected native path")
-                adapter.project.cache_clear()
-                module.cw._questions.cache_clear()
-                stack.callback(adapter.project.cache_clear)
-                stack.callback(module.cw._questions.cache_clear)
+                begin_episode(module)
+                stack.callback(begin_episode,module)
                 stack.enter_context(patch.object(module.cw,"subprocess",io))
                 stack.enter_context(patch.object(module.gh_routes,"subprocess",io))
                 stack.enter_context(patch.object(adapter,"sp",io))

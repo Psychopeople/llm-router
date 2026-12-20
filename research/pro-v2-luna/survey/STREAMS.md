@@ -8,15 +8,16 @@
 
 ### 使用边界
 
-仅在按 [RUNBOOK](RUNBOOK.md) 部署的独立、串行、单用途实验进程中选择此模式。上下文会临时替换适配器模块内的标准输入输出调用。它不修改用户目录的上游文件、全局 subprocess 或执行器。退出时关闭进程、清理进程内的投影缓存和两问模板缓存。禁止嵌套安装、跨线程或活动服务热切换。若需并发，每个独立路由工作进程各建一个上下文。首个调用负责启动对应程序，超时、破损帧、回调异常会关闭通道，拒绝自动重发。部署摘要不匹配直接报错。
+仅在按 [RUNBOOK](RUNBOOK.md) 部署的独立、串行、单用途实验进程中选择此模式。上下文会临时替换适配器模块内的标准输入输出调用。它不修改用户目录的上游文件、全局 subprocess 或执行器。退出时关闭进程、清理进程内的投影缓存和两问模板缓存。禁止嵌套安装、跨线程或活动服务热切换。若需并发，每个独立路由工作进程各建一个上下文。首个调用负责启动对应程序，超时、破损帧、回调异常会关闭通道，拒绝自动重发。CodeWhale 的 parse 操作如果正常拒绝未知候选，仍由上层按原设置回退，管道可以继续处理下一条输入。部署摘要不匹配直接报错。
 
 ```python
 # 在与本轮相同的 Linux 部署目录下，传入已冻结版本清单中的 files 字典。
 # 此处仅展示调用边界。正式验证用下方隔离回放命令，已禁止网络连接。
-from native_stream import installed
+from native_stream import installed, begin_episode
 import routing
 
 with installed(routing, pins):
+    begin_episode(routing)
     router = routing.Survey("stage")
     try:
         first = router.decide(visible_messages, {}, request_id)
@@ -24,11 +25,11 @@ with installed(routing, pins):
         router.close()
 ```
 
-每题创建自己的 Survey 实例。控制机用 `installed(gh_native, pins, history=True)`，再调用其 `adaptive(history)`。当前测得的结果只适用于离线传输。此入口未作为新一轮真实实验的默认配置。
+每题先调用 begin_episode，再创建自己的 Survey 实例。控制机用 `installed(gh_native, pins, history=True)`，再调用其 `adaptive(history)`。当前测得的结果只适用于离线传输。此入口未作为新一轮真实实验的默认配置。
 
 ### 怎么测试
 
-[回放脚本](stream_replay.py) 在每台结束实验的原机器上启动两个全新的 Python 进程。0、2 号先跑原入口，1、4 号先跑复用入口。两个进程都禁止 Python 对外连接，保留编译好的同一份 Go 和 Rust 程序。每种入口都调用同一个 [replay.py](replay.py)，逐条检查除计时外的所有决策字段，并绑定先前核对过的轨迹、尝试、决策摘要和完整请求列表。原始判别器分数及清单分类已解析标签取自实际记录。反馈仅在内存里重放。
+[回放脚本](stream_replay.py) 在每台结束实验的原机器上启动两个全新的 Python 进程。0、2 号先跑原入口，1、4 号先跑复用入口。单次离线回放限 900 秒，超时终止该回放进程组，拒收部分结果。两个进程都禁止 Python 对外连接，保留编译好的同一份 Go 和 Rust 程序。每种入口都调用同一个 [replay.py](replay.py)，逐条检查除计时外的所有决策字段，并绑定先前核对过的轨迹、尝试、决策摘要和完整请求列表。每题每组的第一次决策前都清空 Go 投影和 Rust 问题模板的 Python 缓存，避免一个组为另一个组预热。两种入口都保留题内缓存。时间不包括清空缓存及安装操作。原始判别器分数及清单分类已解析标签取自实际记录。反馈仅在内存里重放。
 
 在 `research/pro-v2-luna` 运行下面的命令。数据源为独立审核保存的原始轨迹、已完成的标准回放与历史记录，不调用主模型，不启动评测容器。
 

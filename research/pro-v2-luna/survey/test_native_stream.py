@@ -41,13 +41,43 @@ class StreamTest(unittest.TestCase):
         self.assertEqual((r.returncode,json.loads(r.stdout)["pid"]),(0,x["pid"]))
         self.io.close()
         self.io.close()
-        with self.assertRaisesRegex(ValueError,"inactive"):self.send(b"{}")
+        with self.assertRaisesRegex(RuntimeError,"inactive"):self.send(b"{}")
+
+    def test_original_cw_reject_then_parse_in_same_process(self):
+        from . import cw_native
+        from unittest.mock import patch
+        with patch.object(cw_native,"subprocess",self.io):
+            with self.assertRaisesRegex(ValueError,"Unknown inventory selection"):
+                cw_native.parse("not JSON")
+            process,=self.io.pipes.values()
+            self.assertFalse(process.closed)
+            good=cw_native.parse(json.dumps(dict(provider="openai",model="gpt-6-luna",thinking="high")))
+            self.assertEqual(good["effort"],"medium")
+            self.assertIs(process,next(iter(self.io.pipes.values())))
+            self.assertEqual(self.io.frames,2)
+            with self.assertRaises(RuntimeError):cw_native._call("not-a-command")
+            self.assertTrue(self.io.failed)
+
+    def test_per_episode_memoization(self):
+        from functools import lru_cache
+        calls=[]
+        @lru_cache(2)
+        def project(x):calls.append(x)
+        @lru_cache(1)
+        def questions():calls.append("template")
+        module=SimpleNamespace(cw=SimpleNamespace(_questions=questions),upstream=SimpleNamespace(project=project))
+        for _ in range(2):
+            st.begin_episode(module)
+            for _ in range(3):
+                project("features")
+                questions()
+        self.assertEqual(calls,["features","template"]*2)
 
     def test_refuse_reuse_after_timeout(self):
         with self.assertRaises(TimeoutError):self.send(b'{"slow":1}',0.015)
         pipe,=self.io.pipes.values()
         self.assertIsNotNone(pipe.p.poll())
-        with self.assertRaises(ValueError):self.send(b"{}")
+        with self.assertRaises(RuntimeError):self.send(b"{}")
         self.assertEqual(self.io.frames,1)
 
     def test_never_resend_malformed_missing_or_error_reply(self):
@@ -92,7 +122,7 @@ class PairedResults(unittest.TestCase):
             folder=Path(d)
             (folder/"replay-1.json").write_text(json.dumps(proof),encoding="utf8")
             def pair(persistent,evidence=digest):
-                rec=dict(fresh={"k":[2,0]},persistent=persistent,evidence=evidence)
+                rec=dict(cache_scope="episode",fresh={"k":[2,0]},persistent=persistent,evidence=evidence)
                 (folder/"stream-1.json").write_text(json.dumps(rec),encoding="utf8")
                 out=obs.copy()
                 sr.worker_times(folder,1,[out])
