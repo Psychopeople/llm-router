@@ -9,7 +9,7 @@ import asyncio
 import base64
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 import gzip
 from hashlib import sha256
 import json
@@ -375,6 +375,13 @@ def run(nodes,probe):
         tmp.replace(dest)
 
 
+def encode_worker(payload):
+    # mini-SWE-agent may write a first-run notice to stdout on import.
+    # Only the gzip member belongs on the transport stream.
+    with redirect_stdout(sys.stderr):
+        return gzip.compress(encode(worker(payload)))
+
+
 if __name__=="__main__":
     if __package__:
         from .plan import WORKERS
@@ -385,4 +392,4 @@ if __name__=="__main__":
         run(opts.nodes or WORKERS,opts.probe)
     else:
         payload=json.loads(gzip.decompress(sys.stdin.buffer.read()))
-        sys.stdout.buffer.write(gzip.compress(encode(worker(payload))))
+        sys.stdout.buffer.write(encode_worker(payload))

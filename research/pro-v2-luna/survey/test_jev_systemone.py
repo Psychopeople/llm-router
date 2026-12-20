@@ -178,6 +178,19 @@ class Binding(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"frozen"):validate([item],True)
 
 class NativeHTTP(unittest.TestCase):
+    def test_worker_notice_does_not_corrupt_binary_protocol(self):
+        from contextlib import redirect_stderr, redirect_stdout
+        import gzip,io,json
+        out,err = io.StringIO(),io.StringIO()
+        def noisy(payload):
+            print("The library is running for the first time")
+            return payload
+        with patch.object(replay,"worker",noisy),redirect_stderr(err),redirect_stdout(out):
+            compressed = replay.encode_worker({"ok":True})
+        self.assertEqual(out.getvalue(),"")
+        self.assertIn("first time",err.getvalue())
+        self.assertEqual(json.loads(gzip.decompress(compressed)),{"ok":True})
+
     def test_transport_control_keeps_original_billing_and_decision(self):
         from . import native_http as combo
         old = dict(state_hash="old",question_hash="q")
