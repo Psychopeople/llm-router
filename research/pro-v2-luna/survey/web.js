@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const {top:result,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
+const {top:result,cache_note,match_note,impact,groups,armlist:methods,history:prior,names,info,stats,comparisons,seq,traces,cases,pairs}=JSON.parse($("data").textContent);
 const fx=(n,d=1)=>n==null?"—":Number(n).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
 const currency=(n,d=6)=>n==null?"—":"$"+fx(n/1e9,d);
 const mark=r=>r?.unpriced?"†":"";
@@ -16,6 +16,7 @@ const cell=(s,c="")=>'<td class="'+c+'">'+s+'</td>';
 const row=(s,c="")=>'<tr class="'+c+'">'+s+'</tr>';
 const compare=(id,ref)=>comparisons.find(r=>r.arm===id&&r.baseline===ref);
 const relations={both:"都通过",won:"本组独解",lost:"对照独解",neither:"都未通过",unavailable:"等待判分"};
+const directions={up:"升档",down:"降档",stay:"保持"};
 const level={low:"Low",medium:"Medium",high:"High"};
 const signed=x=>x>0?"good":x<0?"bad":"";
 let method=result.arm;
@@ -92,13 +93,14 @@ function historyLine(){
 function inspect(){
  const v=pairs[method][chosenCase], entries=traces[method]?.[chosenCase]||[];
  if(!v||!entries.length){$("inspect").textContent="本题仍在运行。";return;}
- const [step,attempt,lv,why,nano,p,h,o,r,n,us,idle,extra,http]=entries[chosenStep];
+ const [step,attempt,lv,why,nano,p,h,o,r,n,us,idle,extra,http,turn,lastInput,gap]=entries[chosenStep];
  const continued=chosenCase===27&&((method==="task"&&step===15)||(method==="complexity"&&step===1))&&attempt===1;
  const verdict=v.solved?"通过":"未通过";
  $("inspect").innerHTML='<strong>'+names[method]+'　请求 '+(chosenStep+1)+' / '+entries.length+'　'+level[lv]+'</strong>'+
  '<div><span>步骤 '+step+'，第 '+attempt+' 次尝试</span><span>路由依据 '+why+'</span><span>前一批工具 '+n+' 个</span><span>'+(method==="adaptive"?"执行机取值与取证 ":"路由 ") +fx(us/1000,2)+' 毫秒</span><span>含分类费 '+currency(nano,8)+'</span></div>'+
  '<div><span>输入 '+ln(p)+'</span><span>其中缓存读 '+ln(h)+'</span><span>输出 '+ln(o)+'</span><span>其中推理 '+ln(r)+'</span><span>本题最终'+verdict+'，必测 '+v.passed+' / '+v.required+'</span></div>'+
  (nano==null?"<div>主请求 HTTP "+http+"，未返回用量。"+(extra?"仅能核对本步分类费 "+currency(extra,9)+"。":"中断前仅执行了只读操作，空补丁送交官方判分。")+"</div>":"")+
+ (gap!=null?'<div>'+directions[turn]+'　上次输入 '+ln(lastInput)+'，减去本次缓存读取，差值 '+ln(gap)+' Token。</div>':"")+
  (continued?'<div>本地断连后沿用原请求 ID，网关收件一次。<a href="continuation27.json">核对接续记录</a></div>':"")+
  (v.status==="TimeExceeded"?"<div>执行超时，工作区补丁按官方测试判分。</div>":"")+
  (idle!=null?"<div>空闲 "+fx(idle,3)+" 秒，网关会话过期，此次未换档。</div>":"");
@@ -174,6 +176,10 @@ $("prices").innerHTML=Object.entries(stats.price_levels).map(([k,s])=>row('<th s
  cell("$"+fx(s.price_usd,3))+cell(s.solved.median+"/50")+cell(s.solved.p05+"–"+s.solved.p95)+
  cell(currency(s.nano.median))+cell(ln(s.all_after_first_low)+" / "+ln(s.samples))+
  cell(ln(s.medium_meets)+" / "+ln(s.samples)),k==="balanced"?"current":"")).join("");
+$("cache-note").textContent=cache_note;
+$("cache-rows").innerHTML=stats.cache.directions.map(r=>row('<th scope="row">'+directions[r.turn]+'</th>'+
+ cell(ln(r.n))+cell(ln(r.positive))+cell(ln(r.previous_prompt))+cell(ln(r.prompt))+cell(ln(r.hit))+
+ cell(fx(r.hit_pct,2)+"%")+cell(r.gap_min===r.gap_max?ln(r.gap_min):ln(r.gap_min)+" – "+ln(r.gap_max)))).join("");
 $("match-note").textContent=match_note;
 $("matches").innerHTML=stats.matched.filter(r=>r.scope==="primary").map(r=>{
  const all=stats.matched.find(v=>v.scope==="all"&&v.arm===r.arm);

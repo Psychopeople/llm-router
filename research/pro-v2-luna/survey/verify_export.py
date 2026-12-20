@@ -324,6 +324,49 @@ def continued(folder,groups,pairs):
               round(doc["cost"]*1e9)==sum(int(x["nano"]) for x in groups[a,27][:step-1]),a+" continuation proof")
 
 
+def check_cache(folder,groups,details):
+    scope=Counter()
+    profiles=defaultdict(Counter)
+    gaps=defaultdict(Counter)
+    for (arm,i),group in groups.items():
+        for pos,r in enumerate(group):
+            before=group[pos-1] if pos else None
+            if not pos:turn="opening"
+            elif r["kind"]=="retry":turn="retry"
+            elif r["unpriced"]=="1":turn="unpriced"
+            elif r["expired_idle_s"]:turn="expired"
+            elif before["finish"] in ("length","content_filter"):turn="incomplete"
+            else:turn="down" if int(r["delta"])<0 else "up" if int(r["delta"]) else "stay"
+            ctx=arm+" "+str(i)+" "+r["request_id"]
+            scope[turn]+=1
+            check(r["cache_turn"]==turn,ctx+" cache class")
+            if turn not in ("up","down","stay"):
+                check(not r["cache_gap"] and not r["previous_prompt"],ctx+" ineligible cache comparison")
+                continue
+            hit=int(r["hit"])
+            gap=int(before["prompt"])-hit
+            check(int(r["cache_gap"])==gap and r["previous_prompt"]==before["prompt"],ctx+" cache gap")
+            prior_cold=int(before["hit"])+int(before["write"])==0
+            for a in (arm,"all"):
+                profiles[a,turn].update(n=1,prompt=int(r["prompt"]),previous_prompt=int(before["prompt"]),
+                   hit=hit,writes=int(r["write"]),zero=int(hit==0),positive=int(hit>0),
+                   previous_no_cache=int(prior_cold),no_read_after_uncached=int(prior_cold and not hit))
+                gaps[a,turn][gap]+=1
+    table=unique(rows(folder,"cache_turns"),lambda r:(r["arm"],r["turn"]),"cache_turns")
+    summary=unique(details["cache"]["directions"],lambda r:r["turn"],"cache summary")
+    check(profiles.keys()==table.keys() and details["cache"]["counts"]==dict(scope)
+          and summary.keys()=={d for a,d in profiles if a=="all"},"cache coverage")
+    for key,count in profiles.items():
+        hist=gaps[key]
+        v=table[key]
+        text="|".join(f"{k}={hist[k]}" for k in sorted(hist))
+        check(all(int(v[k])==count[k] for k in count) and v["gap_counts"]==text
+              and (int(v["gap_min"]),int(v["gap_max"]))==(min(hist),max(hist))
+              and abs(float(v["hit_pct"])-100*count["hit"]/count["prompt"])<=0.000051,str(key)+" cache totals")
+        if key[0]=="all":
+            check({k:str(t) for k,t in summary[key[1]].items()}==v,str(key)+" cache summary")
+
+
 def verify(folder=ROOT):
     cases = (folder.parent/"cases.json").read_bytes().replace(b"\r\n",b"\n")
     check(sha256(cases).hexdigest()==TASK_DIGEST,"different case list")
@@ -367,6 +410,7 @@ def verify(folder=ROOT):
     compare_headers(folder,groups,pairs,details)
     omissions(folder,pairs,details)
     continued(folder,groups,pairs)
+    check_cache(folder,groups,details)
     print(f"17 x 50 tasks, {len(groups)} new episodes, {len(seen)} API requests, "
           f"{total['judge_calls']} local decisions, known USD {money(total['nano'])}, {total['unpriced']} unpriced")
 

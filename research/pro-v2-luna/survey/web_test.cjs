@@ -87,6 +87,20 @@ async function run(){
     await calls.nth(step).click();
     assert(!(await page.locator("#inspect").innerText()).includes("网关收件一次"));
    }
+   await page.locator("#cache summary").click();
+   assert.equal(await page.locator("#cache-rows tr").count(),3);
+   assert((await page.locator("#cache-note").innerText()).includes("差值"));
+   const example=await page.evaluate(()=>{
+    const {traces}=JSON.parse(document.getElementById("data").textContent);
+    for(const [i,steps] of Object.entries(traces.stage)){
+     const index=steps.findIndex(x=>x[14]==="down");
+     if(index>=0)return [i,index,steps[index][16]];
+    }
+   });
+   assert(example);
+   await page.selectOption("#task",example[0]);
+   await page.locator('.turn[data-method="stage"]').nth(example[1]).click();
+   assert((await page.locator("#inspect").innerText()).includes("差值 "+example[2]+" Token"));
    await page.locator("#robust summary").click();
    assert((await page.locator("#impact").innerText()).length>0);
    await checkWidth();

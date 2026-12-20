@@ -16,7 +16,7 @@ PowerShell 使用 Python 3.12、NumPy、[Node 22.16.0](gh_native.md#冻结工作
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_verify_export survey.test_continuation survey.test_openings survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.test_gh_defaults survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_native_turns survey.test_verify_export survey.test_continuation survey.test_openings survey.test_cache_turns survey.test_gh_clock survey.test_gh_runtime survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -131,6 +131,10 @@ python -B -m survey.report --final
 [逐题开局](openings.csv) 中 opening_sha256 直接取实际首条用户消息。normalized_sha256 仅用于诊断，严格限于替换题面外一条精确匹配的内核版本行，任何其他差异都会阻止报告发布。全部 11 个新组对同题的开局必须逐字节相同。历史组的运行主机不同，不能仅凭相同模板就假定字节相同。
 
 [严格配对](matched.csv) 保留费用完整且未中断的题，另按实际开局哈希对齐。medium 和 session 分别要求新组与单个历史基线相同，primary 同时要求两条主要基线都相同，all 则要求 17 组都相同。各范围内只比较同一批题，indices 给出从 0 开始的实际题号。题目筛选不读成绩或费用。历史自适应的反馈顺序不回滚。sensitivity.csv 中 common 只剔除了第 40 题临时更换 Vela 开局的影响，不能代表所有历史组间版本一致。
+
+### 看换档后的缓存读取
+
+[逐请求记录](steps.csv) 的 cache_turn 将开局、格式重试、没有回执、网关已过期、上一步未完成的情况单列。其余工具轮比较同一会话中相邻主请求，核对上次提交档位和 configuration_update 数量。previous_prompt 是上一主请求的全部输入，cache_gap 等于该数减去本次 hit，保留正负号。清单分类不插入主请求序列。分组和累计值见 [cache_turns.csv](cache_turns.csv)，gap_counts 以 `差值=出现次数` 表示。previous_no_cache 表示前一次用量完全没有缓存读和写。读数来自用量回执，无法确认服务端缓存位于哪台机器或某个 Token 的来源。不能把总输入减缓存读当成换档损失。公开脚本会从逐请求表独立复算。
 
 ### 核对缺少用量的请求
 

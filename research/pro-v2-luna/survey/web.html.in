@@ -73,6 +73,14 @@
   <div class="bar"><h2>17 组费用与用量</h2><div class="switch" role="group" aria-label="计量视角"><button data-view="usd" aria-pressed="true">费用</button><button data-view="tokens" aria-pressed="false">Token</button><button data-view="route" aria-pressed="false">路由</button></div></div>
   <div class="scroll" role="region" aria-label="费用及用量表" tabindex="0"><table class="account" id="ledger"></table></div>
   <p class="hint" id="ledger-note"></p>
+  <details id="cache">
+   <summary>换档后还读到了多少缓存？</summary>
+   <p id="cache-note"></p>
+   <div class="scroll" tabindex="0" role="region" aria-label="相邻主请求的缓存读数">
+    <table class="account"><thead><tr><th scope="col">方向</th><th scope="col">请求</th><th scope="col">有缓存读</th><th scope="col">上次输入</th><th scope="col">本次输入</th><th scope="col">本次缓存读</th><th scope="col">占本次输入</th><th scope="col">单次差值范围</th></tr></thead><tbody id="cache-rows"></tbody></table>
+   </div>
+   <p>本次输入含新增工具输出，读占比也会受新增文本长度影响。<a href="cache_turns.csv">分组读数与差值分布</a></p>
+  </details>
   <div class="print" id="print-ledger"></div>
  </section>
  <section id="notes">

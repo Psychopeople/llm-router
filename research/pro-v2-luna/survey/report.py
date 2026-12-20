@@ -5,6 +5,7 @@ import sys
 
 from .metrics import ARMS, HISTORY, HERE, LEVELS, publish
 from .methods import METHODS, NAMES
+from . import cache_turns
 
 def cash(r):
     return f'${r["nano"]/1e9:.6f}'+("†" if r.get("unpriced") else "")
@@ -206,6 +207,12 @@ def markdown(dest,details,groups,vs,info,top,seq):
            note_table(["方法","Low","Medium","High","换档题数","升 / 降","路由 P50 毫秒","路由 P95 毫秒","Jev P50 毫秒"],
                [[NAMES[r["arm"]],r["low"],r["medium"],r["high"],r["changed"],f'{r["up"]} / {r["down"]}',
                 *(f'{r[key]:,.2f}' if r[key] is not None else "—" for key in ("p50_ms","p95_ms","jev_p50_ms"))]for r in new]),
+           "## 换档后的缓存读数",cache_turns.describe(details["cache"]),
+           note_table(["方向","主请求","缓存读取大于零","上次总输入","本次总输入","本次缓存读取","读占本次输入","单次差值范围"],
+               [[cache_turns.LABELS[r["turn"]],r["n"],r["positive"],f'{r["previous_prompt"]:,}',f'{r["prompt"]:,}',
+                 f'{r["hit"]:,}',f'{r["hit_pct"]:.2f}%',str(r["gap_min"]) if r["gap_min"]==r["gap_max"] else
+                 f'{r["gap_min"]} 至 {r["gap_max"]}'] for r in details["cache"]["directions"]]),
+           "本次输入包括新增工具输出，直接比较读占比会混入新增文本长度的影响。[按方法和方向检查](cache_turns.csv) · [逐请求核对](steps.csv)",
            "## 逐项解释"]
 
     for arm in ARMS:
@@ -407,10 +414,11 @@ def build(final=False):
             def amount(k):return int(row[k]) if row[k] else None
             traces.setdefault(row["arm"],{}).setdefault(row["index"],[]).append(
                 [int(row["step"]),int(row["attempt"]),row["effort"],row["reason"],None if int(row["unpriced"]) else int(row["nano"])+int(row["router_nano"]),
-                 amount("prompt"),amount("hit"),amount("output"),amount("reasoning"),int(row["tools"]),int(row["latency_us"]),float(row["expired_idle_s"]) if row["expired_idle_s"] else None,int(row["router_nano"]),int(row["http_status"])])
+                 amount("prompt"),amount("hit"),amount("output"),amount("reasoning"),int(row["tools"]),int(row["latency_us"]),float(row["expired_idle_s"]) if row["expired_idle_s"] else None,int(row["router_nano"]),int(row["http_status"]),
+                 row["cache_turn"],amount("previous_prompt"),amount("cache_gap")])
     case_names=json.loads((HERE.parent/"cases.json").read_bytes())
     data=dict(top=top,groups=groups,armlist=ARMS,history=HISTORY,names=NAMES,info=info,
-              match_note=matching_note(details),impact=sensitivity_note(details,groups),
+              cache_note=cache_turns.describe(details["cache"]),match_note=matching_note(details),impact=sensitivity_note(details,groups),
               stats=details,comparisons=comparisons,seq=seq,traces=traces,cases=[x["id"] for x in case_names],
               pairs={a:{p["index"]:{k:p[k] for k in ("solved","calls","nano","unpriced","prompt","output","reasoning","hit","write",
                    "main_calls","router_calls","judge_calls","efforts","required","passed","status")}
