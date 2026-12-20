@@ -545,6 +545,9 @@ def build(final=False):
                 f' {label}下，保留 PR 正文，停用 Vela 后原版把难度记为 unknown，{raw["difficulty"]}/{raw["n"]} 题选档改变。'
                 f'同样不传难度，换成含模板的首条用户消息，{raw["text_labels"]} 题标签改变，'
                 f'{raw["text"]} 题档位改变。')
+    if details.get("dispatcher"):
+        for arm in ("dual","saving"):
+            info[arm]["observed"]+=" "+alignment.dispatcher_note(details)
     for arm,cases in details["same_state"].items():
         if cases["requests"]:
             info[arm]["observed"]+=(f' 固定每次判断的原始输入，分别执行两套 Rust 逻辑，{cases["requests"]} 次里有 '

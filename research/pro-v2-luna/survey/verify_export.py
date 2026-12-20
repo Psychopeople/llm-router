@@ -288,6 +288,42 @@ def evidence(folder, groups, pairs, details):
                       other["summary_hash"]==r["judge_input"], f"{name} {key} native input")
 
 
+def check_dispatch(folder, groups, details):
+    src = {r["request_id"]:r for (a,_),group in groups.items() if a in ("dual","saving")
+           for r in group if r["kind"]!="retry"}
+    table = unique(rows(folder,"same_state"),lambda r:r["id"],"CodeWhale dispatch")
+    check(src.keys()==table.keys(), "dispatch coverage")
+    mapping = {"fast":{"off":"low","high":"low","max":"medium"},
+               "strong":{"off":"medium","high":"high","max":"high"}}
+    counts = Counter(n=0,accepted=0,fallback=0,qualified=0,used=0,gate=0)
+    for key, step in src.items():
+        r = table[key]
+        reply = json.loads(step["judge_answers"])
+        tier = reply["tier"]
+        thought = reply["thinking"]
+        conf = int(tier["confidence"]*10000+.5)
+        strong = int(tier["probabilities"]["strong"]*10000+.5)
+        qualified = int(thought["confidence"]*10000+.5)>=5000 and not thought.get("abstained",False)
+        accepted = conf>=5000 and not tier.get("abstained",False)
+        gate = accepted and tier["choice"]=="strong" and strong<7500
+        used = qualified and accepted
+        dual = tier["choice"] if accepted else "strong"
+        saving = "fast" if gate or not accepted else dual
+        effort = thought["choice"] if used else "high"
+        expected = {"tier":tier["choice"],"confidence_bp":str(conf),"strong_bp":str(strong),
+                    "accepted":str(int(accepted)),"gate":str(int(gate)),"qualified":str(int(qualified)),
+                    "used":str(int(used)),"native_reason":"accepted" if accepted else "fallback",
+                    "native_dual":dual,"native_saving":saving,"native_thinking":effort,
+                    "dual":mapping[dual][effort],"saving":mapping[saving][effort],
+                    "difference":"gate" if gate else "no_change" if accepted else "fallback"}
+        check(all(r[k]==v for k,v in expected.items()) and
+              r["native_"+step["arm"]]==step["effective_tier"] and r["native_thinking"]==step["effective_thinking"]
+              and step["thinking_accepted"]==str(used) and r[step["arm"]]==step["effort"],"dispatch "+key)
+        counts.update(n=1,accepted=int(accepted),fallback=int(not accepted),qualified=int(qualified),
+                      used=int(used),gate=int(gate))
+    check(details["dispatcher"]==dict(counts), "dispatch totals")
+
+
 def judge_clock(folder, groups, details, summary):
     pieces = defaultdict(Counter)
     stats = details["judge_time"]
@@ -952,6 +988,7 @@ def verify(folder=ROOT):
     pin_effects(folder,groups,details)
     component_totals(folder,pairs,details)
     judge_clock(folder,groups,details,summary)
+    check_dispatch(folder,groups,details)
     verdicts(folder,groups,pairs,summary,details)
     compare_headers(folder,groups,pairs,details)
     omissions(folder,pairs,details)

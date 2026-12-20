@@ -390,6 +390,11 @@ def publish(final):
               f"{arm} 调用边界错误")
     check(pool_stats["table"]["n"]==len(new["table"]),"路由表开局缺失")
     cross=crosscheck.replay(order)
+    dispatcher={}
+    if final:
+        from .cw_native import dispatch_replay
+        cross=dispatch_replay.check(order,cross)
+        dispatcher=dispatch_replay.summarize(cross)
     if cross:table(dest/"same_state.csv",cross)
     robust=sensitivity(groups) if final else []
     traces={}
@@ -451,7 +456,7 @@ def publish(final):
     details=dict(streams=streams,cache=cache,task_lookups=task_lookups,overlap=overlap,components=components,
                  stage_session=stage_session_replay.stats(incremental) if incremental else {},
                  systemone=jev_systemone_replay.stats(systemone),
-                 session_probe=session_probe.stats(probes) if probes else {},
+                 session_probe=session_probe.stats(probes) if probes else {},dispatcher=dispatcher,
                  lite_sessions=lite_sessions.stats(pins) if pins else {},judge_time=time_parts,
                  awf_controller=gh_controller.stats(pipeline) if pipeline else {},
                  awf_defaults=gh_defaults.pool_summary(defaults),awf_identity=gh_defaults.identity_summary(identity),

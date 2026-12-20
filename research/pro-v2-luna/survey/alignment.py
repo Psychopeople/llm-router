@@ -18,6 +18,14 @@ def service_note(details):
             '新接口返回的完整回执全部通过上游校验。这里重新生成的是分类回执，没有重新调用求解模型。')
 
 
+def dispatcher_note(d):
+    r=d.get("dispatcher")
+    if not r:return ""
+    return (f'原版分派器复核了 {r["n"]:,} 份双问答案。{r["qualified"]} 份思考建议单独达到门槛，'
+            f'其中 {r["qualified"]-r["used"]} 份随低置信度的层级建议一起被舍弃，最终采纳 {r["used"]} 份。'
+            '只给 Luna 增加档位别名，原版仍找不到快慢模型对。')
+
+
 def rows(d,groups):
     """Each item compares a single boundary. A missing offline run is never a zero."""
     if not all(groups.get(a,{}).get("n")==50 for a in METHODS):return []
@@ -67,7 +75,7 @@ def rows(d,groups):
              f'{s["batches"]} 个工具批次中，{s["severity"]} 个改变错误严重度，'
              f'{s["different"]} 个改变档位，涉及 {s["cases"]} 题。',"stage_observations.csv"),
         item("dual","原版 Rust 直接读取首条用户消息",
-             original("dual")+f'正式双问有 {held["dual"]["by_fallback"]} 次因默认回退与节费设置选档不同。',"native_inputs.csv"),
+             original("dual")+(dispatcher_note(d) or f'正式双问有 {held["dual"]["by_fallback"]} 次因默认回退与节费设置选档不同。'),"native_inputs.csv"),
         item("catalog","每批工具后再调用一次清单分类",
              f'开局后多调用 {t["extra_calls"]} 次，另花 ${t["extra_nano"]/1e9:.7f}，'
              f'共 {t["different_steps"]} 次偏离开局档。这里只统计分类费。',"turns.csv"),
