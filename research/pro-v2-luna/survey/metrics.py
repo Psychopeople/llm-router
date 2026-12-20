@@ -11,7 +11,7 @@ from audit_tests import check
 import compare
 from dynamic import audit as historical
 from . import audit, crosscheck, native_paths, direct_input, decision_check, lite_trace, stage_replay, order_replay, replicates, gh_levels
-from . import direct_contrast, gh_clock, gh_impact, lite_precedence
+from . import direct_contrast, gh_clock, gh_impact, lite_precedence, vllm_openings
 from .plan import ARMS, WORKERS, QUEUES, LEVELS, JEV
 
 from .recovery import INDEX as INTERRUPTED
@@ -278,6 +278,8 @@ def publish(final):
     if handoffs:table(dest/"allocation.csv",handoffs)
     order=sorted(events,key=lambda e:(ARMS.index(e["arm"]),e["index"],e["step"],e["attempt"]))
     steps=[step_row(e) for e in order]
+    channels=vllm_openings.checked_rows(vllm_openings.native_rows(),order,final)
+    if channels:table(dest/"vllm_routes.csv",channels)
     controls=replicates.contrasts(groups)
     if controls:table(dest/'controls.csv',controls)
     compare_rows=paired(groups)
@@ -365,6 +367,7 @@ def publish(final):
                  gh_selector=dict(n=len(elapsed),p50_ms=qtile(elapsed,.5),p95_ms=qtile(elapsed,.95)),
                  feedback_cost=gh_impact.summary(fee_rows),price_levels=prices,order_replay=order_replay.summarize(randomized,groups),
                  precedence=dict(n=len(overrides),overridden=sum(o["override"] for o in overrides)),
+                 vllm_openings=vllm_openings.summary(channels),
                  stage_observations=stage_replay.stats(paired_stage),lite_transport=lite,sensitivity=robust,turn_stats=turn_stats,pool_stats=pool_stats,direct_stats=direct_stats,decision_checks=len(decisions),
                  redeliveries=len(data[0]["redeliveries"]),statuses=Counter(str(r["status_code"]) for r in data[0]["routing"]),
                  unpriced=sum(r["unpriced"] for r in summary[len(HISTORY):]),

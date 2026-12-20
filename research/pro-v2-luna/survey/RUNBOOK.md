@@ -6,11 +6,11 @@
 
 ## 1 · 只读复核
 
-PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命令不会调用付费 API 或更新工作流反馈。带 `--final` 的 005 命令需要 550 份判分、所有工作节点的回放文件及历史账本。完整对照还需要 Go 1.27 和原生构建目录。
+PowerShell 使用 Python 3.12、NumPy、Node 和实验构建产物。以下命令不会调用付费 API 或更新工作流反馈。带 `--final` 的 005 命令需要 550 份判分、所有工作节点的回放文件及历史账本。完整对照还需要 Go 1.27 和原生构建目录。在新环境按 [vLLM 说明](VLLM.md) 预先编译两份 Go 二进制。本次 Windows 构建物按 SHA-256 校验。
 
 ~~~powershell
 $env:AWF_ARCHIVE = "local/survey05/gh-native/awf.tar.gz"
-python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_gh_clock survey.test_gh_impact survey.test_vela_extra
+python -B -m unittest survey.test_audit survey.test_metrics survey.test_cw survey.cw_native.test_native survey.test_stage survey.test_gh_routes survey.test_gh_native survey.test_gh_matrix survey.cw_native.test_catalog_contract survey.test_native_paths survey.test_defer survey.test_redelivery survey.test_direct_input survey.test_decision_check survey.test_serial survey.test_restore_diff survey.test_recovery survey.test_readonly_timeout survey.test_lite_trace survey.test_lite_precedence survey.test_restore_edits survey.test_stage_replay survey.test_order_replay survey.test_replicates survey.test_gh_levels survey.test_allocation survey.test_direct_contrast survey.test_gh_clock survey.test_gh_impact survey.test_vela_extra survey.test_vllm_openings
 python -B -m dynamic.audit --final
 python -B -m survey.audit
 python -B -m survey.audit --final
@@ -23,6 +23,7 @@ python -B -m survey.stage_replay
 python -B -m survey.order_replay
 python -B -m survey.gh_levels
 python -B -m survey.gh_clock
+python -B -m survey.vllm_openings
 python -B -m survey.metrics --final
 python -B -m survey.report --final
 ~~~
